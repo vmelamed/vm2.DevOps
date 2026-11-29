@@ -305,7 +305,7 @@ function has_errors()
 function get_last_error()
 {
     (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of a variable to receive the last error code."
-    [[ ! -v 1 ]] || { is_variable "$1" && is_mutable "$1"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the last error code (provided '${1-<missing>}')."
+    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the last error code (provided '${1-<missing>}')."
                                                                                 exit_if_has_bugs
 
     local -n __error=$1

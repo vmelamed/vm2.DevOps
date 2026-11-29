@@ -125,7 +125,7 @@ function get_msbuild_property()
                                                                                                                 "  - nameref to a variable to receive the value of the property"
     [[ ! -v 1 ]] || [[ $1 == *.csproj && -s $1 ]]                               || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be the path to an existing project file (provided '${1-<missing>}')."
     [[ ! -v 2 ]] || is_variable_name "$2"                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the name of the property whose value should be retrieved, to be a valid property name (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || { is_variable "$3" && is_mutable "$3"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the value of the property (provided '${3-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the value of the property (provided '${3-<missing>}')."
                                                                                 exit_if_has_bugs
 
     local -i _rc="$success"
@@ -259,7 +259,7 @@ function get_target_path()
     (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                 "  - path to a .csproj file" \
                                                                                                                 "  - nameref to a variable to receive the full path to the assembly that was or would be produced"
-    [[ ! -v 2 ]] || { is_variable "$2" && is_mutable "$2"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the full path to the assembly (provided '${2-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the full path to the assembly (provided '${2-<missing>}')."
                                                                                 exit_if_has_bugs
 
     get_msbuild_property "$1" "$key_target_path" "$2"
@@ -296,7 +296,7 @@ function get_artifacts_path()
     (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                 "  - path to a .csproj, .sln, or .slnx file" \
                                                                                                                 "  - nameref to a variable to receive the full path to the assembly that was or would be produced"
-    [[ ! -v 2 ]] || { is_variable "$2" && is_mutable "$2"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the full path to the 'ArtifactsPath' (provided '${2-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the full path to the 'ArtifactsPath' (provided '${2-<missing>}')."
                                                                                 exit_if_has_bugs
 
     local -n __artifacts=$2

@@ -501,7 +501,7 @@ function list_solution_projects()
 function expand_solution_projects()
 {
     (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of a variable containing a JSON array of project/solution paths."
-    [[ ! -v 1 ]] || { is_variable "$1" && is_mutable "$1"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable that holds the JSON array of project and solution paths (provided '${1-<missing>}')."
+    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable that holds the JSON array of project and solution paths (provided '${1-<missing>}')."
                                                                                 exit_if_has_bugs
 
     local -n __projects=$1

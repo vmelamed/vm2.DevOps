@@ -260,26 +260,27 @@ function error()
 
 #-----------------------------------------------------------------------------------------------
 # @description Switches a chain of fallible steps to the error track (railway-oriented
-#   programming by hand): records a vm2 `$err_*` code in the caller's variable and reports the
-#   failure with `error()`. Meant to be called right after the failed command, as
-#   `cmd || with_error ...`. It captures `$?` first, and appends it to the other message parts
-#   as "Exit code: N" when non-zero, so the log shows both the logical vm2 code and the
-#   command's (tool or OS) own exit status. The following steps should be guarded by
-#   `(( rc != success )) || ...` so that they are skipped after the first error encounter.
-#   See CLAUDE.md, "Chaining Fallible Steps with `with_error`".
+#   programming by hand): records a vm2 `$err_*` code in the caller's variable, and reports the
+#   failure with `error()`. Call it right after the failed command: `cmd || with_error ...`.
+#   Guard every later step with `(( rc != success )) || ...`, so that the chain skips them
+#   after the first failure. See CLAUDE.md, "Chaining Fallible Steps with `with_error`".
+#
+#   The message shows the vm2 code, the logical failure, and, as "Exit code: N", the failed
+#   command's own exit status (`$?`, captured first thing), when that adds information. It is
+#   left out when the status is:
+#     - 0 or 1: no failure, or the generic one (a failed `[[ … ]]`, `grep` without a match);
+#     - the vm2 code itself: one of our own functions failed, and the line would repeat it.
+#   So a tool's specific status, e.g. `gh` exiting 4, is shown, unless it happens to equal the
+#   vm2 code.
 #
 #   The stack dump and the `@ file (line)` location skip this function and start at its caller.
 #
-#   The output variable comes first, against the usual rule (outputs after inputs), so that a
-#   call reads like the assignment it performs: `with_error _rc "$err_x" ...` sets `_rc` to
-#   `$err_x`, the way `readarray -t arr < <(...)` puts its target before its source.
-#
-# @arg $1 string The name of a declared integer variable that receives the code from `$2`.
-#   This is against the usual rule (outputs after inputs) for readability's sake and a call
-#   reads like the assignment it  performs: `with_error _rc "$err_x" ...` sets `_rc` to `$err_x`,
-#   the way `readarray -t arr < <(...)` puts its target before its source. Required.
+# @arg $1 string The name of a writable variable, not a nameref, that receives the code from
+#   `$2`. Required. The output comes first, against the usual rule (outputs after inputs), so
+#   that a call reads like the assignment it performs: `with_error _rc "$err_x" ...` sets `_rc`
+#   to `$err_x`, the way `readarray -t arr < <(...)` puts its target before its source.
 # @arg $2 integer The vm2 error code (`$err_*`) to record and report, in the range [1, 255].
-#    Required.
+#   Required.
 # @arg $@ string The `error()` message parts. At least one argument is required.
 #
 # @set The variable named in `$1` is set to `$2`. Also everything `error()` sets: the global
@@ -308,20 +309,20 @@ function with_error()
     (( $# >= 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 2 arguments (provided $#):" \
                                                                                                                 "  - the name of a variable to receive the error code" \
                                                                                                                 "  - the error code to record and report"
-    [[ ! -v 1 ]] || { is_variable "$1" && is_mutable "$1"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the error code (provided '${1-<missing>}')."
+    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the error code (provided '${1-<missing>}')."
     [[ ! -v 2 ]] || { is_exit_code "$2" && (( $2 > 0 )); }                      || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be a valid return code in the range [1, 255] (provided '${2-<missing>}')."
                                                                                 exit_if_has_bugs
 
     local -n __err_code_var=$1
-    local -i __err_code=$2
+    local -i _err_code=$2
     shift 2
 
-    __err_code_var=$__err_code
-    if (( _prev_error != 0 && _prev_error != __err_code )); then
-        error "$@" "Exit code: $_prev_error" -ec "$__err_code" -ss 3 # 3 skips this function in the stack dump
-    else
-        error "$__err_code" "$@" -ss 3
-    fi
+    __err_code_var=$_err_code
+
+    local -a _exit_code_part=()
+
+    (( _prev_error <= failure || _prev_error == _err_code )) || _exit_code_part=("Exit code: $_prev_error")
+    error "$_err_code" "$@" "${_exit_code_part[@]}" -ss 3 # 3 skips this function in the stack dump
 
     local -i _depth=${#FUNCNAME[@]}
     (( __errors_min_depth <= _depth )) || __errors_min_depth=$_depth   # the error belongs to the caller, not to with_error
@@ -525,7 +526,7 @@ function warning_var()
                                                                                                                 "  - variable name" \
                                                                                                                 "  - warning message" \
                                                                                                                 "  - default value"
-    [[ ! -v 1 ]] || { is_variable "$1" && is_mutable "$1"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to set to the default value (provided '${1-<missing>}')."
+    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to set to the default value (provided '${1-<missing>}')."
     [[ ! -v 2 || -n $2 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the warning message, to be non-empty (provided '${2-<missing>}')."
                                                                                 exit_if_has_bugs
 

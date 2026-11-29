@@ -106,12 +106,15 @@ function is_variable_name()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Tests if the specified variable is defined.
+# @description Tests if the variable with the specified name in $1 is defined and not a nameref.
+#
+# Note: a nameref without a target (`declare -n x`) counts as a variable, because `[[ -R ]]` is
+#   false for it.
 #
 # @arg $1 string variable_name - name of the variable to test
 #
 # @exitcode positive=0: the variable is defined
-# @exitcode negative=1: the variable is not defined
+# @exitcode negative=1: the variable is not defined or is a nameref
 #
 # @example
 #   if is_variable MY_VAR; then echo "MY_VAR is defined"; fi
@@ -121,16 +124,36 @@ function is_variable()
     (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
                                                                                 exit_if_has_bugs
 
-    is_variable_name "$1" && declare -p "$1" &> "$noise_sink"
+    is_variable_name "$1" && declare -p "$1" &> "$noise_sink" && [[ ! -R $1 ]]
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Tests if the specified variable is mutable.
+# @description Tests if the variable with the specified name in $1 is a nameref with a target.
+#
+# @arg $1 string variable_name - name of the variable to test
+#
+# @exitcode positive=0: the variable is a nameref with a target
+# @exitcode negative=1: the variable is not defined or is not a nameref with a target
+#
+# @example
+#   if is_nameref MY_VAR; then echo "MY_VAR is a nameref"; fi
+#-----------------------------------------------------------------------------------------------
+function is_nameref()
+{
+    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
+                                                                                exit_if_has_bugs
+
+    is_variable_name "$1" && [[ -R $1 ]]
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Tests if the variable with the specified name in $1 is defined, writable, and not
+#   a nameref.
 #
 # @arg $1 string variable_name - name of the variable to test
 #
 # @exitcode positive=0: the variable is mutable (is writable)
-# @exitcode negative=1: the variable is readonly
+# @exitcode negative=1: the variable is readonly, a nameref, or not defined
 #
 # @example
 #   if is_mutable MY_VAR; then MY_VAR=42; fi
@@ -140,16 +163,18 @@ function is_mutable()
     (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
                                                                                 exit_if_has_bugs
 
-    is_variable_name "$1"                                                       || return "$negative"
-
-    local -i _rc=$negative
     local _decl
+
+    is_variable_name "$1"   &&
+    [[ ! -R $1 ]]           &&
+    _decl=$(declare -p "$1" 2>"$noise_sink")                                    || return "$negative"
+
+    local -i _rc=$positive
 
     begin_scope
     set_case_sensitive
 
-    _decl=$(declare -p "$1" 2>"$noise_sink") &&
-    [[ $_decl =~ ^declare\ -[-aAilntux]+\ .*$ ]] && _rc="$positive" || _rc="$negative"
+    [[ $_decl =~ ^declare\ -[-aAiltux]+\ .*$ ]]                                 || _rc="$negative"
 
     end_scope
 
@@ -157,32 +182,35 @@ function is_mutable()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Tests if a variable is defined and if it is an indexed array.
+# @description Tests if the variable with the specified name in $1 is a defined indexed array
+#   and not a nameref.
 #
 # @arg $1 string variable_name - name of the array variable to test
 #
-# @exitcode positive=0: the strings is the name of a defined indexed array variable
+# @exitcode positive=0: the string is the name of a defined indexed array variable
 # @exitcode negative=1: otherwise
 #
 # @example
 #   declare -a MY_ARRAY=(aaa bbb ccc)
-#   if is_indexed_array MY_ARRAY; then echo "MY_ARRAY is defined indexed array"; fi
+#   if is_indexed_array MY_ARRAY; then echo "MY_ARRAY is a defined indexed array"; fi
 #-----------------------------------------------------------------------------------------------
 function is_indexed_array()
 {
     (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the indexed array variable to test."
                                                                                 exit_if_has_bugs
 
-    is_variable_name "$1" || return "$negative"
+    local _decl
+
+    is_variable_name "$1"   &&
+    [[ ! -R $1 ]]           &&
+    _decl=$(declare -p "$1" 2>"$noise_sink")                                    || return "$negative"
 
     local -i _rc="$positive"
-    local _decl
 
     begin_scope
     set_case_sensitive
 
-    _decl=$(declare -p "$1" 2>"$noise_sink") && [[ $_decl =~ ^declare\ -[A-Zb-z]*a ]] \
-                                                                                || _rc="$negative"
+    [[ $_decl =~ ^declare\ -[-Ailrtux]*a[-Ailrtux]*\ .*$ ]]                     || _rc="$negative"
 
     end_scope
 
@@ -190,32 +218,35 @@ function is_indexed_array()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Tests if a variable is defined and if it is an associative array.
+# @description Tests if the variable with the specified name in $1 is a defined associative
+#   array and not a nameref.
 #
 # @arg $1 string variable_name - name of the array variable to test
 #
-# @exitcode positive=0: the strings is the name of a defined associative array variable
+# @exitcode positive=0: the string is the name of a defined associative array variable
 # @exitcode negative=1: otherwise
 #
 # @example
 #   declare -A MY_ARRAY=([aaa]=aaa [bbb]=bbb [ccc]=ccc)
-#   if is_associative_array MY_ARRAY; then echo "MY_ARRAY is defined associative array"; fi
+#   if is_associative_array MY_ARRAY; then echo "MY_ARRAY is a defined associative array"; fi
 #-----------------------------------------------------------------------------------------------
 function is_associative_array()
 {
     (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the associative array variable to test."
                                                                                 exit_if_has_bugs
 
-    is_variable_name "$1" || return "$negative"
+    local _decl
+
+    is_variable_name "$1"   &&
+    [[ ! -R $1 ]]           &&
+    _decl=$(declare -p "$1" 2>"$noise_sink")                                    || return "$negative"
 
     local -i _rc="$positive"
-    local _decl
 
     begin_scope
     set_case_sensitive
 
-    _decl=$(declare -p "$1" 2>"$noise_sink") && [[ $_decl =~ ^declare\ -[B-Za-z]*A ]] \
-                                                                                || _rc="$negative"
+    [[ $_decl =~ ^declare\ -[-ailrtux]*A[-ailrtux]*\ .*$ ]]                     || _rc="$negative"
 
     end_scope
 
@@ -223,11 +254,12 @@ function is_associative_array()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Tests if a variable is defined and if it is an indexed or an associative array.
+# @description Tests if the variable with the specified name in $1 is a defined array and not a
+#   nameref.
 #
 # @arg $1 string variable_name - name of the array variable to test
 #
-# @exitcode positive=0: the strings is the name of a defined indexed or an associative array variable
+# @exitcode positive=0: the string is the name of a defined indexed or associative array variable
 # @exitcode negative=1: otherwise
 #
 # @example
@@ -241,19 +273,16 @@ function is_array()
     (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the array variable to test."
                                                                                 exit_if_has_bugs
 
-    is_variable_name "$1" || return "$negative"
-
-    begin_scope
-    set_case_insensitive
-
-    local -i _rc="$positive"
     local _decl
 
-     # -a or -A case insensitive!
-    _decl=$(declare -p "$1" 2>"$noise_sink") && [[ $_decl =~ ^declare\ -[b-z]*a ]] \
-                                                                                || _rc="$negative"
+    is_variable_name "$1"   &&
+    [[ ! -R $1 ]]           &&
+    _decl=$(declare -p "$1" 2>"$noise_sink")                                    || return "$negative"
 
-    end_scope
+    local -i _rc="$positive"
+
+    # -a or -A
+    [[ $_decl =~ ^declare\ -[-ilrtux]*(A|a)[-ilrtux]*\ .*$ ]]                   || _rc="$negative"
 
     return "$_rc"
 }
