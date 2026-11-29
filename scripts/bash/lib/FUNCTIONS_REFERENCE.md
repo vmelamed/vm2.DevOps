@@ -43,6 +43,8 @@
     - [set\_case\_insensitive() / set\_case\_sensitive()](#set_case_insensitive--set_case_sensitive)
     - [is\_variable\_name()](#is_variable_name)
     - [is\_variable()](#is_variable)
+    - [is\_nameref()](#is_nameref)
+    - [is\_mutable()](#is_mutable)
     - [is\_indexed\_array() / is\_associative\_array() / is\_array()](#is_indexed_array--is_associative_array--is_array)
     - [is\_empty\_array()](#is_empty_array)
     - [is\_function()](#is_function)
@@ -160,6 +162,7 @@
     - [is\_valid\_gh\_secret\_name()](#is_valid_gh_secret_name)
     - [gh\_failure()](#gh_failure)
     - [get\_gh\_repo\_property()](#get_gh_repo_property)
+  - [\_git.state.sh](#_gitstatesh)
     - [is\_repo\_state\_initialized()](#is_repo_state_initialized)
     - [initialize\_repo\_state()](#initialize_repo_state)
     - [get\_gh\_repo\_state()](#get_gh_repo_state)
@@ -214,7 +217,7 @@
     - [gh\_escape()](#gh_escape)
     - [args\_to\_github\_output()](#args_to_github_output)
   - [Summary](#summary)
-    - [Total Functions: 220](#total-functions-220)
+    - [Total Functions: 222](#total-functions-222)
     - [Usage Pattern](#usage-pattern)
     - [Key Design Principles](#key-design-principles)
 
@@ -416,11 +419,20 @@ Tests if a string is a syntactically valid variable name.
 
 ### is_variable()
 
-Tests if a variable is defined.
+Tests if a variable is defined and is not a nameref. A nameref without a target (`declare -n x`) counts as a variable.
+
+### is_nameref()
+
+Tests if a variable is a nameref (`declare -n`) with a target, with `[[ -R ]]`.
+
+### is_mutable()
+
+Tests if a variable is defined, writable, and not a nameref: the check for an output argument, so that a readonly target
+is a bug report at the call site, not a "readonly variable" failure inside the function.
 
 ### is_indexed_array() / is_associative_array() / is_array()
 
-Test if a variable is defined and is an indexed array / an associative array / either kind of array.
+Test if a variable is defined, is not a nameref, and is an indexed array / an associative array / either kind of array.
 
 ### is_empty_array()
 
@@ -893,7 +905,8 @@ Verifies that the current commit is strictly after / on-or-after the latest stab
 
 ## _git.gh.sh
 
-GitHub: repository naming rules, the GitHub remote URL, the repo state, and the transient-failure predicate for `gh`.
+GitHub: repository naming rules, the validators of GitHub inputs, repository properties from the GitHub API, and the
+transient-failure predicate for `gh`.
 
 ### is_gh_repo_owner() / is_gh_repo_name() / is_gh_repo_full_name() / is_gh_repo_description()
 
@@ -934,6 +947,13 @@ that, the message (a rate limit, a timeout, the connection, the network, ...) ma
 ### get_gh_repo_property()
 
 Prints the value of one property of a GitHub repository (e.g. `default_branch`), from the GitHub API.
+
+---
+
+## _git.state.sh
+
+The repository state: an associative array that collects what the local Git working tree and the GitHub repository
+report about a repository (URL, owner, name, ID, default branch, etc.), and the predicates and readers over it.
 
 ### is_repo_state_initialized()
 
@@ -1186,25 +1206,26 @@ Outputs a `key=value` pair (kebab-case key) for each named variable to `$GITHUB_
 
 ## Summary
 
-### Total Functions: 220
+### Total Functions: 222
 
 | File                     | Functions |
 |--------------------------|----------:|
 | core.sh                  |         8 |
 | core.state.sh            |        23 |
 | _error_codes.sh          |         3 |
-| _predicates.sh           |        28 |
+| _predicates.sh           |        30 |
 | _predicates.tools.sh     |         7 |
 | _predicates.json.sh      |         4 |
 | _diagnostics.sh          |        15 |
-| _diagnostics.messages.sh |        11 |
-| core.args.sh             |         4 |
+| _diagnostics.messages.sh |        10 |
+| core.args.sh             |         5 |
 | _semver.sh               |        19 |
 | _sanitize.sh             |        15 |
 | _dump_vars.sh            |         3 |
 | _user.sh                 |         5 |
 | _git.sh                  |        12 |
-| _git.gh.sh               |        23 |
+| _git.gh.sh               |        14 |
+| _git.state.sh            |         9 |
 | _git.vm2.sh              |         6 |
 | _xml.sh                  |         1 |
 | _dotnet.constants.sh     |         1 |

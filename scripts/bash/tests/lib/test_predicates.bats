@@ -62,6 +62,65 @@ declare -gx err_argument_value
     assert_failure "$failure"
 }
 
+@test "is_variable: true for a declared variable without a value, and for a readonly" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+                 declare no_value; declare -r ro=1; declare -a arr
+                 for v in no_value ro arr; do is_variable \$v || echo \"not a variable: \$v\"; done"
+    assert_success
+    assert_output ''
+}
+
+@test "is_variable: false for a nameref with a target; true for one without (it is not 'set')" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+                 declare target=1; declare -n ref=target; declare -n unbound
+                 is_variable ref     && echo 'ref is a variable'
+                 is_variable unbound && echo 'unbound is a variable'
+                 true"
+    assert_success
+    assert_output 'unbound is a variable'
+}
+
+# --- is_nameref -----------------------------------------------------------------------------------
+
+@test "is_nameref: true for a nameref with a target, global or local, whatever the target's kind" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+                 declare -r ro=1; declare rw=1; declare -A map=()
+                 declare -n to_ro=ro; declare -n to_rw=rw; declare -n to_map=map; declare -n to_ref=to_rw
+                 declare -n to_nothing=no_such_variable
+                 f() { local -n __local_ref=rw; is_nameref __local_ref || echo 'not a nameref: __local_ref'; }
+                 for v in to_ro to_rw to_map to_ref to_nothing; do is_nameref \$v || echo \"not a nameref: \$v\"; done
+                 f"
+    assert_success
+    assert_output ''
+}
+
+@test "is_nameref: false for a plain variable, an array, an unbound nameref, an undeclared and an invalid name" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+                 declare s=1; declare -a arr=(1); declare -A map=([k]=v); declare -n unbound
+                 for v in s arr map unbound no_such_variable 1bad my-var; do is_nameref \$v && echo \"nameref: \$v\"; done
+                 true"
+    assert_success
+    assert_output ''
+}
+
+@test "is_nameref: does not depend on the caller's nocasematch" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+                 declare rw=1; declare -n ref=rw
+                 shopt -s nocasematch
+                 is_nameref ref || echo 'ref is not a nameref'
+                 is_nameref rw  && echo 'rw is a nameref'
+                 true"
+    assert_success
+    assert_output ''
+}
+
+@test "is_nameref: bug-exits with a wrong argument count" {
+    run is_nameref
+    assert_failure "$err_invalid_arguments"
+    run is_nameref a b
+    assert_failure "$err_invalid_arguments"
+}
+
 # --- is_mutable --------------------------------------------------------------------------
 
 @test "is_mutable: true for writable variables of every kind, with or without a value" {
@@ -111,14 +170,27 @@ declare -gx err_argument_value
     assert_output ''
 }
 
-@test "is_mutable: answers for a nameref itself, not for its target (current behavior)" {
-    # 'declare -p ref' prints 'declare -n ref="target"': the nameref has no -r, so it counts as
-    # mutable even when its target is readonly and every write through it fails. Callers in the
-    # library pair is_mutable with is_indexed_array/is_associative_array, which reject a nameref.
+@test "is_mutable: false for a nameref, whatever its target" {
+    # regression (Copilot): a nameref to a readonly target used to pass, and the write through it
+    # then failed with bash's 'readonly variable' instead of a bug report at the call site
     run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
-                 declare -r target=1; declare -n ref=target
-                 is_mutable ref"
+                 declare -r ro=1; declare rw=1; declare -a arr=()
+                 declare -n to_ro=ro; declare -n to_rw=rw; declare -n to_arr=arr; declare -n to_ref=to_rw
+                 declare -n unbound
+                 f() { local -n __local_ref=rw; is_mutable __local_ref && echo 'mutable: __local_ref'; }
+                 for v in to_ro to_rw to_arr to_ref unbound; do is_mutable \$v && echo \"mutable: \$v\"; done
+                 f; true"
     assert_success
+    assert_output ''
+}
+
+@test "is_mutable: true for the name a nameref resolves to (the forwarding form)" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+                 declare rw=1
+                 f() { local -n __out=\$1; is_mutable \"\${!__out}\" && echo \"mutable: \${!__out}\"; }
+                 f rw"
+    assert_success
+    assert_output 'mutable: rw'
 }
 
 @test "is_mutable: bug-exits with a wrong argument count" {
@@ -197,6 +269,53 @@ still case-insensitive"
     declare foo=bar
     run is_array foo
     assert_failure "$failure"
+}
+
+@test "is_indexed_array, is_associative_array, is_array: true for every declared kind, readonly and without a value included" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+                 declare -a a=(1); declare -ar ra=(1); declare -ai ia=(1); declare -ax xa=(1); declare -a no_value_a
+                 declare -A m=([k]=v); declare -Ar rm=([k]=v); declare -Ai im=([k]=1); declare -A no_value_m
+                 for v in a ra ia xa no_value_a; do
+                     is_indexed_array \$v     || echo \"not indexed: \$v\"
+                     is_associative_array \$v && echo \"associative: \$v\"
+                     is_array \$v             || echo \"not an array: \$v\"
+                 done
+                 for v in m rm im no_value_m; do
+                     is_associative_array \$v || echo \"not associative: \$v\"
+                     is_indexed_array \$v     && echo \"indexed: \$v\"
+                     is_array \$v             || echo \"not an array: \$v\"
+                 done
+                 true"
+    assert_success
+    assert_output ''
+}
+
+@test "is_indexed_array, is_associative_array, is_array: false for a nameref to an array" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+                 declare -a a=(1); declare -A m=([k]=v); declare -n to_a=a; declare -n to_m=m; declare -n unbound
+                 f() { local -n __local_a=a; is_indexed_array __local_a && echo 'indexed: __local_a'; }
+                 for v in to_a to_m unbound; do
+                     is_indexed_array \$v     && echo \"indexed: \$v\"
+                     is_associative_array \$v && echo \"associative: \$v\"
+                     is_array \$v             && echo \"array: \$v\"
+                 done
+                 f; true"
+    assert_success
+    assert_output ''
+}
+
+@test "is_array: false for scalars of every kind, also under nocasematch" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+                 declare s=1; declare -i i=1; declare -r r=1; declare -l l=a; declare -u u=A; declare -x x=1
+                 declare -a a=(1); declare -A m=([k]=v)
+                 shopt -s nocasematch
+                 for v in s i r l u x; do is_array \$v && echo \"array: \$v\"; done
+                 is_array a || echo 'a is not an array'
+                 is_array m || echo 'm is not an array'
+                 shopt -q nocasematch || echo 'nocasematch was reset'
+                 true"
+    assert_success
+    assert_output ''
 }
 
 # --- is_empty_array -------------------------------------------------------------------------------

@@ -418,6 +418,27 @@ EOF
     assert_line --index 2 --partial "($err_tool_error)"
 }
 
+@test "with_error: omits the 'Exit code' line for the generic failure 1 (e.g. a failed [[ … ]])" {
+    _run_with_error_script <<'EOF'
+declare -i rc=0
+[[ -n '' ]] || with_error rc "$err_argument_value" "the value is empty"
+EOF
+    assert_success
+    assert_output --partial "the value is empty"
+    assert_output --partial "($err_argument_value)"
+    refute_output --partial "Exit code:"
+}
+
+@test "with_error: omits the 'Exit code' line when it equals the vm2 code (one of our own functions failed)" {
+    _run_with_error_script <<'EOF'
+declare -i rc=0
+(exit "$err_tool_error") || with_error rc "$err_tool_error" "our own function failed"
+EOF
+    assert_success
+    assert_output --partial "our own function failed"
+    refute_output --partial "Exit code:"
+}
+
 @test "with_error: omits the 'Exit code' line when the previous command succeeded" {
     _run_with_error_script <<'EOF'
 declare -i rc=0

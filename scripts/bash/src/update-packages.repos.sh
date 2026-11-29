@@ -45,8 +45,8 @@ function classify_repo()
                                                                                                                 "  - the mode" \
                                                                                                                 "  - the reason"
     [[ ! -v 1 || -d "$1" ]]                                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid repository path (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || { is_variable "$2" && is_mutable "$2"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the update mode (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || { is_variable "$3" && is_mutable "$3"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the reason for the mode (provided '${3-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the update mode (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the reason for the mode (provided '${3-<missing>}')."
                                                                                 exit_if_has_bugs
 
     local _repo=$1
@@ -308,7 +308,7 @@ function open_pull_request()
                                                                                                                 "  - the URL output."
     [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid repository path (provided '${1-<missing>}')."
     [[ ! -v 2 || -n $2 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the branch name, to be non-empty."
-    [[ ! -v 3 ]] || { is_variable "$3" && is_mutable "$3"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the URL of the pull request (provided '${3-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the URL of the pull request (provided '${3-<missing>}')."
                                                                                 exit_if_has_bugs
 
     local _repo=$1 _branch=$2

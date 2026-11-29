@@ -341,7 +341,7 @@ function get_var()
                                                                                                                 "  - the name of the GitHub Actions variable whose value is to be requested" \
                                                                                                                 "  - the variable value."
     [[ ! -v 1 || -n $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the name of the GitHub Actions variable whose value is to be requested, to be non-empty (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || { is_variable "$2" && is_mutable "$2"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the value of the GitHub Actions variable (provided '${2-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the value of the GitHub Actions variable (provided '${2-<missing>}')."
                                                                                 exit_if_has_bugs
 
     local _name="$1"

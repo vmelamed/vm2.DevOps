@@ -434,7 +434,7 @@ declare __table_format=${DUMP_FORMAT:-$default_table_format}
 function get_table_format()
 {
     (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to store the current table format in."
-    [[ ! -v 1 ]] || { is_variable "$1" && is_mutable "$1"; }                    || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the table format (provided '${1-<missing>}')."
+    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the table format (provided '${1-<missing>}')."
                                                                                 exit_if_has_bugs
 
     local -n __ret_format=$1

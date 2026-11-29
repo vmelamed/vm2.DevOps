@@ -322,7 +322,7 @@ an optional parameter: `exit_if_has_errors false`
 If possible and safe, use the value of the failed argument in the error message for easier debugging, e.g.:
 
   ```bash
-  error "$err_specific_code" "${FUNCNAME[0]}() requires argument <N>, <role>, to <constraint> (provided '${N-<missing>}')." -sd 3
+  error "$err_specific_code" "${FUNCNAME[0]}() requires argument <N>, <role>, to <constraint> (provided '${N-<missing>}')."
   ```
 
 Functions that interleave positional-argument parsing with validation (`shift`-based, e.g. `execute_with_retry` in
@@ -354,7 +354,9 @@ results_text=$(get_results)                                   || with_error rc "
   combinator would take the step as `"$@"`, and an assignment (`x=$(…)`) or a redirection (`> file`, `< file`) cannot be
   passed as arguments. The inlined guard is the only form that works for every kind of step, so do not "fix" it.
 - `with_error` adds the failed command's own exit status (`Exit code: N`) to the message: `$rc` carries the logical vm2
-  code, the message carries the tool's code. The stack dump and the `@ file (line)` location start at the caller.
+  code, the message carries the tool's code. It leaves the line out when the status adds nothing: `0`, `1` (the generic
+  failure, e.g. a failed `[[ … ]]`), or the vm2 code itself (one of our own functions failed). The stack dump and the
+  `@ file (line)` location start at the caller.
 - The vm2 code MUST be non-zero: a `0` would leave `rc` at `$success`, and the chain would continue as if nothing had
   failed.
 - Capture a command's output with `x=$(cmd) || with_error …`, which keeps `cmd`'s exit status. A temporary file is needed
@@ -558,23 +560,24 @@ synced here via `diff-shared.sh`. The mapping is in `scripts/bash/diff-shared.co
 
 ## Documentation Reference
 
-| File                                                        | Covers                                                                             |
-|-------------------------------------------------------------|------------------------------------------------------------------------------------|
-| `docs/CONSUMER_GUIDE.md`                                    | Integrating vm2.DevOps into a consumer repo                                        |
-| `docs/ARCHITECTURE.md`                                      | Detailed workflow and script design                                                |
-| `docs/WORKFLOWS_REFERENCE.md`                               | All reusable workflows: inputs, outputs, secrets                                   |
-| `docs/SCRIPTS_REFERENCE.md`                                 | CI/CD scripts: args and behavior                                                   |
-| `docs/CONFIGURATION.md`                                     | Required repository variables and secrets                                          |
-| `docs/RELEASE_PROCESS.md`                                   | MinVer versioning, prerelease and stable flows                                     |
-| `docs/DEVELOPER_WORKFLOW.md`                                | Conventional Commits, PR process                                                   |
-| `docs/GIT_PLAYBOOK.md`                                      | Rebase-first workflow and git operations                                           |
-| `docs/ERROR_RECOVERY.md`                                    | Failure scenarios and recovery runbooks                                            |
-| `docs/diff-shared.md`                                       | Documents the features and file formats of the shared file contents sync mechanism |
-| `docs/cheat-sheets/GITHUB_ACTIONS_CHEAT_SHEET.md`           | Short reference for GitHub Actions usage and best practices                        |
-| `docs/cheat-sheets/SUBSHELL_CHEAT_SHEET.md`                 | Short reference for bash subshell usage and best practices                         |
-| `docs/cheat-sheets/BASH_PARAMETER_EXPANSION_CHEAT_SHEET.md` | Short reference for the bash `${…}` parameter expansion forms                      |
-| `docs/HARDENING.md`                                         | Security hardening guidelines for the repository                                   |
-| `docs/TOOLS.md`                                             | Reference for tools used in the repository/CI-CD pipelines                         |
+| File                                                            | Covers                                                                             |
+|-----------------------------------------------------------------|------------------------------------------------------------------------------------|
+| `docs/CONSUMER_GUIDE.md`                                        | Integrating vm2.DevOps into a consumer repo                                        |
+| `docs/ARCHITECTURE.md`                                          | Detailed workflow and script design                                                |
+| `docs/WORKFLOWS_REFERENCE.md`                                   | All reusable workflows: inputs, outputs, secrets                                   |
+| `docs/SCRIPTS_REFERENCE.md`                                     | CI/CD scripts: args and behavior                                                   |
+| `docs/CONFIGURATION.md`                                         | Required repository variables and secrets                                          |
+| `docs/RELEASE_PROCESS.md`                                       | MinVer versioning, prerelease and stable flows                                     |
+| `docs/DEVELOPER_WORKFLOW.md`                                    | Conventional Commits, PR process                                                   |
+| `docs/GIT_PLAYBOOK.md`                                          | Rebase-first workflow and git operations                                           |
+| `docs/ERROR_RECOVERY.md`                                        | Failure scenarios and recovery runbooks                                            |
+| `docs/diff-shared.md`                                           | Documents the features and file formats of the shared file contents sync mechanism |
+| `docs/cheat-sheets/GITHUB_ACTIONS_CHEAT_SHEET.md`               | Short reference for GitHub Actions usage and best practices                        |
+| `docs/cheat-sheets/SUBSHELL_CHEAT_SHEET.md`                     | Short reference for bash subshell usage and best practices                         |
+| `docs/cheat-sheets/BASH_PARAMETER_EXPANSION_CHEAT_SHEET.md`     | Short reference for the bash `${…}` parameter expansion forms                      |
+| `docs/cheat-sheets/BASH_CONDITIONAL_EXPRESSIONS_CHEAT_SHEET.md` | Short reference for the bash `[[ … ]]` tests (strings, numbers, variables, files)  |
+| `docs/HARDENING.md`                                             | Security hardening guidelines for the repository                                   |
+| `docs/TOOLS.md`                                                 | Reference for tools used in the repository/CI-CD pipelines                         |
 
 ## Bash Conventions
 
@@ -600,10 +603,14 @@ for the same trap in workflow YAML.
   name commonly used by callers; that can create a circular nameref.
 - Validate a variable name before creating a nameref to it. Create the nameref only after the parameter-validation gate.
 - When iterating over variable names, use indirect expansion (`${!_name}`) rather than assigning successive targets to a
-  nameref declared outside the loop. Assigning to such a nameref writes through to its current target; it does not
-  reliably re-target the reference.
+  nameref in the loop body. Assigning to a nameref writes through to its current target; it does not re-target the
+  reference.
 - Remember that the left side of a pipeline executes in a subshell. A function that mutates a variable through a nameref
   MUST run in the current shell; pass input through redirection or process substitution instead of piping into it.
+- To pass an output variable on to another function, pass the name your caller gave you: `"$1"`, or `"${!__out}"` when
+  you hold it in a nameref. For a nameref, `${!__out}` expands to the name of its target, not to the value of the
+  variable named by its value. Never pass the nameref itself: `is_mutable` and the array predicates reject a nameref,
+  so the callee would report a bug.
 
 ### Function Parameter Validation
 
@@ -614,18 +621,14 @@ function example()
 {
     local -i _rc="$success"
 
-    (( $# == 1 || $# == 2 )) || {
-        _rc="$err_invalid_arguments"
-        error "$_rc" "${FUNCNAME[0]}() requires 1 or 2 arguments (provided $#)."
-    }
-    [[ ! -v 1 || -n $1 ]] || {
-        _rc="$err_argument_value"
-        error "$_rc" "${FUNCNAME[0]}() requires argument 1, the input name, to be non-empty (provided '${1-<missing>}')."
-    }
-    [[ ! -v 2 || $2 =~ ^(true|false)$ ]] || {
-        _rc="$err_argument_type"
-        error "$_rc" "${FUNCNAME[0]}() requires optional argument 2 to be 'true' or 'false' (provided '${2-<missing>}')."
-    }
+    (( $# == 1 || $# == 2 )) ||
+        with_error _rc "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 or 2 arguments (provided $#)."
+
+    [[ ! -v 1 || -n $1 ]] ||
+        with_error _rc "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the input name, to be non-empty (provided '${1-<missing>}')."
+
+    [[ ! -v 2 || $2 =~ ^(true|false)$ ]] ||
+        with_error _rc "$err_argument_type" "${FUNCNAME[0]}() requires optional argument 2 to be 'true' or 'false' (provided '${2-<missing>}')."
 
     (( _rc == success )) || return "$err_invalid_arguments"
 
