@@ -119,8 +119,7 @@ if: |
       github.event_name == 'workflow_dispatch' ||
       ( github.event_name == 'workflow_run' &&
         github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        !contains(github.event.workflow_run.head_commit.message, '[skip ci]') )
+        github.event.workflow_run.conclusion == 'success' )
 ```
 
 This ensures prereleases only fire after a successful CI run on `main` (i.e. merged PRs), never from CI runs on feature branches.
