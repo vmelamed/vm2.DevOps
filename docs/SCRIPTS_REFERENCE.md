@@ -377,7 +377,7 @@ per-phase timing table.
 | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `add-spdx.sh`  | Add SPDX license headers to source files                                                                                                                             |
 | `re-tag.sh`    | Recreate a Git tag at a different commit                                                                                                                             |
-| `create-pr.sh` | `gh` alias (`gh create-pr`) — creates a PR with its body auto-populated from the commit list between the default branch and HEAD, merged into the repo's PR template |
+| `create-pr.sh` | `gh` alias (`gh create-pr`) — creates a PR with its body auto-populated from the commit list between the default branch and HEAD, merged into the repo's PR template; requests a Copilot review unless `--no-review` (`-n`) |
 
 ## 3. CI Scripts
 
