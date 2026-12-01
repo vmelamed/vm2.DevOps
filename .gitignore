@@ -70,5 +70,8 @@ launchSettings.json
 !**/appsettings.Staging.json
 !**/appsettings.Production.json
 
+# Windows zone identifier files
+*:Zone.Identifier
+
 # Local settings for Claude AI
 .claude/
