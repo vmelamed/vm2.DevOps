@@ -576,6 +576,7 @@ synced here via `diff-shared.sh`. The mapping is in `scripts/bash/diff-shared.co
 | `docs/cheat-sheets/SUBSHELL_CHEAT_SHEET.md`                     | Short reference for bash subshell usage and best practices                         |
 | `docs/cheat-sheets/BASH_PARAMETER_EXPANSION_CHEAT_SHEET.md`     | Short reference for the bash `${…}` parameter expansion forms                      |
 | `docs/cheat-sheets/BASH_CONDITIONAL_EXPRESSIONS_CHEAT_SHEET.md` | Short reference for the bash `[[ … ]]` tests (strings, numbers, variables, files)  |
+| `docs/cheat-sheets/DOTNET_VERSIONS_CHEAT_SHEET.md`              | Short reference for .NET channel/release/runtime/SDK versions, their selection     |
 | `docs/HARDENING.md`                                             | Security hardening guidelines for the repository                                   |
 | `docs/TOOLS.md`                                                 | Reference for tools used in the repository/CI-CD pipelines                         |
 
