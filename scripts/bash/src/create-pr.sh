@@ -8,16 +8,22 @@
 #-----------------------------------------------------------------------------------------------
 # @description Creates a GitHub pull request whose body is auto-populated with the list of commits between the default
 # branch and HEAD, merged into the repository's PR template. Falls back to a hard-coded minimal template if no
-# '.github/PULL_REQUEST_TEMPLATE.md' or '.github/pull_request_template.md' is found in the current repository. All
-# command-line arguments are forwarded verbatim to 'gh pr create'.
+# '.github/PULL_REQUEST_TEMPLATE.md' or '.github/pull_request_template.md' is found in the current repository. Requests a
+# Copilot code review, unless '--no-review' is given. All other command-line arguments are forwarded verbatim to
+# 'gh pr create'.
 #
 # Notes:
 #   - The commit list replaces the literal placeholder '<!-- commit-list -->' in the template (or the fallback template) with
 #     a Markdown bullet list of commit subjects, oldest first.
 #   - If there are no commits between the default branch and HEAD, the placeholder is replaced with the literal text
 #     "_(no commits)_".
+#   - The Copilot review is requested here, not by the personal "Automatic Copilot code review" setting, so that routine
+#     chores (e.g. a diff-shared fan-out) can opt out with '--no-review' and spend no AI credits. With '--web' no review is
+#     requested: request it in the browser.
+#   - Requires a gh release from March 2026 or later: older versions do not know the '@copilot' reviewer handle.
 #   - Intended to be registered as a 'gh' alias so it can be invoked as 'gh create-pr ...'.
 #
+# @option --no-review | -n Do not request a Copilot code review. Not forwarded to 'gh pr create'.
 # @arg $@ string Any flags accepted by 'gh pr create' (e.g. '--web', '--reviewer <user>', '--fill'); forwarded as-is.
 #
 # @exitcode Whatever 'gh pr create' exits with (the script 'exec's into it as the last step).
@@ -30,9 +36,24 @@
 #   gh create-pr --reviewer someone
 # @example
 #   gh create-pr --fill
+# @example
+#   gh create-pr --no-review       # a chore not worth a review
 #-----------------------------------------------------------------------------------------------
 
 set -euo pipefail
+
+request_review=true
+declare -a gh_args=()
+for arg in "$@"; do
+    case $arg in
+        --no-review|-n ) request_review=false ;;
+        --web|-w )       request_review=false; gh_args+=("$arg") ;;
+        * )              gh_args+=("$arg") ;;
+    esac
+done
+
+declare -a review_args=()
+! $request_review || review_args=(--reviewer @copilot)
 
 base="$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null || echo main)"
 commits="$(git log --reverse --format="- %s" "origin/$base..HEAD" 2>/dev/null)"
@@ -71,4 +92,4 @@ fi
 
 body="${template/<!-- commit-list -->/$commits}"
 
-exec gh pr create --body "$body" "$@"
+exec gh pr create --body "$body" "${review_args[@]}" "${gh_args[@]}"

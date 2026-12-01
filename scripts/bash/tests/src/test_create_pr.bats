@@ -120,6 +120,45 @@ _run_create_pr() {
     assert_output --partial "--reviewer someone"
 }
 
+# --- Copilot review request ------------------------------------------------------------------
+
+@test "create-pr: requests a Copilot review by default" {
+    _make_repo_with_feature_branch "$BATS_TEST_TMPDIR"
+    _install_fake_gh "$BATS_TEST_TMPDIR/repo/fakebin"
+    run _run_create_pr "$BATS_TEST_TMPDIR/repo" --fill
+    assert_success
+    assert_output --partial "--reviewer @copilot"
+    assert_output --partial "--fill"
+}
+
+@test "create-pr: --no-review requests no Copilot review and is not forwarded to 'gh pr create'" {
+    _make_repo_with_feature_branch "$BATS_TEST_TMPDIR"
+    _install_fake_gh "$BATS_TEST_TMPDIR/repo/fakebin"
+    run _run_create_pr "$BATS_TEST_TMPDIR/repo" --no-review --fill
+    assert_success
+    refute_output --partial "@copilot"
+    refute_output --partial "--no-review"
+    assert_output --partial "--fill"
+}
+
+@test "create-pr: -n is the short form of --no-review" {
+    _make_repo_with_feature_branch "$BATS_TEST_TMPDIR"
+    _install_fake_gh "$BATS_TEST_TMPDIR/repo/fakebin"
+    run _run_create_pr "$BATS_TEST_TMPDIR/repo" -n
+    assert_success
+    refute_output --partial "@copilot"
+    refute_output --regexp "PR-CREATE-ARGS: .* -n( |$)"
+}
+
+@test "create-pr: --web requests no Copilot review, and is forwarded" {
+    _make_repo_with_feature_branch "$BATS_TEST_TMPDIR"
+    _install_fake_gh "$BATS_TEST_TMPDIR/repo/fakebin"
+    run _run_create_pr "$BATS_TEST_TMPDIR/repo" --web
+    assert_success
+    refute_output --partial "@copilot"
+    assert_output --partial "--web"
+}
+
 # --- repository PR template -----------------------------------------------------------------
 
 @test "create-pr: uses .github/PULL_REQUEST_TEMPLATE.md when present, without warning" {
