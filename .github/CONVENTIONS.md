@@ -105,6 +105,9 @@ How `dotnet` picks the SDK:
   in a repository, is the check that the repository can build: it prints the SDK that `global.json` selects, or fails and
   names the requested version and the `global.json` file.
 
+> [!WARNING]
+> Although the .NET SDK allows comments and trailing commas in `global.json`, the scripts in vm2.DevOps expect strict JSON.
+
 Repositories **MAY** pin different SDKs: a new SDK is adopted repository by repository (e.g. a gradual move to the next
 .NET version), not in one sweep. A workstation therefore needs **several SDKs side by side**, and that rules out apt:
 
@@ -138,6 +141,9 @@ Repositories **MAY** pin different SDKs: a new SDK is adopted repository by repo
 - **Updates are manual.** Without apt, runtime security patches do not arrive by themselves: install the new SDK with
   `dotnet-install.sh`, then bump `global.json` and regenerate the lock files (`dotnet restore --force-evaluate`) in the
   repositories that adopt it.
+
+> [!WARNING]
+> Although the .NET SDK allows comments and trailing commas in `global.json`, the scripts in vm2.DevOps expect strict JSON.
 
 CI needs none of this: the workflows install the SDK with `actions/setup-dotnet` and `global-json-file: global.json`, so
 each runner gets exactly the SDK that the repository pins.
