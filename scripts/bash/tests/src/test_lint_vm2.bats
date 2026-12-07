@@ -37,9 +37,13 @@ _run_copy()
     run env -i HOME="$HOME" PATH="$PATH" bash "$_copy/src/lint-vm2.sh"
 }
 
+# Runs on a committed copy of the working tree, untracked files included: the test checks the library's content, not
+# the git state of the working tree, so a new library file that is not added yet does not fail the whole suite. The
+# untracked-file check has its own test below; 'lint-vm2.sh' itself still reports it as an error.
 # bats test_tags=time:6
 @test "lint-vm2: passes on the real library" {
-    run env -i HOME="$HOME" PATH="$PATH" bash "$_script"
+    _copy_library
+    _run_copy
     assert_success
     assert_output --partial "loaded fine"
 }
