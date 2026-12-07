@@ -54,6 +54,9 @@ The .NET SDK version itself does not flow through this layering any more — it 
 `global.json` in each repo (read via `global-json-file` in the shared `cache-dependencies` composite action), not by
 a `dotnet-version` workflow input or the `DOTNET_VERSION` repository variable.
 
+> [!WARNING]
+> Although the .NET SDK allows comments and trailing commas in `global.json`, the scripts in vm2.DevOps expect strict JSON.
+
 ## Build Configuration Philosophy
 
 Four settings — Target Framework, Runtime Identifier, `Configuration`, and preprocessor symbols — are handled

@@ -211,6 +211,9 @@ in the shared `cache-dependencies` composite action). This is the sole source of
 no `dotnet-version` workflow input, and the `DOTNET_VERSION` repository variable is not currently consumed by any CI
 workflow. Rarely needs changes after initial setup.
 
+> [!WARNING]
+> Although the .NET SDK allows comments and trailing commas in `global.json`, the scripts in vm2.DevOps expect strict JSON.
+
 ### NuGet.config
 
 Must include the `github.vm2` source for private package restore. The source name `github.vm2` is referenced by the workflow
