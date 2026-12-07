@@ -299,6 +299,39 @@ _make_local_repo() {
     assert_failure "$err_not_directory"
 }
 
+@test "get_vm2_sot_path: a repeated call under 'set -e' returns the same path (regression: the cache re-declared a readonly)" {
+    run bash -c "
+        source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+        set -euo pipefail
+        parent='$BATS_TEST_TMPDIR/sot-parent'
+        mkdir -p \"\$parent/vm2.Templates/templates/AddNewPackage/content\"
+        declare sot=''
+        get_vm2_sot_path \"\$parent\" sot AddNewPackage
+        echo \"\$sot\"
+        sot=''
+        get_vm2_sot_path \"\$parent\" sot AddNewPackage
+        echo \"\$sot\"
+    "
+    assert_success
+    assert_line --index 0 "$BATS_TEST_TMPDIR/sot-parent/vm2.Templates/templates/AddNewPackage/content"
+    assert_line --index 1 "$BATS_TEST_TMPDIR/sot-parent/vm2.Templates/templates/AddNewPackage/content"
+}
+
+@test "get_vm2_sot_path: a call for a different SoT does not return the path cached for the first one" {
+    run bash -c "
+        source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+        set -euo pipefail
+        parent='$BATS_TEST_TMPDIR/sot-parent'
+        mkdir -p \"\$parent/vm2.Templates/templates/AddNewPackage/content\" \"\$parent/vm2.Templates/templates/Other/content\"
+        declare sot=''
+        get_vm2_sot_path \"\$parent\" sot AddNewPackage
+        get_vm2_sot_path \"\$parent\" sot Other
+        echo \"\$sot\"
+    "
+    assert_success
+    assert_output "$BATS_TEST_TMPDIR/sot-parent/vm2.Templates/templates/Other/content"
+}
+
 @test "get_vm2_sot_path: resolves the SoT path when it exists on disk" {
     run bash -c "
         source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
@@ -354,6 +387,12 @@ _make_local_repo() {
 
 @test "get_devops_parent: resolves the parent directory of the real vm2.DevOps checkout" {
     run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1; get_devops_parent"
+    assert_success
+    assert_output "$(dirname "$_repo_root")"
+}
+
+@test "get_devops_parent: works under 'set -u', like the top-level scripts (regression: read an undeclared cache variable)" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1; set -euo pipefail; get_devops_parent"
     assert_success
     assert_output "$(dirname "$_repo_root")"
 }

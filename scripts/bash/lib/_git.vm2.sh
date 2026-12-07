@@ -208,6 +208,8 @@ declare -a vm2_repos_instructions=(
     "  - start the script from the cloned vm2.DevOps repository in that directory."
 )
 
+declare _vm2_repos=''
+
 #-----------------------------------------------------------------------------------------------
 # @description Resolves the vm2_repos directory (the parent directory of all vm2 repositories)
 #   from, in order of preference:
@@ -257,11 +259,18 @@ function resolve_vm2_repos()
     local -n __vm2_repos="$1"
     local _repos=$__vm2_repos
     local -i _rc="$success"
-
     [[ -z "$_repos" || -d "$_repos" ]]                                          || with_error _rc "$err_not_directory"  "Invalid vm2 repositories directory '${_repos-<missing>}': it does not exist."
     [[ -z ${2:-} ]] || is_valid_branch_name "$2"                                || _rc=$?
     [[ -z ${3:-} ]] || is_valid_branch_name "$3"                                || _rc=$?
     (( _rc == success ))                                                        || return "$_rc"
+
+    [[ -z $_vm2_repos ]] || {
+                                # if cached - get it.
+                                # We are ignoring the branches here,
+                                # but hey cannot be different in the same process before and here anyway.
+                                __vm2_repos=$_vm2_repos
+                                return "$success"
+                            }
 
     local _devops_branch=${2:-}
     local _sot_branch=${3:-}
@@ -304,14 +313,17 @@ function resolve_vm2_repos()
                                                                                 || with_error _rc "$err_logic_error" "The branch '$_devops_branch' of the repository '$vm2_devops_repo_name' does not appear in a clean state:" \
                                                                                                                      "$(error_message $?)"
 
-    # validate that $vm2_repos is the parent directory of the git repository vm2.Templates;
+    # validate that $vm2_repos is the parent directory of the git repository vm2.Templates where the source of truth is;
     # it is on the main branch;
     # and it is at or ahead of the latest stable tag:
     (( _rc != success )) || __validate_repo_root "$vm2_sot_repo_name" "$_repos" "$_sot_branch" \
                                                                                 || with_error _rc "$err_logic_error" "The branch '$_sot_branch' of the repository '$vm2_sot_repo_name' does not appear in a clean state:" \
                                                                                                                      "$(error_message $?)"
 
-    (( _rc != success )) || __vm2_repos="$_repos"
+    (( _rc != success )) || {
+                                __vm2_repos=$_repos
+                                _vm2_repos=$_repos  # cache it
+                            }
     return "$_rc"
 }
 
@@ -561,6 +573,7 @@ function resolve_repo_root()
 }
 
 declare _get_vm2_sot_path_invalid_arg1="get_vm2_sot_path() requires argument 1, the vm2 repositories parent directory, to be a valid, existing path (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
+declare _vm2_sot=''
 
 #-----------------------------------------------------------------------------------------------
 # @description Resolves the path to the SoT (Source of Truth) shared content directory inside
@@ -606,6 +619,5 @@ function get_vm2_sot_path()
 
     [[ -d "$_sot_dir" ]]                                                        || with_error _rc "$err_not_directory" "The SoT shared content directory is not found at the expected conventional location '$_sot_dir'. Make sure it exists or correct the parameter/environment variable."
     (( _rc != success )) || __vm2_sot=$_sot_dir
-
     return "$_rc"
 }
