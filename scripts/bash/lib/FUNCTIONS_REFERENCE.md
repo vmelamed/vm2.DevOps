@@ -1143,6 +1143,43 @@ Displays a formatted summary table (via `dump_vars`) of build information previo
 
 ---
 
+## _dotnet.ver.sh
+
+The .NET versions: the SDK and the channel of a repository and of the SoT, the active channels in Microsoft's release index
+(`$dotnet_releases_index`), and the SDKs and runtimes installed locally. A *channel* is `major.minor` (`10.0`), the unit
+Microsoft releases and supports, and the `channel-version` of the release index. The functions cache their results for the
+rest of the process.
+
+### get_current_dotnet_sdk_version()
+
+Reads the exact SDK version (`10.0.404`) from a repository's `global.json` (`.sdk.version`) into a variable.
+
+### get_current_dotnet_channel()
+
+Reads the `<TargetFramework>` (`net10.0`) from a repository's `Directory.Build.props`, in any `<PropertyGroup>`, and returns
+its channel (`10.0`) in a variable.
+
+### get_sot_dotnet_sdk_version() / get_sot_dotnet_channel()
+
+The same, for the SoT shared content (`vm2.Templates/templates/AddNewPackage/content`), read once and cached.
+
+### __get_dotnet_releases_index()
+
+Downloads the .NET release index once per process, and returns the entries of the active channels (`support-phase` is
+`active`).
+
+### get_dotnet_latest_active()
+
+Returns one field of every active channel in an indexed array, newest channel first: `channel` (`11.0 10.0`), `release`,
+`runtime`, or `sdk` (`11.0.100 10.0.404`).
+
+### get_dotnet_installed()
+
+Returns the installed `sdk` or `runtime` versions (from `dotnet --list-sdks` / `--list-runtimes`) in an indexed array,
+newest first.
+
+---
+
 ## _dotnet.sh
 
 .NET build/restore/pack/clean orchestration and solution helpers.
@@ -1206,7 +1243,7 @@ Outputs a `key=value` pair (kebab-case key) for each named variable to `$GITHUB_
 
 ## Summary
 
-### Total Functions: 222
+### Total Functions: 228
 
 | File                     | Functions |
 |--------------------------|----------:|
@@ -1232,6 +1269,7 @@ Outputs a `key=value` pair (kebab-case key) for each named variable to `$GITHUB_
 | _dotnet.predicates.sh    |        11 |
 | _dotnet.args.sh          |         2 |
 | _dotnet.msbuild.sh       |         7 |
+| _dotnet.ver.sh           |         6 |
 | _dotnet.sh               |         7 |
 | gh_core.sh               |         5 |
 

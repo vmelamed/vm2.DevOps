@@ -1,0 +1,389 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2025-2026 Val Melamed
+
+# shellcheck disable=SC2148 # This script is intended to be sourced, not executed directly.
+
+# Circular include guard
+(( ${__VM2_LIB_DOTNET_VER_SH_LOADED:-0} == 1 )) && return 0
+declare -ri __VM2_LIB_DOTNET_VER_SH_LOADED=1
+
+
+declare -x script_dir
+declare -x lib_dir
+declare -x noise_sink
+
+# vm2 core lib exit codes
+declare -x success
+declare -x failure
+declare -x positive
+declare -x negative
+declare -x err_invalid_arguments
+declare -x err_argument_type
+declare -x err_argument_value
+declare -x err_invalid_nameref
+declare -x err_not_found
+declare -x err_not_file
+declare -x err_not_directory
+declare -x err_tool_error
+declare -x err_invalid_semver
+declare -x err_invalid_framework
+declare -x err_invalid_path
+declare -x err_io_error
+declare -x err_unexpected_error
+declare -x err_invalid_json
+
+# vm2 core lib constants
+declare -x vm2_sot_repo_name
+declare -x default_sot
+declare -x semverReleaseRex
+
+# vm2 core lib variables
+declare -x noise_sink
+
+declare -xr dotnet_releases_index="https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json"
+
+#-----------------------------------------------------------------------------------------------
+# @description Queries the file 'global.json' for the current version of the .NET SDK that this
+#   repository is built with.
+#
+# @arg $1 string path to the repository's working tree root where the file 'global.json' is
+#   expected to be found
+# @arg $2 string nameref the name of a variable for the current version of the .NET SDK that the
+#   specified repository is built with
+#
+# @exitcode err_not_file=16 the file global.json does not exist in $1 or is empty
+# @exitcode err_not_found=9 the .NET SDK version string was not found in the global.json file
+# @exitcode err_invalid_semver=71 the .NET SDK value found in 'global.json' is not a valid SemVer
+#
+# @example
+#   declare _dotnet_sdk_version
+#   get_current_dotnet_sdk_version "$VM2_REPOS/vm2.Ulid" _dotnet_sdk_version
+#   echo "vm2.Ulid is built with .NET SDK version $_dotnet_sdk_version"
+#-----------------------------------------------------------------------------------------------
+function get_current_dotnet_sdk_version()
+{
+    local -gA _repos_sdk_vers
+
+    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                "  - the resolved absolute path to the root of the repository working tree (use 'resolve_repo_root()')" \
+                                                                                                                "  - the name of a variable for the current version of the .NET SDK that the specified repository is built with"
+    [[ ! -v 1 || -n $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the resolved absolute path to the root of the repository working tree, to be a path to a directory resolved by 'resolve_repo_root()' (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
+                                                                                exit_if_has_bugs
+
+    local _repo_root=$1
+    local -n __dotnet_sdk=$2
+    local _repo_name
+
+    _repo_name=$(basename "$_repo_root")
+    [[ ! -v _repos_sdk_vers[$_repo_name] ]] ||  {
+                                                    # if cached already
+                                                    __dotnet_sdk=${_repos_sdk_vers[$_repo_name]}
+                                                    return "$success"
+                                                }
+
+    local _global_json=$_repo_root/global.json
+    local -i _rc=$success
+
+                          [[ -s $_global_json ]]                                || with_error _rc "$err_not_file" "Could not find a non-empty file 'global.json' in the provided directory '${1-<missing>}'."
+    ((_rc != success)) || jq '.' "$_global_json" &>"$noise_sink"                || with_error _rc "$err_invalid_json" "Invalid global.json '$_global_json'. Note: it must be strict JSON (no comments, no trailing commas) despite the fact that Microsoft allows them in 'global.json'."
+    ((_rc != success)) || __dotnet_sdk=$(jq -r '.sdk.version' "$_global_json" 2>"$noise_sink") \
+                                                                                || with_error _rc "$err_not_found" "Failed to query the file 'global.json' for the .NET SDK version that the projects in the repository in '${1-<missing>}' are built with."
+    ((_rc != success)) || is_semver_release "$__dotnet_sdk"                     || with_error _rc "$err_invalid_semver" "Failed to get a valid .NET SDK release version that the projects in the repository '${1-<missing>}' are built with (got '$__dotnet_sdk')."
+    ((_rc != success)) || _repos_sdk_vers[$_repo_name]=$__dotnet_sdk  # cache it
+    return "$_rc"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Queries the file 'Directory.Build.props' for the .NET Target Framework Moniker
+#   (TFM, e.g. 'net10.0') that this repository is built for, and returns its channel (e.g.
+#   '10.0'): the TFM without the 'net' prefix.
+#
+# @arg $1 string path to the repository's working tree root where the file 'Directory.Build.props'
+#   is expected to be found
+# @arg $2 string nameref the name of a variable for the .NET channel that the specified
+#   repository is built for
+#
+# @exitcode err_not_file=16 the file Directory.Build.props does not exist in $1 or is empty
+# @exitcode err_not_found=9 the .NET SDK TFM (the XML element &lt;TargetFramework&gt;) was not
+#   found in the Directory.Build.props file
+# @exitcode err_invalid_framework=72 the value found in 'Directory.Build.props' is not a valid
+#   TFM
+#
+# @example
+#   declare _dotnet_channel
+#   get_current_dotnet_channel "$VM2_REPOS/vm2.Ulid" _dotnet_channel
+#   echo "vm2.Ulid targets the .NET channel $_dotnet_channel"     # e.g. 10.0
+#-----------------------------------------------------------------------------------------------
+function get_current_dotnet_channel()
+{
+    local -gA _repos_tfms
+
+    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                "  - the resolved absolute path to the root of the repository working tree (use 'resolve_repo_root()')" \
+                                                                                                                "  - the name of a variable for the current channel of the .NET SDK that the specified repository is built with"
+    [[ ! -v 1 || -n $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the resolved absolute path to the root of the repository working tree, to be a path to a directory resolved by 'resolve_repo_root()' (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current channel of the .NET SDK, to be the name of a writable variable."
+                                                                                exit_if_has_bugs
+
+    local _repo_root=$1
+    local -n __tfm=$2
+    local _repo_name
+    _repo_name=$(basename "$_repo_root")
+
+    [[ ! -v _repos_tfms[$_repo_name] ]] ||  {
+                                                # if cached - return it
+                                                __tfm=${_repos_tfms[$_repo_name]}
+                                                return "$success"
+                                            }
+
+    local _dir_build_props=$_repo_root/Directory.Build.props
+    local -i _rc=$success
+
+                            [[ -s $_dir_build_props ]]                          || with_error _rc "$err_not_file" "Could not find a non-empty file 'Directory.Build.props' in the provided directory '$1'."
+    (( _rc != success )) || get_xml_value "$_dir_build_props" '.. | select(has("TargetFramework")) | .TargetFramework' "${!__tfm}" \
+                                                                                || with_error _rc "$err_tool_error" "Could not obtain the Target Framework Moniker from the file 'Directory.Build.props'."
+    (( _rc != success )) || [[ -n $__tfm ]]                                     || with_error _rc "$err_not_found"
+    (( _rc != success )) || is_valid_framework "$__tfm"                         || with_error _rc "$err_invalid_framework"
+    (( _rc != success )) || {
+                                __tfm=${__tfm#net}
+                                _repos_tfms[$_repo_name]=$__tfm     # cache it
+                            }
+    return "$_rc"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Returns the .NET SDK version of the source of truth (SoT): the version in the
+#   'global.json' of the SoT shared content directory. Reads the file once per process and
+#   caches the version.
+#
+# @arg $1 string path to the parent directory of all vm2 repositories (see 'resolve_vm2_repos()')
+# @arg $2 string nameref the name of a variable for the SoT's .NET SDK version
+#
+# @exitcode the error codes of 'get_current_dotnet_sdk_version()'
+#
+# @example
+#   declare sot_sdk
+#   get_sot_dotnet_sdk_version "$VM2_REPOS" sot_sdk                 # e.g. 10.0.404
+#-----------------------------------------------------------------------------------------------
+function get_sot_dotnet_sdk_version()
+{
+    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                "  - the path to the parent directory of all vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
+                                                                                                                "  - the name of a variable for the current version of the .NET SDK in the source of truth repository"
+    [[ ! -v 1 ]] || is_path "$1"                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1, the vm2 repositories parent directory, to be a valid, existing path (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
+                                                                                exit_if_has_bugs
+
+    local _vm2_repos="$1"
+    declare -n __sot_dotnet_sdk=$2
+
+    get_current_dotnet_sdk_version "$_vm2_repos/$vm2_sot_repo_name/templates/$default_sot/content" "${!__sot_dotnet_sdk}" \
+                                                                                || return $?
+    return "$success"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Returns the .NET channel of the source of truth (SoT): the channel of the TFM in
+#   the 'Directory.Build.props' of the SoT shared content directory. Reads the file once per
+#   process and caches the channel.
+#
+# @arg $1 string path to the parent directory of all vm2 repositories (see 'resolve_vm2_repos()')
+# @arg $2 string nameref the name of a variable for the SoT's .NET channel
+#
+# @exitcode the error codes of 'get_current_dotnet_channel()'
+#
+# @example
+#   declare sot_channel
+#   get_sot_dotnet_channel "$VM2_REPOS" sot_channel                 # e.g. 10.0
+#-----------------------------------------------------------------------------------------------
+function get_sot_dotnet_channel()
+{
+    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                "  - the path to the parent directory of all vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
+                                                                                                                "  - the name of a variable for the current version of the .NET SDK in the source of truth repository"
+    [[ ! -v 1 ]] || is_path "$1"                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1, the vm2 repositories parent directory, to be a valid, existing path (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
+                                                                                exit_if_has_bugs
+
+    local _vm2_repos="$1"
+    declare -n __sot_dotnet_tfm=$2
+
+    get_current_dotnet_channel "$_vm2_repos/$vm2_sot_repo_name/templates/$default_sot/content" "${!__sot_dotnet_tfm}" \
+                                                                                || return $?
+    return "$success"
+}
+
+declare _releases_index=''
+
+#-----------------------------------------------------------------------------------------------
+# @description Downloads Microsoft's .NET release index ('$dotnet_releases_index') once per
+#   process, and returns the entries of the active channels ('support-phase' is 'active') as
+#   JSON. Internal: use 'get_dotnet_latest_active()'.
+#
+# @arg $1 string nameref the name of a variable for the JSON of the active channels
+#
+# @exitcode err_tool_error=66 the index could not be downloaded or queried
+#-----------------------------------------------------------------------------------------------
+function __get_dotnet_active_releases_index()
+{
+    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 arguments (provided $#) - the name of a writable variable for the JSON index of active .NET releases metadata."
+    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1, the name of a variable for the JSON index of active .NET releases metadata, to be the name of a writable variable."
+                                                                                exit_if_has_bugs
+
+    local -n __releases_index=$1
+    local -i _rc=$success
+
+    [[ -z $_releases_index ]] ||    {
+                                        __releases_index=$_releases_index
+                                        return "$_rc"
+                                    }
+
+    _releases_index=$(curl -fsSL "$dotnet_releases_index")                      || with_error _rc "$err_tool_error" "Failed to download the .NET release index '$dotnet_releases_index'."
+
+    # filter out the inactive versions
+    (( _rc != success )) || _releases_index=$(jq '[."releases-index"[]|select(."support-phase" == "active")]' 2>"$noise_sink" <<< "$_releases_index") \
+                                                                                || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index'."
+    (( _rc != success )) || __releases_index=$_releases_index
+    return "$_rc"
+}
+
+declare -ra dotnet_field_names=(
+    'channel'
+    'release'
+    'runtime'
+    'sdk'
+)
+declare dotnet_field_names_str
+dotnet_field_names_str=$(IFS=,; echo "${dotnet_field_names[*]}")
+readonly dotnet_field_names_str
+
+declare -a __latest_channels=()
+declare -a __latest_releases=()
+declare -a __latest_runtimes=()
+declare -a __latest_sdks=()
+
+#-----------------------------------------------------------------------------------------------
+# @description Returns one field of every active .NET channel, from Microsoft's release index,
+#   newest channel first.
+#
+# Notes:
+#   - Needs the network; the index is downloaded once per process (see
+#     '__get_dotnet_releases_index()').
+#
+# @arg $1 string the field: 'channel' (e.g. 10.0), 'release', 'runtime', or 'sdk' (e.g.
+#   10.0.404), the latest of each in its channel
+# @arg $2 string nameref the name of an indexed array for the values
+#
+# @exitcode err_tool_error=66 the release index could not be downloaded or queried
+#
+# @example
+#   declare -a latest_sdks=()
+#   get_dotnet_latest_active sdk latest_sdks                        # e.g. (11.0.100 10.0.404)
+#-----------------------------------------------------------------------------------------------
+function get_dotnet_latest_active()
+{
+    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                "  - the name of a field to fetch from each active channel. Must be one of $dotnet_field_names_str" \
+                                                                                                                "  - the name of array variable for the fields' values."
+    [[ ! -v 1 ]] || is_in_i "$1" "${dotnet_field_names[@]}" \
+                                                                                || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument to be the name of a field to fetch from each active channel. Must be one of $dotnet_field_names_str; provided '$1'."
+    [[ ! -v 2 ]] || is_indexed_array "$2"                                       || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2 to be the name of array variable for the latest release fields per channel."
+                                                                                exit_if_has_bugs
+
+    local _field_name=$1
+    local -n __array=$2
+    local -n __cached
+    local _text
+    local -i _rc=$success
+    local _json_name
+
+    case "$_field_name" in
+        'channel' )
+            is_empty_array __latest_channels || { __array=("${__latest_channels[@]}"); return "$_rc"; }
+            __cached=__latest_channels
+            _json_name='channel-version'
+            ;;
+        'release' )
+            is_empty_array __latest_releases || { __array=("${__latest_releases[@]}"); return "$_rc"; }
+            __cached=__latest_releases
+            _json_name='latest-release'
+            ;;
+        'runtime' )
+            is_empty_array __latest_runtimes || { __array=("${__latest_runtimes[@]}"); return "$_rc"; }
+            __cached=__latest_runtimes
+            _json_name='latest-runtime'
+            ;;
+        'sdk'     )
+            is_empty_array __latest_sdks     || { __array=("${__latest_sdks[@]}");     return "$_rc"; }
+            __cached=__latest_sdks
+            _json_name='latest-sdk'
+            ;;
+        * ) exit_with_bug "$err_unexpected_error" ;;
+    esac
+
+    local _jq_query=".[].\"$_json_name\""
+
+                            __get_dotnet_active_releases_index _text            || _rc=$?
+    (( _rc != success )) || _text=$(jq -r "$_jq_query" <<< "$_text" 2>"$noise_sink") \
+                                                                                || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index'."
+    (( _rc != success )) || readarray -t "${!__array}" <<< "$_text"             || with_error _rc "$err_io_error" "Failed to read the array of latest releases."
+    (( _rc != success )) || __cached=("${__array[@]}")
+    return "$_rc"
+}
+
+declare -a __installed_runtimes=()
+declare -a __installed_sdks=()
+
+#-----------------------------------------------------------------------------------------------
+# @description Returns the versions of the .NET SDKs or runtimes installed locally, from
+#   'dotnet --list-sdks' or 'dotnet --list-runtimes', newest first.
+#
+# @arg $1 string what to list: 'sdk' or 'runtime'
+# @arg $2 string nameref the name of an indexed array for the versions
+#
+# @exitcode err_tool_error=66 'dotnet' failed
+#
+# @example
+#   declare -a sdks=()
+#   get_dotnet_installed sdk sdks                                   # e.g. (10.0.404 10.0.402)
+#-----------------------------------------------------------------------------------------------
+function get_dotnet_installed()
+{
+    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                "  - the name of a field to fetch from each active channel. Must be one of 'runtime', 'sdk'" \
+                                                                                                                "  - the name of array variable for the fields' values."
+    [[ ! -v 1 ]] || is_in_i "$1" 'runtime' 'sdk' \
+                                                                                || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument to be the name of a field to fetch from each active channel. Must be one of 'runtime', 'sdk'"
+    [[ ! -v 2 ]] || is_indexed_array "$2"                                       || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2 to be the name of array variable for the latest release fields per channel."
+                                                                                exit_if_has_bugs
+
+    local _field_name=$1
+    # shellcheck disable=SC2178 # Warning: Variable was used as an array but is now assigned a string.
+    local -n __array=$2
+    local -n __cached
+    local _text
+    local -i _rc=$success
+    local _option
+
+    case "$_field_name" in
+        'runtime' )
+            is_empty_array __installed_runtimes || { __array=("${__installed_runtimes[@]}"); return "$_rc"; }
+            __cached=__installed_runtimes
+            _option='--list-runtimes'
+            ;;
+        'sdk'     )
+            is_empty_array __installed_sdks     || { __array=("${__installed_sdks[@]}");     return "$_rc"; }
+            __cached=__installed_sdks
+            _option='--list-sdks'
+            ;;
+        * ) exit_with_bug "$err_unexpected_error" ;;
+    esac
+
+                            _text=$(dotnet "$_option" 2>"$noise_sink")          || with_error _rc "$err_tool_error" "Failed to run 'dotnet $_option'."
+    (( _rc != success )) || _text=$(grep -E "^(Microsoft.NETCore.App )?$semverReleaseRex" <<< "$_text")
+    (( _rc != success )) || _text=$(grep -Eo "$semverReleaseRex" <<< "$_text" | sort -Vr)
+    (( _rc != success )) || readarray -t "${!__array}" <<< "$_text"             || with_error _rc "$err_io_error" "Failed to read the array of latest releases."
+    (( _rc != success )) || __cached=("${__array[@]}")
+    return "$_rc"
+}

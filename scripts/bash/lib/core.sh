@@ -54,6 +54,7 @@ source "$lib_dir/_dotnet.constants.sh"
 source "$lib_dir/_dotnet.predicates.sh"
 source "$lib_dir/_dotnet.args.sh"
 source "$lib_dir/_dotnet.msbuild.sh"
+source "$lib_dir/_dotnet.ver.sh"
 source "$lib_dir/_dotnet.sh"
 
 declare -x ci

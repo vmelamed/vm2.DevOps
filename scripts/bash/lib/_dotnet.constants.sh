@@ -364,6 +364,7 @@ declare -xr frameworks_in_use=(
     ""
     net9.0
     net10.0
+    net11.0
 )
 
 declare -x frameworks_in_use_str
