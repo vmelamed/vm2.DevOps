@@ -137,7 +137,7 @@ jobs:
           done < <(echo "$test_projects" | jq -r '.[]')
 
       - name: Generate coverage report
-        uses: danielpalme/ReportGenerator-GitHub-Action@5.6.1
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.2
         env:
           REPORTGENERATOR_LICENSE: ${{ secrets.REPORTGENERATOR_LICENSE }}
         with:
