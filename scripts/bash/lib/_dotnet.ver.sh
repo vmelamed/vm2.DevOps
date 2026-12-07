@@ -239,10 +239,11 @@ function __get_dotnet_active_releases_index()
                                         return "$_rc"
                                     }
 
-    _releases_index=$(curl -fsSL "$dotnet_releases_index")                      || with_error _rc "$err_tool_error" "Failed to download the .NET release index '$dotnet_releases_index'."
+    local _resp
+    _resp=$(curl -fsSL "$dotnet_releases_index")                                || with_error _rc "$err_tool_error" "Failed to download the .NET release index '$dotnet_releases_index'."
 
     # filter out the inactive versions
-    (( _rc != success )) || _releases_index=$(jq '[."releases-index"[]|select(."support-phase" == "active")]' 2>"$noise_sink" <<< "$_releases_index") \
+    (( _rc != success )) || _releases_index=$(jq '[."releases-index"[]|select(."support-phase" == "active")]' 2>"$noise_sink" <<< "$_resp") \
                                                                                 || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index'."
     (( _rc != success )) || __releases_index=$_releases_index
     return "$_rc"
@@ -291,7 +292,7 @@ function get_dotnet_latest_active()
     [[ ! -v 2 ]] || is_indexed_array "$2"                                       || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2 to be the name of array variable for the latest release fields per channel."
                                                                                 exit_if_has_bugs
 
-    local _field_name=$1
+    local _field_name=${1,,}
     local -n __array=$2
     local -n __cached
     local _text
@@ -336,8 +337,8 @@ declare -a __installed_runtimes=()
 declare -a __installed_sdks=()
 
 #-----------------------------------------------------------------------------------------------
-# @description Returns the versions of the .NET SDKs or runtimes installed locally, from
-#   'dotnet --list-sdks' or 'dotnet --list-runtimes', newest first.
+# @description Returns the stable versions of the .NET SDKs or runtimes installed locally, from
+#   'dotnet --list-sdks' or 'dotnet --list-runtimes', newest first. Prereleases are stripped.
 #
 # @arg $1 string what to list: 'sdk' or 'runtime'
 # @arg $2 string nameref the name of an indexed array for the versions
@@ -361,6 +362,7 @@ function get_dotnet_installed()
     local _field_name=$1
     # shellcheck disable=SC2178 # Warning: Variable was used as an array but is now assigned a string.
     local -n __array=$2
+    __array=()
     local -n __cached
     local _text
     local -i _rc=$success
@@ -380,10 +382,14 @@ function get_dotnet_installed()
         * ) exit_with_bug "$err_unexpected_error" ;;
     esac
 
+                            # run 'dotnet --list-${_field_name}.
                             _text=$(dotnet "$_option" 2>"$noise_sink")          || with_error _rc "$err_tool_error" "Failed to run 'dotnet $_option'."
-    (( _rc != success )) || _text=$(grep -E "^(Microsoft.NETCore.App )?$semverReleaseRex" <<< "$_text")
-    (( _rc != success )) || _text=$(grep -Eo "$semverReleaseRex" <<< "$_text" | sort -Vr)
-    (( _rc != success )) || readarray -t "${!__array}" <<< "$_text"             || with_error _rc "$err_io_error" "Failed to read the array of latest releases."
+
+                            # filter out the ASP.NET entries and prereleases:
+    (( _rc != success )) || _text=$(sed -nE "s/^(Microsoft\.NETCore\.App )?($semverReleaseRex) \[.*$/\2/p" <<< "$_text" | sort -Vr) \
+                                                                                || with_error _rc "$err_tool_error" "Failed to extract release ${_field_name} versions."
+    (( _rc != success )) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text" \
+                                                                                || with_error _rc "$err_io_error" "Failed to read the array of latest release  ${_field_name} versions."
     (( _rc != success )) || __cached=("${__array[@]}")
     return "$_rc"
 }

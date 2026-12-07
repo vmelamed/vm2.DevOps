@@ -20,12 +20,19 @@ _script="$(cd "$lib_dir/../src" && pwd)/lint-vm2.sh"
 
 # Copies the library and the script into $BATS_TEST_TMPDIR/repo/scripts/bash/{lib,src} and commits
 # them, so the untracked-file check passes until a test adds a file on purpose.
+# With '--all-scripts' it also copies every script the linter checks besides the library: the rest
+# of scripts/bash/src/ and .github/scripts/.
 _copy_library()
 {
     local _repo="$BATS_TEST_TMPDIR/repo"
     mkdir -p "$_repo/scripts/bash/src"
     cp -r "$lib_dir" "$_repo/scripts/bash/lib"
     cp "$_script" "$_repo/scripts/bash/src/"
+    if [[ ${1:-} == --all-scripts ]]; then
+        cp -r "$lib_dir/../src/." "$_repo/scripts/bash/src/"
+        mkdir -p "$_repo/.github"
+        cp -r "$lib_dir/../../../.github/scripts" "$_repo/.github/scripts"
+    fi
     git -C "$_repo" init -q
     git -C "$_repo" add -A
     git -C "$_repo" -c user.email=test@example.com -c user.name=test commit -qm "copy"
@@ -37,12 +44,13 @@ _run_copy()
     run env -i HOME="$HOME" PATH="$PATH" bash "$_copy/src/lint-vm2.sh"
 }
 
-# Runs on a committed copy of the working tree, untracked files included: the test checks the library's content, not
-# the git state of the working tree, so a new library file that is not added yet does not fail the whole suite. The
-# untracked-file check has its own test below; 'lint-vm2.sh' itself still reports it as an error.
+# Runs on a committed copy of the working tree (the library and every script the linter checks), untracked files
+# included: the test checks the content, not the git state of the working tree, so a new library file that is not
+# added yet does not fail the whole suite. The untracked-file check has its own test below; 'lint-vm2.sh' itself still
+# reports it as an error.
 # bats test_tags=time:6
 @test "lint-vm2: passes on the real library" {
-    _copy_library
+    _copy_library --all-scripts
     _run_copy
     assert_success
     assert_output --partial "loaded fine"
