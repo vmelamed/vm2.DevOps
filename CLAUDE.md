@@ -212,6 +212,7 @@ All core library files live in `scripts/bash/lib/` and are sourced by scripts th
 | `_dotnet.predicates.sh`    | Validation of configuration, TFM, RID, MinVer, NuGet server, etc. |
 | `_dotnet.args.sh`          | Common `dotnet` argument parsing and validation                   |
 | `_dotnet.msbuild.sh`       | MSBuild properties, argument conversion, build information        |
+| `_dotnet.ver.sh`           | .NET SDKs and channels: repo, SoT, release index, installed       |
 | `_dotnet.sh`               | Clean, restore, build, pack, and solution helpers                 |
 
 See `scripts/bash/lib/FUNCTIONS_REFERENCE.md` for the full function inventory.

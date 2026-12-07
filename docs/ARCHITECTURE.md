@@ -355,6 +355,7 @@ A shared function library sourced by scripts at startup.
 | `_dotnet.predicates.sh`    | Validation of the build configuration, TFM, RID, preprocessor symbols, percentages, MinVer prefix/prerelease identifier, NuGet server |
 | `_dotnet.msbuild.sh`       | MSBuild properties, `dotnet` to `dotnet msbuild` argument conversion, build information                                               |
 | `_dotnet.args.sh`          | Shared dotnet CLI argument parsing/defaults                                                                                           |
+| `_dotnet.ver.sh`           | .NET SDK versions and channels: of a repo and the SoT, the active channels in the release index, the SDKs/runtimes installed locally  |
 | `_dump_vars.sh`            | Variable dump for debugging                                                                                                           |
 | `_error_codes.sh`          | Standardized error codes for CI scripts                                                                                               |
 | `_git.vm2.sh`              | Git repository helpers specific to vm2 repos                                                                                          |
