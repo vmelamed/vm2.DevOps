@@ -24,6 +24,12 @@
         "action_overrides": {
             "type": "object",
             "description": "Per-file action overrides. Each key is a bare file NAME (not a path -- no directory separators), matching the base name of a files[].targetFile entry in diff-shared.config.json; each value overrides the default action for that file in this repository.",
+            "properties": {
+                "$comment": {
+                    "type": "string",
+                    "description": "A note for humans; diff-shared.sh ignores it."
+                }
+            },
             "propertyNames": {
                 "type": "string",
                 "minLength": 1,
