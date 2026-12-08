@@ -12,6 +12,7 @@
         "RebuildBenchHistory.yaml": "ignore",
         "AutoMerge.yaml": "ignore",
         ".editorconfig": "ignore",
+        "global.json": "ignore",
         "Directory.Solution.props": "ignore",
         "Directory.Build.props": "ignore",
         "Directory.Packages.props": "ignore",
