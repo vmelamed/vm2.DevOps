@@ -250,10 +250,16 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                 ;;
         esac
 
-        if ! $different || $diff_only; then
-            $diff_only && todo_or_done_txt="$actions"       # todo - actions MUST still to be done
-            $different || todo_or_done_txt="$action_ignore" # if not different, correct the todo - ignore
-        else
+        if ! $different && $diff_only; then
+            todo_or_done_txt=" "                            # if not different, to do nothing
+        fi
+        if ! $different && ! $diff_only; then
+            todo_or_done_txt=" "                            # if not different, done nothing
+        fi
+        if $different && $diff_only; then
+            $diff_only && todo_or_done_txt="$actions"       # if different, todo the actions
+        fi
+        if $different && ! $diff_only; then                 # if different, do the actions
             case $actions in
                 "$action_ignore" )
                     (( ++summary_ignore_count ))
@@ -322,7 +328,7 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                                 copy_shared_block "$source_file" "$target_file" &&
                                                                                 todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared"
                             } || {
-                                (( ++summary_shared_skipped_count )) &&         todo_or_done_txt="skipped shared"
+                                (( ++summary_shared_skipped_count )) &&         todo_or_done_txt="skipped"
                             }
                             ;;
 
@@ -336,7 +342,7 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                     esac
                     ;;
 
-                * ) error "$err_logic_error" "Unknown action '$actions' for files '$source_file' and '$target_file'."
+                * ) bug "$err_logic_error" "Unknown action '$actions' for files '$source_file' and '$target_file'."
                                                                                 todo_or_done_txt="error!"
                     press_any_key
                     ;;

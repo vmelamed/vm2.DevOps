@@ -55,11 +55,11 @@ function add_summary_header()
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
     $diff_only && {
         echo -e "### Target Repository: $target ($target_path)\n"
-        echo -e "| Source Path | Target Path | Filename | Default: | Difference | To do: |"
+        echo -e "| Source Path | Target Path | Filename | Actions: | Difference | To do: |"
         echo -e "|:------------|:------------|:---------|:---------|:-----------|:-------|"
     } >> "$summary_file" || {
         echo -e "### Target Repository: $target ($target_path)\n"
-        echo -e "| Source Path | Target Path | Filename | Default: | Difference | Done:  |"
+        echo -e "| Source Path | Target Path | Filename | Actions: | Difference | Done:  |"
         echo -e "|:------------|:------------|:---------|:---------|:-----------|:-------|"
     } >> "$summary_file"
 
