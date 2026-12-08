@@ -250,16 +250,11 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                 ;;
         esac
 
-        if ! $different && $diff_only; then
-            todo_or_done_txt=" "                            # if not different, to do nothing
-        fi
-        if ! $different && ! $diff_only; then
-            todo_or_done_txt=" "                            # if not different, done nothing
-        fi
-        if $different && $diff_only; then
+        if ! $different; then
+            todo_or_done_txt=" --"                          # if not different, done nothing
+        elif $different && $diff_only; then
             $diff_only && todo_or_done_txt="$actions"       # if different, todo the actions
-        fi
-        if $different && ! $diff_only; then                 # if different, do the actions
+        else # $different && ! $diff_only; then             # if different, do the actions
             case $actions in
                 "$action_ignore" )
                     (( ++summary_ignore_count ))
