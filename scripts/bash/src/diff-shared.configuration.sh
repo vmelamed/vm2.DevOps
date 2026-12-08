@@ -439,7 +439,7 @@ function customize()
 
     if [[ -s "$_custom_config" ]]; then
         # Read each key-value pair from JSON
-        _result=$(jq -r '(.action_overrides // {}) | to_entries | .[] | .key+"="+.value' "$_custom_config" 2>"$noise_sink") \
+        _result=$(jq -r '(.action_overrides // {}) | del(.["$comment"]) | to_entries | .[] | .key+"="+.value' "$_custom_config" 2>"$noise_sink") \
                                                                                 ||  {
                                                                                         with_error _rc "$err_tool_error" "Getting file and action customization failed."
                                                                                         return "$_rc"
