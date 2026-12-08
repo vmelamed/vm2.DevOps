@@ -5,6 +5,14 @@
     "description": "Source-of-truth configuration for diff-shared.sh: the default diff/merge tools and the set of files with shared content across vm2 repositories.",
     "type": "object",
     "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "The schema of the 'diff-shared.config.json' files. The property is used by editors. 'diff-shared.sh' ignores the property and validates the file against its own copy of the schema."
+        },
+        "$comment": {
+            "type": "string",
+            "description": "A note for humans; diff-shared.sh ignores it."
+        },
         "diff": {
             "$ref": "#/$defs/toolConfig",
             "description": "The default diff tool/command diff-shared.sh uses when neither a Git-configured nor a repo-customized diff tool is available."
@@ -21,11 +29,18 @@
             }
         }
     },
-    "additionalProperties": true,
+    "required": [
+        "files"
+    ],
+    "additionalProperties": false,
     "$defs": {
         "toolConfig": {
             "type": "object",
             "properties": {
+                "$comment": {
+                    "type": "string",
+                    "description": "A note for humans; diff-shared.sh ignores it."
+                },
                 "tool": {
                     "type": "string",
                     "minLength": 1,
@@ -41,11 +56,15 @@
                 "tool",
                 "command"
             ],
-            "additionalProperties": true
+            "additionalProperties": false
         },
         "fileEntry": {
             "type": "object",
             "properties": {
+                "$comment": {
+                    "type": "string",
+                    "description": "A note for humans; diff-shared.sh ignores it."
+                },
                 "sourceFile": {
                     "type": "string",
                     "minLength": 1,
@@ -76,7 +95,7 @@
                 "targetFile",
                 "action"
             ],
-            "additionalProperties": true
+            "additionalProperties": false
         }
     }
 }
