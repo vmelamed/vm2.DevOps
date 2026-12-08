@@ -58,12 +58,21 @@ described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 > does not apply to the case at hand — but you **MUST** record that rationale in writing (a code comment, the `CLAUDE.md`, or
 > the PR description), so the exception is a documented, auditable decision rather than silent drift. An undocumented deviation
 > is a violation; a documented, well-argued one is the process working.
->
+
+First exceptions. The repositories vm2.DevOps and vm2.Templates have their own rules for some files:
+
+- the repository `vm2.DevOps` is the vm2 specific and opinionated set of Bash scripts and tools. It assumes that:
+  - all vm2 repositories are cloned under a common directory specified by the environment variable `VM2_REPOS`
+  - all .NET projects follow the same structure outlined in the templates - the source of truth
+  - there is one source of truth in the `vm2.Templates` repo that dictates the common structure and shared content of some files
+    in each repository
+- the repository `vm2.Templates` where the templates for vm2 projects live. The templates are the source of truth for structure
+  and shared content, including this file.
 
 > [!NOTE]
-> This file is **copied *identically* to each repo's `.github/` directory** via `diff-shared.sh`. The canonical source of truth is
-> `vm2.Templates/templates/AddNewPackage/content/.github/CONVENTIONS.md`. **Edit the canonical copy first**, then propagate with
-> `diff-shared.sh`. Repo-specific overrides belong in `CLAUDE.md` and possibly in `copilot-instructions.md`, not here.
+> This file is **copied *identically* to each repo's `.github/` directory** via `diff-shared.sh`. The canonical source of truth
+> is `vm2.Templates/templates/AddNewPackage/content/.github/CONVENTIONS.md`. **Edit the canonical copy first**, then propagate
+> with `diff-shared.sh`. Repo-specific overrides belong in `CLAUDE.md` and possibly in `copilot-instructions.md`, not here.
 
 ## Workspace and Repository
 
@@ -151,22 +160,31 @@ each runner gets exactly the SDK that the repository pins.
 ### Project Structure
 
 - Solutions: **`.slnx` format** (Visual Studio 2022+ and Visual Studio Code)
-- `Directory.Build.props` for shared build settings
+- `global.json` for SDK version control
+- `Directory.Build.props` for shared build settings, including:
+  - TFM (target framework moniker)
+  - compile, test and packaging options
+  - artifacts layout
+  - common packages, usings, frameworks and tools
+  - MinVer used properties
+  - export various properties in the form of messages that can be read by the DevOps system
+  - allows for specifying custom properties and packages specific for the repository
 - `Directory.Packages.props` for centralized package version management
-- Project files: **SDK-style**
+- Project files: **SDK-style**. Prefer minimal `*.csproj` with shared settings in `Directory.Build.props`
 - Global usings: defined in **`usings.cs`** per project
 - Standard folder layout:
-  - `src/` — source code for deliverables
-  - `tests/` — test projects (xUnit v3, FluentAssertions, NSubstitute, MTP v2)
-  - `benchmarks/` — BenchmarkDotNet projects (desirable)
-  - `examples/` — usage examples (desirable; prefer single-file programs)
-  - `docs/` — documentation beyond README.md (optional)
   - `.github/` — GitHub-specific files and configs
     - AI-specific guidance and conventions (`CONVENTIONS.md` and/or `copilot-instructions.md`)
     - dependabot configuration (`dependabot.yml`)
     - pull request templates (`PULL_REQUEST_TEMPLATE.md`)
   - `.github/workflows/` — GitHub Actions CI/CD (`CI.yaml`, `Prerelease.yaml`, `Release.yaml`, `RefreshLockFiles.yaml`,
     `AutoMerge.yaml`, `ClearCache.yaml`, `RebuildBenchHistory.yaml`)
+  - `src/` — source code for deliverables
+  - `tests/` — test projects (xUnit v3, FluentAssertions, NSubstitute, MTP v2)
+  - `benchmarks/` — BenchmarkDotNet projects (desirable)
+  - `examples/` — usage examples (desirable; prefer single-file programs)
+  - `docs/` — documentation beyond README.md (optional)
+  - `scripts/` — helper scripts (optional)
 - **Package-first artifact identity**:
   - Package ID: `vm2.<Package>` or `vm2.<Package>.<Feature>`
   - Assembly name: `vm2.<Package>` or `vm2.<Package>.<Feature>`
@@ -187,7 +205,8 @@ each runner gets exactly the SDK that the repository pins.
 - **Edit shared files at their canonical source, never in a consumer repo.** Files synced by `diff-shared.sh` (mapped in
   `diff-shared.config.json`) are sourced from `vm2.Templates` (the `AddNewPackage` content). Edit the canonical copy
   first, then propagate with `diff-shared.sh`. See vm2.Templates/templates/AddNewPackage/content/diff-shared.config.json for
-  default configuration details. The configuration can be overridden in the other repos in a `diff-shared.custom.json` file.
+  default configuration details. The configuration can be overridden in the other repos in a `diff-shared.custom.json` file with
+  exception of the three toolchain files: they are handled separately.
 
 ## Build
 
@@ -213,6 +232,8 @@ each runner gets exactly the SDK that the repository pins.
   waiting for AOT to need it.
 - **`Configuration` defaults to `Release` and is defined in `Directory.Build.props`.** Workflow logic **MUST NOT** branch on or
   override `Configuration`. There is currently no scenario that justifies CI choosing anything else.
+- **`dotnet build <solution>` silently resolves Configuration to "Debug" in CI** which is not desirable. This default is
+  overridden by **`Directory.Solution.props`: in CI environment it sets `Configuration` to `Release`.**
 - **Warnings are errors.** `Directory.Build.props` sets `TreatWarningsAsErrors=true` and `AnalysisLevel=latest`. Fix a warning
   rather than suppress it; a suppression **MUST** state its justification (`[SuppressMessage(..., Justification = "...")]`, or a
   comment next to the `#pragma` or the `.editorconfig` entry).
@@ -227,7 +248,7 @@ each runner gets exactly the SDK that the repository pins.
 
 - **Use `Directory.Build.props` and `Directory.Packages.props`** for shared build configuration and centralized package
   version management; `*.csproj` files reference packages without versions
-- **Restore with `dotnet restore --use-lock-file`** to pin exact versions; commit `packages.lock.json`
+- **Restore with `dotnet restore --use-lock-file`** to pin exact versions; commit `packages.lock.json` for predictable builds
 - **Build with `dotnet restore --use-lock-file ... && dotnet build --no-restore ...`**
 - When dependencies change: update `Directory.Packages.props`, **AND** then run `dotnet restore --force-evaluate`, commit both
   files
