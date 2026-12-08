@@ -24,6 +24,11 @@ conventional_commits = true
 filter_unconventional = true
 tag_pattern = "^v(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
 protect_breaking_commits = true
+# Remove the CI skip keywords (GitHub's five, and our own [skip bm]) from the messages: they steer the
+# CI run of the commit, and mean nothing to a reader of the changelog.
+commit_preprocessors = [
+    { pattern = '(?i)\s*\[(?:skip ci|ci skip|no ci|skip actions|actions skip|skip bm)\]', replace = "" },
+]
 commit_parsers = [
     { message = "^style", group = "Internal" },
     { message = "^build", skip = true },
@@ -34,6 +39,8 @@ commit_parsers = [
     { message = "^perf", group = "Performance" },
     { message = "^security", group = "Security" },
     { message = "^docs?(\\([^)]*\\))?!?:", group = "Internal" },
+    # the release workflows' own commits (changelog-and-tag.sh): the changelog does not list itself
+    { message = "^chore: (update changelog for|promote to stable) ", skip = true },
     { message = "^chore", group = "Internal" },
     { message = "^revert", group = "Removed" },
     { message = "^remove", group = "Removed" },
