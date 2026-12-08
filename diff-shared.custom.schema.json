@@ -10,8 +10,7 @@
             "description": "The schema of the 'diff-shared.custom.json' files. The property is used by editors. 'diff-shared.sh' ignores the property and validates the file against its own copy of the schema."
         },
         "$comment": {
-            "type": "string",
-            "description": "A note for humans; diff-shared.sh ignores it."
+            "$ref": "#/$defs/comment"
         },
         "diff": {
             "$ref": "#/$defs/toolConfig",
@@ -26,8 +25,7 @@
             "description": "Per-file action overrides. Each key is a bare file NAME (not a path -- no directory separators), matching the base name of a files[].targetFile entry in diff-shared.config.json; each value overrides the default action for that file in this repository.",
             "properties": {
                 "$comment": {
-                    "type": "string",
-                    "description": "A note for humans; diff-shared.sh ignores it."
+                    "$ref": "#/$defs/comment"
                 }
             },
             "propertyNames": {
@@ -42,12 +40,26 @@
     },
     "additionalProperties": false,
     "$defs": {
+        "comment": {
+            "description": "A note for humans: one string, or an array of strings (one per line). diff-shared.sh ignores it.",
+            "oneOf": [
+                {
+                    "type": "string"
+                },
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                }
+            ]
+        },
         "toolConfig": {
             "type": "object",
             "properties": {
                 "$comment": {
-                    "type": "string",
-                    "description": "A note for humans; diff-shared.sh ignores it."
+                    "$ref": "#/$defs/comment"
                 },
                 "tool": {
                     "type": "string",

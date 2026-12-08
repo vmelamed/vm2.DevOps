@@ -10,8 +10,8 @@
             "description": "The schema of the 'diff-shared.config.json' files. The property is used by editors. 'diff-shared.sh' ignores the property and validates the file against its own copy of the schema."
         },
         "$comment": {
-            "type": "string",
-            "description": "A note for humans; diff-shared.sh ignores it."
+            "$ref": "#/$defs/comment",
+            "description": "A note for humans: one string, or an array of strings (one per line). diff-shared.sh ignores it."
         },
         "diff": {
             "$ref": "#/$defs/toolConfig",
@@ -34,12 +34,27 @@
     ],
     "additionalProperties": false,
     "$defs": {
+        "comment": {
+            "description": "A note for humans: one string, or an array of strings (one per line). diff-shared.sh ignores it.",
+            "oneOf": [
+                {
+                    "type": "string"
+                },
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                }
+            ]
+        },
         "toolConfig": {
             "type": "object",
             "properties": {
                 "$comment": {
-                    "type": "string",
-                    "description": "A note for humans; diff-shared.sh ignores it."
+                    "$ref": "#/$defs/comment",
+                    "description": "A note for humans: one string, or an array of strings (one per line). diff-shared.sh ignores it."
                 },
                 "tool": {
                     "type": "string",
@@ -62,8 +77,8 @@
             "type": "object",
             "properties": {
                 "$comment": {
-                    "type": "string",
-                    "description": "A note for humans; diff-shared.sh ignores it."
+                    "$ref": "#/$defs/comment",
+                    "description": "A note for humans: one string, or an array of strings (one per line). diff-shared.sh ignores it."
                 },
                 "sourceFile": {
                     "type": "string",
