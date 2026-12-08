@@ -5,6 +5,14 @@
     "description": "Per-repository overrides for diff-shared.sh: repo-local diff/merge tool preferences and per-file action overrides, keyed by file name.",
     "type": "object",
     "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "The schema of the 'diff-shared.custom.json' files. The property is used by editors. 'diff-shared.sh' ignores the property and validates the file against its own copy of the schema."
+        },
+        "$comment": {
+            "type": "string",
+            "description": "A note for humans; diff-shared.sh ignores it."
+        },
         "diff": {
             "$ref": "#/$defs/toolConfig",
             "description": "This repository's preferred diff tool/command, overriding the source-of-truth default."
@@ -26,11 +34,15 @@
             }
         }
     },
-    "additionalProperties": true,
+    "additionalProperties": false,
     "$defs": {
         "toolConfig": {
             "type": "object",
             "properties": {
+                "$comment": {
+                    "type": "string",
+                    "description": "A note for humans; diff-shared.sh ignores it."
+                },
                 "tool": {
                     "type": "string",
                     "minLength": 1,
@@ -46,7 +58,7 @@
                 "tool",
                 "command"
             ],
-            "additionalProperties": true
+            "additionalProperties": false
         },
         "action": {
             "type": "string",
