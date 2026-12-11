@@ -144,7 +144,7 @@ if [[ ! -s $test_exec_path ]]; then
         ((rc!=success)) || dotnet_clean "$test_project"                                         || with_error rc "$err_tool_error" "Cleaning the project $test_project failed."
         ((rc!=success)) || dotnet_restore "$test_project"                                       || with_error rc "$err_tool_error" "Restoring the project $test_project failed."
         ((rc!=success)) || dotnet_build "$test_project"                                         || with_error rc "$err_tool_error" "Building the project $test_project failed." -sd 3
-        [[ -s $test_exec_path ]]                                                                || with_error rc "$err_tool_error" "After rebuilding the project, the test executable '$test_exec_path' was still NOT FOUND." -sd 3
+        ((rc!=success)) || [[ -s $test_exec_path ]]                                             || with_error rc "$err_tool_error" "After rebuilding the project, the test executable '$test_exec_path' was still NOT FOUND." -sd 3
     fi
 fi
                                                                                                 exit_if_has_errors
