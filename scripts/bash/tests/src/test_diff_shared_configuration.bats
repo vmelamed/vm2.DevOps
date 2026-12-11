@@ -453,3 +453,181 @@ EOF
     assert_success
     assert_output --partial 'file_actions=([0]="")'
 }
+
+# =====================================================================================
+# validate_sot_versions()
+# =====================================================================================
+#
+# The SoT is a fake '$VM2_REPOS' tree with only the two files the function reads (global.json, Directory.Build.props).
+# 'curl' and 'dotnet' are stubs placed first on the PATH: 'curl' prints the fixture index '$BATS_TEST_TMPDIR/index.json'
+# (or fails like 'curl -f' on a 404 when there is none), and 'dotnet --list-sdks' lists '$BATS_TEST_TMPDIR/sdks.txt'.
+# Every success test asserts the message it expects, so a function that silently skips its checks cannot pass.
+
+declare -gx err_dotnet_version
+declare -gx err_logic_error
+
+# Creates the fake SoT and the stubs.
+#   $1 - the SDK version in the SoT's global.json
+#   $2 - the TFM in the SoT's Directory.Build.props
+#   $3 - the installed SDKs, space-separated (default: $1)
+_vsv_setup() {
+    local _content="$BATS_TEST_TMPDIR/repos/vm2.Templates/templates/AddNewPackage/content"
+    mkdir -p "$_content" "$BATS_TEST_TMPDIR/bin"
+    printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$1" > "$_content/global.json"
+    printf '<Project>\n  <PropertyGroup>\n    <TargetFramework>%s</TargetFramework>\n  </PropertyGroup>\n</Project>\n' "$2" \
+        > "$_content/Directory.Build.props"
+
+    : > "$BATS_TEST_TMPDIR/sdks.txt"
+    local _sdk
+    for _sdk in ${3:-$1}; do
+        printf '%s [/usr/share/dotnet/sdk]\n' "$_sdk" >> "$BATS_TEST_TMPDIR/sdks.txt"
+    done
+
+    cat > "$BATS_TEST_TMPDIR/bin/curl" <<STUB
+#!/bin/bash
+[[ -s '$BATS_TEST_TMPDIR/index.json' ]] || { echo 'curl: (22) The requested URL returned error: 404' >&2; exit 22; }
+cat '$BATS_TEST_TMPDIR/index.json'
+STUB
+    cat > "$BATS_TEST_TMPDIR/bin/dotnet" <<STUB
+#!/bin/bash
+[[ \$1 == --list-sdks ]] || exit 1
+cat '$BATS_TEST_TMPDIR/sdks.txt'
+STUB
+    chmod +x "$BATS_TEST_TMPDIR/bin/curl" "$BATS_TEST_TMPDIR/bin/dotnet"
+}
+
+# Writes the fixture release index from 'channel:latest-sdk[:support-phase]' entries, newest channel first, like the
+# real index (support-phase defaults to 'active').
+_vsv_index() {
+    local _entries=() _e _channel _sdk _phase
+    for _e in "$@"; do
+        IFS=: read -r _channel _sdk _phase <<< "$_e"
+        _entries+=("$(printf '{"channel-version":"%s","latest-sdk":"%s","support-phase":"%s"}' "$_channel" "$_sdk" "${_phase:-active}")")
+    done
+    local IFS=,
+    printf '{"$schema":"https://example.invalid/schema.json","releases-index":[%s]}\n' "${_entries[*]}" > "$BATS_TEST_TMPDIR/index.json"
+}
+
+# Runs validate_sot_versions on the fake SoT, with the stubs first on the PATH and no TTY (so 'confirm' takes its
+# default), then prints the error count, so a test can tell "reported and continued" from "nothing happened".
+_vsv() {
+    env -i HOME="$HOME" PATH="$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" bash -c "
+        source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+        source '$_src_dir/diff-shared.configuration.sh'
+        validate_sot_versions '$BATS_TEST_TMPDIR/repos'
+        echo \"rc=\$? errors=\$(get_errors)\"
+    " < /dev/null
+}
+
+@test "validate_sot_versions: bug-exits with the wrong argument count" {
+    run _ds 'validate_sot_versions'
+    assert_failure "$err_invalid_arguments"
+}
+
+@test "validate_sot_versions: bug-exits when the vm2 repositories directory does not exist" {
+    run _ds 'validate_sot_versions /definitely/not/a/real/path'
+    assert_failure
+    assert_output --partial "/definitely/not/a/real/path"
+}
+
+@test "validate_sot_versions: fails when the SDK and the TFM are on different channels" {
+    _vsv_setup 10.0.404 net11.0
+    _vsv_index 11.0:11.0.100 10.0:10.0.404
+    run _vsv
+    assert_failure
+    assert_output --partial "must match"
+    assert_output --partial "10.0.404"
+    assert_output --partial "net11.0"
+}
+
+@test "validate_sot_versions: fails when the SoT SDK is not installed" {
+    _vsv_setup 10.0.404 net10.0 "10.0.300 9.0.100"
+    _vsv_index 10.0:10.0.404
+    run _vsv
+    assert_failure "$err_dotnet_version"
+    assert_output --partial "'10.0.404' is not installed"
+}
+
+@test "validate_sot_versions: reports the SoT on the latest channel and the latest SDK" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 10.0:10.0.404
+    run _vsv
+    assert_success
+    assert_output --partial "SoT TFM is on the latest active .NET channel"
+    assert_output --partial "SoT SDK is on the latest active .NET SDK"
+    assert_output --partial "rc=0 errors=0"
+    refute_output --partial "post-mortem"
+}
+
+@test "validate_sot_versions: warns when a newer SDK is available on the SoT channel" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 10.0:10.0.405
+    run _vsv
+    assert_success
+    assert_output --partial "A newer .NET SDK '10.0.405' is available"
+    assert_output --partial "rc=0 errors=0"
+}
+
+@test "validate_sot_versions: reports an SoT SDK ahead of the latest SDK" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 10.0:10.0.300
+    run _vsv
+    assert_success
+    assert_output --partial "SoT SDK is ahead (prerelease?) of the latest active .NET SDK"
+}
+
+@test "validate_sot_versions: warns when the SoT is on the oldest of several active channels" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 11.0:11.0.100 10.0:10.0.404
+    run _vsv
+    assert_success
+    assert_output --partial "SoT TFM is the oldest active .NET channel"
+    assert_output --partial "SoT SDK is on the latest active .NET SDK"
+}
+
+@test "validate_sot_versions: warns when the SoT is between active channels" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 11.0:11.0.100 10.0:10.0.404 9.0:9.0.300
+    run _vsv
+    assert_success
+    assert_output --partial "There is a later active .NET channel"
+}
+
+@test "validate_sot_versions: reports an SoT ahead of every active channel and skips the SDK check" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 9.0:9.0.300 8.0:8.0.400:eol
+    run _vsv
+    assert_success
+    assert_output --partial "SoT TFM is ahead (prerelease?) of the latest active .NET channel"
+    refute_output --partial "SoT SDK"
+    assert_output --partial "rc=0 errors=0"
+}
+
+@test "validate_sot_versions: warns when the SoT is older than every active channel and skips the SDK check" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 12.0:12.0.100 11.0:11.0.100 10.0:10.0.404:eol
+    run _vsv
+    assert_success
+    assert_output --partial "SoT TFM is too old - it is not on an active .NET channel"
+    refute_output --partial "SoT SDK"
+    assert_output --partial "rc=0 errors=0"
+}
+
+@test "validate_sot_versions: reports an index with no active channel, and proceeds by default" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 10.0:10.0.404:eol
+    run _vsv
+    assert_success
+    assert_output --partial "lists no active channels"
+    assert_output --partial "problems while obtaining the .NET releases index"
+    assert_output --partial "rc=0 errors=0"
+}
+
+@test "validate_sot_versions: reports a failed download of the index, and proceeds by default" {
+    _vsv_setup 10.0.404 net10.0
+    run _vsv
+    assert_success
+    assert_output --partial "Failed to download the .NET release index"
+    assert_output --partial "problems while obtaining the .NET releases index"
+    assert_output --partial "rc=0 errors=0" # the user chose to proceed: the error must not stop the next gate
+}
