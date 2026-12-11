@@ -171,8 +171,7 @@ function __validate_repo_root()
     #      i.e., the current working directory or the absolute path provided as the first argument
     #    - or try to resolve the repository path relative to $_vm2_repos
                             _path=$(realpath -e "$_repo" 2> "$noise_sink") ||
-                            _path=$(realpath -e "$_vm2_repos/${_repo#/}" 2> "$noise_sink") \
-                                                                                                || with_error _rc "$err_not_found" "Failed to find the repository '$_repo' in the current directory or in '$_vm2_repos'."
+                            _path=$(realpath -e "$_vm2_repos/${_repo#/}" 2> "$noise_sink")      || with_error _rc "$err_not_found" "Failed to find the repository '$_repo' in the current directory or in '$_vm2_repos'."
     ((_rc==success))                                                                            || return "$_rc"
 
     trace "Resolved the path of the repository '$_repo' as '$_path' from the _repo parameter directly, or from vm2_repos/_repo"
@@ -189,12 +188,10 @@ function __validate_repo_root()
     local _current_branch
     _current_branch=$(git -C "$_path" branch --show-current 2>"$noise_sink")
 
-    ((_rc!=success)) || [[ -z "${_branch:-}" || "$_branch" == "$_current_branch" ]] \
-                                                                                                || with_error _rc "$err_invalid_branch" "The repository '${_repo}' at '${_path}' is not on the branch '${_branch}'."
+    ((_rc!=success)) || [[ -z "${_branch:-}" || "$_branch" == "$_current_branch" ]]             || with_error _rc "$err_invalid_branch" "The repository '${_repo}' at '${_path}' is not on the branch '${_branch}'."
 
     # 5) it is at or ahead of the latest stable tag (possibly forcing fetch) of the current branch.
-    ((_rc!=success)) || verify_on_or_after_latest_stable_tag "$_path" "$_should_fetch" \
-                                                                                                || _rc=$?
+    ((_rc!=success)) || verify_on_or_after_latest_stable_tag "$_path" "$_should_fetch"          || _rc=$?
 
     return "$_rc"
 }
@@ -307,8 +304,7 @@ function resolve_vm2_repos()
     # validate that $vm2_repos is the parent directory of the git repository vm2.Templates;
     # it is on the main branch;
     # and it is at or ahead of the latest stable tag:
-    ((_rc!=success)) || __validate_repo_root "$vm2_sot_repo_name" "$_repos" "$_sot_branch" \
-                                                                                                || with_error _rc "$err_logic_error" "The branch '$_sot_branch' of the repository '$vm2_sot_repo_name' does not appear in a clean state:" \
+    ((_rc!=success)) || __validate_repo_root "$vm2_sot_repo_name" "$_repos" "$_sot_branch"      || with_error _rc "$err_logic_error" "The branch '$_sot_branch' of the repository '$vm2_sot_repo_name' does not appear in a clean state:" \
                                                                                                                                      "$(error_message $?)"
 
     ((_rc!=success)) || __vm2_repos="$_repos"
@@ -496,9 +492,9 @@ function resolve_repo_root()
             # check if the root is under _repos (VM2_REPOS) as it should be
             local _repo_root_parent
             ((_rc!=success)) || {
-                                        _repo_root_parent=$(realpath "$(dirname "$_repo_root")")
-                                        [[ $_repo_root_parent == "$_repos" ]]
-                                    }                                                           || with_error _rc "$err_repo_not_in_vm2_repos" "The repository root '$_repo_root' is not under the expected VM2 repositories directory '$_repos'."
+                                    _repo_root_parent=$(realpath "$(dirname "$_repo_root")")
+                                    [[ $_repo_root_parent == "$_repos" ]]
+                                }                                                               || with_error _rc "$err_repo_not_in_vm2_repos" "The repository root '$_repo_root' is not under the expected VM2 repositories directory '$_repos'."
             ((_rc==success))                                                                    || return "$_rc"
 
             # check if the repository has CI configuration (is it initialized with setup-repo.sh)?

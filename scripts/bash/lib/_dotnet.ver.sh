@@ -139,8 +139,7 @@ function get_repo_sdk_version()
 
                         [[ -s $_global_json ]]                                                  || with_error _rc "$err_not_file" "Could not find a non-empty file 'global.json' in the provided directory '${1-<missing>}'."
     ((_rc!=success)) || jq '.' "$_global_json" &>"$noise_sink"                                  || with_error _rc "$err_invalid_json" "Invalid global.json '$_global_json'. Note: it must be strict JSON (no comments, no trailing commas) despite the fact that Microsoft allows them in 'global.json'."
-    ((_rc!=success)) || __dotnet_sdk=$(jq -r '.sdk.version' "$_global_json" 2>"$noise_sink") \
-                                                                                                || with_error _rc "$err_not_found" "Failed to query the file 'global.json' for the .NET SDK version that the projects in the repository in '${1-<missing>}' are built with."
+    ((_rc!=success)) || __dotnet_sdk=$(jq -r '.sdk.version' "$_global_json" 2>"$noise_sink")    || with_error _rc "$err_not_found" "Failed to query the file 'global.json' for the .NET SDK version that the projects in the repository in '${1-<missing>}' are built with."
     ((_rc!=success)) || is_sdk_version "$__dotnet_sdk"                                          || with_error _rc "$err_invalid_semver" "Failed to get a valid .NET SDK release version that the projects in the repository '${1-<missing>}' are built with (got '$__dotnet_sdk')."
     ((_rc!=success)) || _repos_sdk_vers[$_repo_name]=$__dotnet_sdk  # cache it
     return "$_rc"
@@ -283,15 +282,14 @@ function __get_dotnet_releases_index()
     local -n __releases_index=$1
     local -i _rc=$success
 
-    [[ -z $_releases_index ]] ||    {
-                                        __releases_index=$_releases_index
-                                        return "$_rc"
-                                    }
+    [[ -z $_releases_index ]]                                                                   ||  {
+                                                                                                        __releases_index=$_releases_index
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     local _resp
-    _resp=$(curl -fsSL "$dotnet_releases_index_url")                                            || with_error _rc "$err_tool_error" "Failed to download the .NET release index '$dotnet_releases_index_url'."
-    ((_rc!=success)) || _releases_index=$(jq '."releases-index"' 2>"$noise_sink" <<< "$_resp") \
-                                                                                                || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index_url'."
+                        _resp=$(curl -fsSL "$dotnet_releases_index_url")                        || with_error _rc "$err_tool_error" "Failed to download the .NET release index '$dotnet_releases_index_url'."
+    ((_rc!=success)) || _releases_index=$(jq '."releases-index"' 2>"$noise_sink" <<< "$_resp")  || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index_url'."
     ((_rc!=success)) || __releases_index=$_releases_index
     return "$_rc"
 }
@@ -339,15 +337,14 @@ function get_active_channels_field()
     local -i _rc=$success
     local _jq_query
 
-    # shellcheck disable=SC2016 # Info: Expressions don't expand in single quotes, use double quotes for that.
-    if [[ -n $_filter_field && -n $_filter_value ]]; then
-        _jq_query='.[] | select (."support-phase" == "active" and (.[$f] | tostring) == $v) | .[$n]'
-    else
-        _jq_query='.[] | select (."support-phase" == "active") | .[$n]'
-    fi
-
                         __array=()
                         __get_dotnet_releases_index _text                                       || _rc=$?
+                        # shellcheck disable=SC2016 # Info: Expressions don't expand in single quotes, use double quotes for that.
+    ((_rc!=success)) || if [[ -n $_filter_field && -n $_filter_value ]]; then
+                            _jq_query='.[] | select (."support-phase" == "active" and (.[$f] | tostring) == $v) | .[$n]'
+                        else
+                            _jq_query='.[] | select (."support-phase" == "active") | .[$n]'
+                        fi
     ((_rc!=success)) || _text=$(jq -r \
                                     --arg f "$_filter_field" \
                                     --arg v "$_filter_value" \
@@ -355,8 +352,7 @@ function get_active_channels_field()
                                     "$_jq_query" \
                                     <<< "$_text" \
                                     2>"$noise_sink")                                            || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index_url'."
-    ((_rc!=success)) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text" \
-                                                                                                || with_error _rc "$err_io_error" "Failed to read the array of latest releases."
+    ((_rc!=success)) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text"              || with_error _rc "$err_io_error" "Failed to read the array of latest releases."
     return "$_rc"
 }
 
@@ -408,14 +404,13 @@ function get_dotnet_installed()
         * ) exit_with_bug "$err_unexpected_error" ;;
     esac
 
-                            # run 'dotnet --list-${_field_name}.
-                            _text=$(dotnet "$_option" 2>"$noise_sink")                          || with_error _rc "$err_tool_error" "Failed to run 'dotnet $_option'."
+                        # run 'dotnet --list-${_field_name}.
+                        _text=$(dotnet "$_option" 2>"$noise_sink")                              || with_error _rc "$err_tool_error" "Failed to run 'dotnet $_option'."
 
                         # filter out the ASP.NET entries and prereleases:
     ((_rc!=success)) || _text=$(sed -nE "s/^(Microsoft\.NETCore\.App )?($semverReleaseRex) \[.*$/\2/p" <<< "$_text" | sort -Vr) \
                                                                                                 || with_error _rc "$err_tool_error" "Failed to extract release ${_field_name} versions."
-    ((_rc!=success)) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text" \
-                                                                                                || with_error _rc "$err_io_error" "Failed to read the array of latest release ${_field_name} versions."
+    ((_rc!=success)) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text"              || with_error _rc "$err_io_error" "Failed to read the array of latest release ${_field_name} versions."
     ((_rc!=success)) || __cached=("${__array[@]}")
     return "$_rc"
 }

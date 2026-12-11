@@ -289,12 +289,11 @@ function assert_app_default_vars()
             _validator=${__app_vars_validators[$_var]}
             _default_value=${__app_vars_defaults[$_var]}
             is_function "$_validator" || [[ $_validator == "true" ]]                            ||  {
-                                                                                        bug "$err_invalid_item" "${FUNCNAME[0]}() requires the validator '$_validator' to be a defined function."
-                                                                                        continue
-                                                                                    }
+                                                                                                        bug "$err_invalid_item" "${FUNCNAME[0]}() requires the validator '$_validator' to be a defined function."
+                                                                                                        continue
+                                                                                                    }
             $_validator "$_default_value"                                                       || bug "$err_invalid_item" "${FUNCNAME[0]}() requires the default value '$_default_value' of the variable '$_var' to pass the validator '$_validator'."
-        } \
-                                                                                                || bug "$err_invalid_item" "There is no validator set for the variable '$_var'."
+        }                                                                                       || bug "$err_invalid_item" "There is no validator set for the variable '$_var'."
     done
                                                                                                 exit_if_has_bugs
 

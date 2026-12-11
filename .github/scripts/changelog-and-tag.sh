@@ -109,7 +109,9 @@ else
             --prepend CHANGELOG.md
     fi
 
-    if git status --porcelain -- CHANGELOG.md | grep -q .; then
+    declare log_changelog
+    log_changelog=$(git status --porcelain -- CHANGELOG.md)
+    if grep -q . <<< "$log_changelog"; then
         execute git add CHANGELOG.md
         execute git commit -m "chore: update changelog for $tag [skip ci]"
         execute git push --force-with-lease

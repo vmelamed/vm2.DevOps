@@ -341,8 +341,8 @@ function hide_noise_sink()
 #===============================================================================================
 # Trace mode
 #===============================================================================================
-# Note that this mode is actually a combination of enabling verbose mode, redirecting ignored output to stderr, and turning on
-# bash's trace option.
+# Note that this mode is actually a combination of enabling verbose mode, redirecting ignored
+#   output to stderr, and turning on bash's trace option.
 
 #-----------------------------------------------------------------------------------------------
 # @description Enables trace mode for debugging purposes: turns on verbose mode, redirects

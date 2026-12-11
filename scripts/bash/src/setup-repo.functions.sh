@@ -155,8 +155,8 @@ function list_required_checks()
             if [[ $_gate_name =~ $_gate_name_rex ]]; then
                 _gate_name=${BASH_REMATCH[1]}
             else
-                                                                                   error "$err_argument_value" "The name of the gate job '$_gate_job' in CI.yaml must be a single expression ending with \"|| '<check name>'\", with nothing before or after it: $_gate_name"
-                                                                                   _gate_name=''
+                                                                                                error "$err_argument_value" "The name of the gate job '$_gate_job' in CI.yaml must be a single expression ending with \"|| '<check name>'\", with nothing before or after it: $_gate_name"
+                                                                                                _gate_name=''
             fi
         fi
 
@@ -314,10 +314,10 @@ function get_current_nuget_server()
     _result=$(execute_with_retry --query --classify gh_failure \
                   gh api "repos/$_repo_owner/$repo_name/actions/variables/NUGET_SERVER" --jq .value 2>"$noise_sink") \
                                                                                                 || _rc=$?
-    (( _rc == success || _rc == err_not_found ))                                                ||  {
-                                                                                        with_error _rc "$_rc" "Failed to read the variable 'NUGET_SERVER' of the repository '$_repo_owner/$repo_name'."
-                                                                                        return "$_rc"
-                                                                                    }
+    ((_rc== success || _rc==err_not_found))                                                     ||  {
+                                                                                                        with_error _rc "$_rc" "Failed to read the variable 'NUGET_SERVER' of the repository '$_repo_owner/$repo_name'."
+                                                                                                        return "$_rc"
+                                                                                                    }
     ((_rc==success)) && nuget_server=$_result || nuget_server=$default_nuget_server
     return "$success"
 }
@@ -352,13 +352,13 @@ function get_var()
     __value=$(execute_with_retry --query --classify gh_failure \
                 gh api "repos/$repo/actions/variables/$_name" --jq '.value' 2>"$noise_sink") \
                                                                                                 ||  {
-                                                                                        _rc=$?
-                                                                                        warning "Failed to get the value of the variable $_name. Run the script with '--verbose' to see more details and troubleshoot."
-                                                                                    }
+                                                                                                        _rc=$?
+                                                                                                        warning "Failed to get the value of the variable $_name. Run the script with '--verbose' to see more details and troubleshoot."
+                                                                                                    }
     ((_rc!=success)) || [[ -n $__value ]]                                                       ||  {
-                                                                                        _rc=$err_not_found
-                                                                                        warning "The variable $_name is not set."
-                                                                                    }
+                                                                                                        _rc=$err_not_found
+                                                                                                        warning "The variable $_name is not set."
+                                                                                                    }
 
     return "$_rc"
 }
@@ -391,9 +391,9 @@ function set_var()
     # create and/or set the secret value on GitHub
     execute_with_retry --quiet --classify gh_failure \
         gh variable set "$_name" --body "$_value" -R "$repo"                                    ||  {
-                                                                                        _rc=$?
-                                                                                        warning "Failed to create or assign a value to the variable $_name. Run the script with '--verbose' to see more details and troubleshoot."
-                                                                                    }
+                                                                                                        _rc=$?
+                                                                                                        warning "Failed to create or assign a value to the variable $_name. Run the script with '--verbose' to see more details and troubleshoot."
+                                                                                                    }
 
     return "$_rc"
 }
@@ -420,10 +420,10 @@ function delete_var()
 
     # delete the variable on GitHub
     execute_with_retry --quiet --classify gh_failure \
-        gh variable delete "$_name" --repo "$repo"                                              || {
-                                                                                        _rc=$?
-                                                                                        warning "Failed to delete variable $_name. Run the script with '--verbose' to see more details and troubleshoot." -ec "$_rc"
-                                                                                    }
+        gh variable delete "$_name" --repo "$repo"                                              ||  {
+                                                                                                        _rc=$?
+                                                                                                        warning "Failed to delete variable $_name. Run the script with '--verbose' to see more details and troubleshoot." -ec "$_rc"
+                                                                                                    }
 
     return "$_rc"
 }
@@ -518,9 +518,9 @@ function delete_secret()
     # delete the secret value on GitHub
     execute_with_retry --quiet --classify gh_failure \
         gh secret delete "$_name" --app "$_app" --repo "$repo"                                  ||  {
-                                                                                        _rc=$?
-                                                                                        warning "Failed to delete secret $_name for ${_app^}. Run the script with '--verbose' to see more details and troubleshoot." -ec "$_rc"
-                                                                                    }
+                                                                                                        _rc=$?
+                                                                                                        warning "Failed to delete secret $_name for ${_app^}. Run the script with '--verbose' to see more details and troubleshoot." -ec "$_rc"
+                                                                                                    }
 
     return "$_rc"
 }

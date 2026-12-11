@@ -84,10 +84,10 @@ function parse_arguments()
             # ShellCheck flag (SC2221/SC2222) any script-specific arm that tries to reuse one of them, and it bugs out if
             # the lists drift apart.
             -h|-\?|-v|-q|-x|-y|-gr|-md|--help|--verbose|--quiet|--trace|--dry-run|--graphical|--markdown )
-                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
+                                                                                                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
                 ;;
 
-            -* ) usage "$err_unknown_argument" "Unknown argument: $_option"
+            -* )                                                                                usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
             * ) ! $_option_set                                                                  || usage "$err_too_many_arguments" "Too many positional arguments: $_option"
@@ -132,8 +132,7 @@ function resolve_arguments()
     [[ -n $pr_number || -z $repo ]] || pr_number=$(execute_with_retry --query --classify gh_failure \
                                                         gh pr view \
                                                             --json number \
-                                                            --jq .number 2>"$noise_sink") \
-                                                                                                || error "$err_not_found" "The current branch has no pull request; give the pull request number."
+                                                            --jq .number 2>"$noise_sink")       || error "$err_not_found" "The current branch has no pull request; give the pull request number."
 
     readonly pr_number
     readonly repo

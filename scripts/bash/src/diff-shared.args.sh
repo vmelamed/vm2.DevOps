@@ -122,10 +122,10 @@ function parse_arguments()
             # reserved: the options get_common_arg consumes before this case. This arm never runs: it lets ShellCheck
             # (SC2221/SC2222) flag any script-specific arm that reuses one of them, and it bugs out if the lists drift apart.
             -h|-\?|-v|-q|-x|-y|-gr|-md|--help|--verbose|--quiet|--trace|--dry-run|--graphical|--markdown )
-                                                                                   exit_with_bug "'$_option' should have been consumed by get_common_arg."
+                                                                                                exit_with_bug "'$_option' should have been consumed by get_common_arg."
                 ;;
 
-            -*)                                                                    usage "$err_unknown_argument" "Unknown argument: $_option"
+            -*)                                                                                 usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
             * ) is_empty_array target_repos || ! is_in "$_option" "${target_repos[@]}" && target_repos+=("$_option")
@@ -264,7 +264,7 @@ function get_selector_action()
         "cs" | "$action_copy_shared"        ) _action="$action_copy_shared" ;;
         "acs"| "$action_ask_to_copy_shared" ) _action="$action_ask_to_copy_shared" ;;
         ""                                  ) ;;
-        *                                   )                                      error "$err_argument_value" "Invalid action '$_action'." "Use one of: $valid_actions_str." ;;
+        *                                   )                                                   error "$err_argument_value" "Invalid action '$_action'." "Use one of: $valid_actions_str." ;;
     esac
 
     [[ $_file_selector != -* ]]                                                                 || error "$err_argument_value" "The argument '$_file_selector' does not appear to be a valid file selector."

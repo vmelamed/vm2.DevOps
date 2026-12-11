@@ -163,10 +163,10 @@ function get_gh_repo_state()
     local _repo_full_name=$1
     local -n __gh_state=$2
     local -i _rc=$success
-
     local _query_result
-    _query_result=$(execute_with_retry --query --classify gh_failure \
-                        gh api --paginate "repos/$_repo_full_name" -q "$jq_gh_repo_state") \
+
+                        _query_result=$(execute_with_retry --query --classify gh_failure \
+                                            gh api --paginate "repos/$_repo_full_name" -q "$jq_gh_repo_state") \
                                                                                                 || with_error _rc "$err_tool_error" "Failed to get the status of the repository '$_repo_full_name' from GitHub."
 
     ((_rc!=success)) || {
@@ -262,7 +262,6 @@ function get_repo_state()
     __repo_state["$key_gh_full_name"]=$_repo_full_name
 
     $_full_info                                                                                 || return "$_rc" # caller does not want full info - return with what we have from git, without trying to get GitHub API data
-
     get_gh_repo_state "$_repo_full_name" "$_repo_state_var_name"                                || return $?
 
     # make sure all is kosher: the names we've got from Git should match the names from GitHub:

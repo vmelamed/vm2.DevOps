@@ -68,14 +68,9 @@ root_working_tree "$test_dir" repo_root || true
 test_config_path="$repo_root/testconfig.json"
 coverage_settings_path="$repo_root/coverage.settings.xml"                       # path to coverage settings file    ~/repos/vm2.Glob/coverage.settings.xml
 
-if [[ ! -s "$test_config_path" ]]; then
-    error "$err_logic_error" "Failed to find the test configuration file '$test_config_path'."
-fi
-if [[ ! -s "$coverage_settings_path" ]]; then
-    error "$err_logic_error" "Failed to find the coverage settings file '$coverage_settings_path'."
-fi
-
-exit_if_has_errors
+[[ -s "$test_config_path" ]]                                                                    || error "$err_logic_error" "Failed to find the test configuration file '$test_config_path'."
+[[ -s "$coverage_settings_path" ]]                                                              || error "$err_logic_error" "Failed to find the coverage settings file '$coverage_settings_path'."
+                                                                                                exit_if_has_errors
 
 artifacts_tests_dir=$(realpath -m "$artifacts/tests")
 artifacts_test_dir="$artifacts_tests_dir/$test_name"
@@ -134,8 +129,7 @@ if [[ -d "$artifacts_test_dir" && -n "$(ls -A "$artifacts_test_dir")" ]]; then
             3)  trace "Exiting the script."
                 exit 0
                 ;;
-            *)  error -sd 3 "Invalid option '$choice'. Exiting." -ec "$err_unknown_argument"
-                exit "$err_unknown_argument"
+            *)                                                                                  exit_with_error "$err_unknown_argument" "Invalid option '$choice'. Exiting." -sd 3
                 ;;
         esac
     fi
@@ -146,14 +140,14 @@ exit_if_has_errors
 if [[ ! -s $test_exec_path ]]; then
     if ! is_dry_run; then
         warning "Test executable '$test_exec_path' was not found in the artifacts directory. Rebuilding the test project..."
-
-        update_nuget_sources_with_github_vm2 || exit_with_error "$err_tool_error" "Updating the NuGet sources with GitHub packages from vm2 failed."
-        dotnet_clean "$test_project"         || exit_with_error "$err_tool_error" "Cleaning the project $test_project failed."
-        dotnet_restore "$test_project"       || exit_with_error "$err_tool_error" "Restoring the project $test_project failed."
-        dotnet_build "$test_project"         || exit_with_error "$err_tool_error" -sd 3 "Building the project $test_project failed."
-        [[ -s $test_exec_path ]]             || exit_with_error "$err_tool_error" -sd 3 "After rebuilding the project, the test executable '$test_exec_path' was still NOT FOUND."
+                           update_nuget_sources_with_github_vm2                                 || with_error rc "$err_tool_error" "Updating the NuGet sources with GitHub packages from vm2 failed."
+        ((rc!=success)) || dotnet_clean "$test_project"                                         || with_error rc "$err_tool_error" "Cleaning the project $test_project failed."
+        ((rc!=success)) || dotnet_restore "$test_project"                                       || with_error rc "$err_tool_error" "Restoring the project $test_project failed."
+        ((rc!=success)) || dotnet_build "$test_project"                                         || with_error rc "$err_tool_error" "Building the project $test_project failed." -sd 3
+        [[ -s $test_exec_path ]]                                                                || with_error rc "$err_tool_error" "After rebuilding the project, the test executable '$test_exec_path' was still NOT FOUND." -sd 3
     fi
 fi
+                                                                                                exit_if_has_errors
 
 trace "Running tests from $test_project..."
 

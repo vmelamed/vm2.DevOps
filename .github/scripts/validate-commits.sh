@@ -96,7 +96,7 @@ if (( bad > 0 )); then
     info "Note: rebase rewrites commit hashes from $oldest_bad_parent to HEAD." \
          "Repeat reword for each commit above in the same rebase session, then force-push:" \
          "  git push --force-with-lease origin $branch"
-    exit "$err_argument_value"
+                                                                                                exit "$err_argument_value"
 fi
 
 info "$check_em All commit messages follow Conventional Commits format"

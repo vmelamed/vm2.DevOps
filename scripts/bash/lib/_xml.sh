@@ -78,8 +78,7 @@ function get_xml_value()
 
     local _result
 
-    ((_rc!=success)) || _result=$(yq -p=xml -oy -r "$_query" "$_xml_file" 2>"$noise_sink") \
-                                                                                                || with_error _rc "$err_tool_error" "Failed to query the XML file '$_xml_file' with '$_query'."
+    ((_rc!=success)) || _result=$(yq -p=xml -oy -r "$_query" "$_xml_file" 2>"$noise_sink")      || with_error _rc "$err_tool_error" "Failed to query the XML file '$_xml_file' with '$_query'."
 
     # A multi-match query yields one line per match, in document order; keep only the last.
     ((_rc!=success)) || _result=${_result##*$'\n'}

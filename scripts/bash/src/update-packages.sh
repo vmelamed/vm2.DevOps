@@ -213,9 +213,9 @@ for repo in "${!target_repos[@]}"; do
     fi
 
     execute --quiet git -C "$repo_path" push --quiet -u origin "$new_branch"                    ||  {
-                                                                                        error "$err_tool_error" "Failed to push '$new_branch' in '$repo'."
-                                                                                        continue
-                                                                                    }
+                                                                                                        error "$err_tool_error" "Failed to push '$new_branch' in '$repo'."
+                                                                                                        continue
+                                                                                                    }
 
     if open_pull_request "$repo_path" "$new_branch" _pr_link; then
         is_dry_run &&

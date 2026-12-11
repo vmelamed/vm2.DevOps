@@ -70,10 +70,10 @@ function parse_arguments()
 
             # reserved: the options get_common_dotnet_arg consumes before this case (see the arm above).
             -c|-d|-tfm|-rid|--define|--configuration|--framework|--runtime|--artifacts-path|--minver-tag-prefix|--minver-prerelease-id|--nuget-username|--nuget-password )
-                exit_with_bug "'$_option' should have been consumed by get_common_dotnet_arg." "'$_option' should have been consumed by get_common_dotnet_arg."
+                                                                                                exit_with_bug "'$_option' should have been consumed by get_common_dotnet_arg." "'$_option' should have been consumed by get_common_dotnet_arg."
                 ;;
 
-            -*) usage "$err_unknown_argument" "Unknown argument: $_option"
+            -*)                                                                                 usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
             * ) ! $_positional_arg_set                                                          || usage "$err_too_many_arguments" "Multiple test projects specified: $_option"

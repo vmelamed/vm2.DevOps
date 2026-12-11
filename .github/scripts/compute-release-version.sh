@@ -16,6 +16,7 @@ declare -x lib_dir
 source "$lib_dir/gh_core.sh"
 
 # vm2 core lib exit codes
+declare -x success
 declare -x err_tool_error
 declare -x err_logic_error
 
@@ -39,22 +40,19 @@ get_arguments "$@"
 declare -x minver_tag_prefix
 declare -x reason
 
+declare -i rc=$success
+
 # detect if the head is already tagged
 head_tag=$(git tag --points-at HEAD)
 needs_empty_commit=false
 
 if [[ -n $head_tag ]]; then
-    if is_semver_release_tag "$head_tag"; then
-        error "$err_logic_error" "The HEAD is already tagged with stable tag '$head_tag'. Possible remedy: branch 'main' again, do a new PR, and release with a new, higher version number."
-    elif is_semver_prerelease_tag "$head_tag"; then
-        trace "HEAD is tagged with prerelease tag '$head_tag'; will promote to stable release."
-        needs_empty_commit=true
-    else
-        error "$err_logic_error" "The HEAD is already tagged with '$head_tag' (not a recognized semver tag). Possible remedy: delete the tag, or branch 'main' again, do a new PR, and release with a new, higher version number."
-    fi
+                       ! is_semver_release_tag "$head_tag"                                      || with_error rc "$err_logic_error" "The HEAD is already tagged with stable tag '$head_tag'. Possible remedy: branch 'main' again, do a new PR, and release with a new, higher version number."
+    ((rc!=success)) || is_semver_prerelease_tag "$head_tag"                                     || with_error rc "$err_logic_error" "The HEAD is already tagged with '$head_tag' (not a recognized semver tag). Possible remedy: delete the tag, or branch 'main' again, do a new PR, and release with a new, higher version number."
+    ((rc!=success)) || trace "HEAD is tagged with prerelease tag '$head_tag'; will promote to stable release."
+    ((rc!=success)) || needs_empty_commit=true
 fi
-
-exit_if_has_errors
+                                                                                                exit_if_has_errors
 
 # Find latest stable like v1.2.3
 latest_stable_tag=$(git tag --list "$minver_tag_prefix*" | grep -E "$semverTagReleaseRegex" | sort -V | tail -n1 || echo "")
@@ -71,8 +69,7 @@ if is_semver_release "$latest_stable_ver"; then
     major=${BASH_REMATCH[$semver_major]}
     minor=${BASH_REMATCH[$semver_minor]}
     patch=${BASH_REMATCH[$semver_patch]}
-    ((major > 0 && minor >= 0 && patch >= 0)) ||
-        exit_with_error "$err_logic_error" "Invalid version numbers in latest stable tag '$latest_stable_tag': $major.$minor.$patch. Major must be > 0, minor and patch must be >= 0."
+    ((major > 0 && minor >= 0 && patch >= 0))                                                   || exit_with_error "$err_logic_error" "Invalid version numbers in latest stable tag '$latest_stable_tag': $major.$minor.$patch. Major must be > 0, minor and patch must be >= 0."
     trace "Latest stable release: $latest_stable_tag ($major.$minor.$patch)"
 else
     trace "No previous stable release found; starting at 0.0.0"
@@ -83,13 +80,13 @@ last_tag="${latest_stable_tag:-$(git rev-list --max-parents=0 HEAD)}"
 commits=$(git log "$last_tag"..HEAD --pretty=format:"%s" 2>"$noise_sink" || echo "")
 
 # KEEP IN SYNC WITH vm2.DevOps/scripts/bash/lib/_constants.sh AND vm2.Templates/templates/AddNewPackage/content/.gitmessage!
-if echo "$commits" | grep -qiE '^[a-z]+(\(.+\))?!:'; then
+if grep -qiE '^[a-z]+(\(.+\))?!:' <<< "$commits"; then
     # Major bump
     major=$((major + 1))
     minor=0
     patch=0
     bump_type="major (breaking changes detected)"
-elif echo "$commits" | grep -qiE '^feat(\(.+\))?:'; then
+elif grep -qiE '^feat(\(.+\))?:' <<< "$commits"; then
     # Minor bump
     minor=$((minor + 1))
     patch=0
@@ -132,9 +129,7 @@ release_tag="$minver_tag_prefix$release_version"
 
 if [[ "$needs_empty_commit" == true && -n "$head_tag" ]]; then
     head_ver=${head_tag#"$minver_tag_prefix"}
-    if ! semver_gt "$release_version" "$head_ver"; then
-        error "$err_logic_error" "Computed stable version '$release_version' is not greater than the prerelease tag '$head_tag' on HEAD. Possible remedy: branch 'main' again, do a new PR with commits that bump the version higher, then release."
-    fi
+    semver_gt "$release_version" "$head_ver"                                                    || error "$err_logic_error" "Computed stable version '$release_version' is not greater than the prerelease tag '$head_tag' on HEAD. Possible remedy: branch 'main' again, do a new PR with commits that bump the version higher, then release."
 fi
 
 declare -x release_version
@@ -142,11 +137,8 @@ declare -x release_tag
 declare -x needs_empty_commit
 
 # Check if tag already exists
-if git rev-parse "$release_tag" >"$noise_sink" 2>&1; then
-    error "$err_logic_error" "Tag '$release_tag' already exists. Possible remedy: branch 'main' again, and do a new PR and release with a higher version number."
-fi
-
-exit_if_has_errors
+! git rev-parse "$release_tag" >"$noise_sink" 2>&1                                              || error "$err_logic_error" "Tag '$release_tag' already exists. Possible remedy: branch 'main' again, and do a new PR and release with a higher version number."
+                                                                                                exit_if_has_errors
 
 # Output for GitHub Actions
 args_to_github_output \

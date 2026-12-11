@@ -164,11 +164,10 @@ function compare_settings()
     local _key_values
 
     _key_values=$(execute_with_retry --query --classify gh_failure \
-                    gh api --paginate "$_gh_endpoint" --jq "$_jq_transform" 2>"$noise_sink") \
-                                                                                                ||  {
-                                                                                        with_error _rc $? "Failed to get the data from the GitHub endpoint '$_gh_endpoint'."
-                                                                                        return "$_rc"
-                                                                                    }
+                    gh api --paginate "$_gh_endpoint" --jq "$_jq_transform" 2>"$noise_sink")    ||  {
+                                                                                                        with_error _rc $? "Failed to get the data from the GitHub endpoint '$_gh_endpoint'."
+                                                                                                        return "$_rc"
+                                                                                                    }
     # read the key=value pairs into $actual_key_values
     local -A _known_key_values=()
     local -A _unknown_key_values=()
@@ -259,8 +258,7 @@ function get_default_branch_protection_ruleset()
     local _ruleset_id
 
     _ruleset_id=$(execute_with_retry --query --classify gh_failure \
-                    gh api --paginate "$path_rulesets" --jq "$jq_ruleset_id" 2>"$noise_sink") \
-                                                                                                || with_error _rc $? "$failure" "Ruleset '$branch_protection_rs_name' for branch '$default_branch' does not exist."
+                    gh api --paginate "$path_rulesets" --jq "$jq_ruleset_id" 2>"$noise_sink")   || with_error _rc $? "$failure" "Ruleset '$branch_protection_rs_name' for branch '$default_branch' does not exist."
     return "$_rc"
 }
 
@@ -270,8 +268,7 @@ function audit_branch_ruleset()
     local _ruleset_id
 
     _ruleset_id=$(execute_with_retry --query --classify gh_failure \
-                    gh api --paginate "$path_rulesets" --jq "$jq_ruleset_id" 2>"$noise_sink") \
-                                                                                                || with_error _rc "$failure" "Failed to get the rulesets."
+                    gh api --paginate "$path_rulesets" --jq "$jq_ruleset_id" 2>"$noise_sink")   || with_error _rc "$failure" "Failed to get the rulesets."
     ((_rc!=success)) || [[ -n "$_ruleset_id" ]]                                                 || with_error _rc "$failure" "Ruleset '$branch_protection_rs_name' for branch '$default_branch' does not exist."
     ((_rc!=success)) || echo "  $info_em  Ruleset '$branch_protection_rs_name' for branch '$default_branch' (id: $_ruleset_id):"
     ((_rc!=success)) || compare_settings "$path_rulesets/$_ruleset_id" "$jq_ruleset_rules" true false default_ruleset _results default_ruleset_order \
@@ -290,9 +287,9 @@ function audit_required_status_checks()
     _checks=$(execute_with_retry --query --classify gh_failure \
                 gh api --paginate "$path_branch_protection_ruleset" --jq "$jq_status_checks" 2>"$noise_sink") \
                                                                                                 ||  {
-                                                                                        with_error _rc $? "Failed to fetch data from GitHub API: $path_branch_protection_ruleset."
-                                                                                        return "$_rc"
-                                                                                    }
+                                                                                                        with_error _rc $? "Failed to fetch data from GitHub API: $path_branch_protection_ruleset."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     local -a _present_checks=()
     local _check
@@ -367,8 +364,7 @@ function audit_repo()
         get_vars_defaults "${_app,,}" _vars_defaults _vars_order
         ! is_empty_array _vars_defaults                                                         || continue
         echo "  $info_em  ${_app^} Variables:"
-        compare_settings "$path_vars" "$jq_vars" false true _vars_defaults _results _vars_order \
-                                                                                                || with_error _rc $? "Failed to compare GitHub ${_app^} variables."
+        compare_settings "$path_vars" "$jq_vars" false true _vars_defaults _results _vars_order || with_error _rc $? "Failed to compare GitHub ${_app^} variables."
     done
 
     # --- Secrets ---

@@ -450,10 +450,10 @@ function configure()
 
     trace "Configuration file '$_config_file' is valid."
     local _result
-    _result=$(get_tools "$_config_file" true)                                                   || {
-                                                                                        with_error _rc "$err_tool_error" "Getting diff and merge tools failed."
-                                                                                        return "$_rc"
-                                                                                   }
+    _result=$(get_tools "$_config_file" true)                                                   ||  {
+                                                                                                        with_error _rc "$err_tool_error" "Getting diff and merge tools failed."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     # customize the tools based on the customization configuration file
     {
@@ -477,10 +477,10 @@ function configure()
     local _source_file _target_file _file_action
     local _result
     _result=$(jq -r '.files[] | (.sourceFile // "") + "=" + (.targetFile // "") + "=" + (.action // "")' "$_config_file") \
-                                                                                                || {
-                                                                                        with_error _rc "$err_tool_error" "Parsing configuration file $_config_file failed."
-                                                                                        return "$_rc"
-                                                                                   }
+                                                                                                ||  {
+                                                                                                        with_error _rc "$err_tool_error" "Parsing configuration file $_config_file failed."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     [[ -z $_result ]] ||                                                        # ignore empty results
     while IFS='=' read -r _source_file _target_file _file_action; do
@@ -592,10 +592,10 @@ function customize()
 
     trace "Configuration file '$_custom_config' is valid."
     local _result
-    _result=$(get_tools "$_custom_config" false)                                                || {
-                                                                                        with_error _rc "$err_tool_error" "Getting diff and merge tools failed."
-                                                                                        return "$_rc"
-                                                                                   }
+    _result=$(get_tools "$_custom_config" false)                                                ||  {
+                                                                                                        with_error _rc "$err_tool_error" "Getting diff and merge tools failed."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     # customize the tools based on the customization configuration file
     {
@@ -621,9 +621,9 @@ function customize()
         # Read each key-value pair from JSON
         _result=$(jq -r '(.action_overrides // {}) | del(.["$comment"]) | to_entries | .[] | .key+"="+.value' "$_custom_config" 2>"$noise_sink") \
                                                                                                 ||  {
-                                                                                        with_error _rc "$err_tool_error" "Getting file and action customization failed."
-                                                                                        return "$_rc"
-                                                                                    }
+                                                                                                        with_error _rc "$err_tool_error" "Getting file and action customization failed."
+                                                                                                        return "$_rc"
+                                                                                                    }
         local  _file_name
         local _action
         local _found
@@ -633,9 +633,9 @@ function customize()
             [[ -n "$_file_name" ]]                                                              || continue
             # Validate action
             is_in "$_action" "${valid_actions[@]}"                                              ||  {
-                                                                                        warning "Invalid action '$_action' for '$_file_name' in $_custom_config - must be one of: $valid_actions_str."
-                                                                                        continue
-                                                                                    }
+                                                                                                        warning "Invalid action '$_action' for '$_file_name' in $_custom_config - must be one of: $valid_actions_str."
+                                                                                                        continue
+                                                                                                    }
 
             # Find corresponding target file and source file
             _found=false
@@ -651,9 +651,9 @@ function customize()
             done
 
             [[ "$_found" == true ]]                                                             ||  {
-                                                                                        [[ $_action != "ignore" ]] && trace "Path '$_file_name' from $_custom_config ${clr_bold}does not match${clr_reset} any known target relative path."
-                                                                                        continue
-                                                                                    }
+                                                                                                        [[ $_action != "ignore" ]] && trace "Path '$_file_name' from $_custom_config ${clr_bold}does not match${clr_reset} any known target relative path."
+                                                                                                        continue
+                                                                                                    }
         done <<< "$_result" # convert JSON object to key=value pairs
 
         $diff_only || info "$script_name was customized successfully with $_changed_actions modified actions."

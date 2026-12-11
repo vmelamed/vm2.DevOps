@@ -75,10 +75,10 @@ function parse_arguments()
             # reserved: the options get_common_arg consumes before this case. This arm never runs: it lets ShellCheck
             # (SC2221/SC2222) flag any script-specific arm that reuses one of them, and it bugs out if the lists drift apart.
             -h|-\?|-v|-q|-x|-y|-gr|-md|--help|--verbose|--quiet|--trace|--dry-run|--graphical|--markdown )
-                                                                                   exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
+                                                                                                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
                 ;;
 
-            -*)                                                                    usage "$err_unknown_argument" "Unknown argument: $_option"
+            -*)                                                                                 usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
             * ) if (( _option_ndx == 0 )); then
@@ -88,7 +88,7 @@ function parse_arguments()
                     new_tag=$_option
                     (( ++_option_ndx ))
                 else
-                                                                                   usage "$err_too_many_arguments" "Too many arguments: '$_option'."
+                                                                                                usage "$err_too_many_arguments" "Too many arguments: '$_option'."
                 fi
                 ;;
         esac
@@ -114,18 +114,18 @@ function resolve_arguments()
         # test the del tag
         [[ -n $del_tag ]]                                                                       || with_error _rc "$err_missing_argument" "Missing required tag to delete argument."
         ((_rc!=success)) || is_valid_tag_name "$del_tag"                                        || _rc=$?
-        ((_rc!=success)) || del_tag=${del_tag#"$git_tags_ns"}               # canonicalize by stripping refs/tags/
+        ((_rc!=success)) || del_tag=${del_tag#"$git_tags_ns"}                   # canonicalize by stripping refs/tags/
     else
         # test the old tag
         [[ -n $old_tag ]]                                                                       || with_error _rc "$err_missing_argument" "Missing required old tag argument."
         ((_rc!=success)) || is_valid_tag_name "$old_tag"                                        || _rc=$?
-        ((_rc!=success)) || old_tag=${old_tag#"$git_tags_ns"}               # canonicalize by stripping refs/tags/
+        ((_rc!=success)) || old_tag=${old_tag#"$git_tags_ns"}                   # canonicalize by stripping refs/tags/
 
         # test the new tag
         _rc=$success
         [[ -n $new_tag ]]                                                                       || with_error _rc "$err_missing_argument" "Missing required new tag argument."
         ((_rc!=success)) || is_valid_tag_name "$new_tag"                                        || _rc=$?
-        ((_rc!=success)) || new_tag=${new_tag#"$git_tags_ns"}               # canonicalize by stripping refs/tags/
+        ((_rc!=success)) || new_tag=${new_tag#"$git_tags_ns"}                   # canonicalize by stripping refs/tags/
     fi
 
     readonly delete_mode

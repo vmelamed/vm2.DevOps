@@ -88,8 +88,7 @@ if is_semver_release "$latest_stable_ver"; then
     major=${BASH_REMATCH[$semver_major]}
     minor=${BASH_REMATCH[$semver_minor]}
     patch=${BASH_REMATCH[$semver_patch]}
-    ((major > 0 && minor >= 0 && patch >= 0)) ||
-        exit_with_error "$err_argument_value" "Invalid latest stable tag '$latest_stable_ver': its major version must be greater than 0."
+    ((major > 0 && minor >= 0 && patch >= 0))                                                   || exit_with_error "$err_argument_value" "Invalid latest stable tag '$latest_stable_ver': its major version must be greater than 0."
     trace "Base version from latest stable: $major.$minor.$patch"
 else
     trace "No previous stable release found; starting at 0.0.0"
@@ -100,16 +99,16 @@ commits=$(git log "$last_stable_ref"..HEAD --pretty=format:"%s%n%b" 2>"$noise_si
 
 # Determine bump type from conventional commits
 # KEEP IN SYNC WITH vm2.DevOps/scripts/bash/lib/_constants.sh AND vm2.Templates/templates/AddNewPackage/content/.gitmessage!
-if echo "$commits" | grep -qiE '^[a-z]+(\(.+\))?!:'; then
+if grep -qiE '^[a-z]+(\(.+\))?!:' <<< "$commits"; then
     major=$((major + 1))
     minor=0
     patch=0
     bump_type="major (breaking changes detected)"
-elif echo "$commits" | grep -qiE '^feat(\(.+\))?:'; then
+elif grep -qiE '^feat(\(.+\))?:' <<< "$commits"; then
     minor=$((minor + 1))
     patch=0
     bump_type="minor (new features detected)"
-elif echo "$commits" | grep -qiE '^(fix|perf|security|doc|docs|deps|revert|remove|refactor)(\(.+\))?:'; then
+elif grep -qiE '^(fix|perf|security|doc|docs|deps|revert|remove|refactor)(\(.+\))?:' <<< "$commits"; then
     patch=$((patch + 1))
     bump_type="patch (fixes or other changes detected)"
 else
@@ -177,11 +176,8 @@ info "Computed prerelease version: $prerelease_version [$bump_type]"
 # Duplicate guard
 # ============================================================================
 
-if [[ "$bump_type" != *"none"* ]] && git rev-parse "$prerelease_tag" >"$noise_sink" 2>&1; then
-    error "$err_tool_error" "Tag '$prerelease_tag' already exists. Possible remedy: delete the tag, or merge another PR first."
-fi
-
-exit_if_has_errors
+[[ "$bump_type" == *"none"* ]] || ! git rev-parse "$prerelease_tag" >"$noise_sink" 2>&1         || error "$err_tool_error" "Tag '$prerelease_tag' already exists. Possible remedy: delete the tag, or merge another PR first."
+                                                                                                exit_if_has_errors
 
 # ============================================================================
 # Output for GitHub Actions
