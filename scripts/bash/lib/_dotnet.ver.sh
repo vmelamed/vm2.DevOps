@@ -56,7 +56,7 @@ declare -xra dotnet_releases_index_fields=(
     'release-type'
     'support-phase'
     'eol-date'
-    'release-json'
+    'releases.json'
 )
 declare -x dotnet_releases_index_fields_str
 dotnet_releases_index_fields_str=$(IFS=,; echo "${dotnet_releases_index_fields[*]}")
@@ -339,16 +339,24 @@ function get_active_channels_field()
     local -i _rc=$success
     local _jq_query
 
+    # shellcheck disable=SC2016 # Info: Expressions don't expand in single quotes, use double quotes for that.
     if [[ -n $_filter_field && -n $_filter_value ]]; then
-        printf -v _jq_query '.[] | select (."support-phase" == "active" and ."%s" == "%s") | ."%s"' "$_filter_field" "$_filter_value" "$_field_name"
+        _jq_query='.[] | select (."support-phase" == "active" and (.[$f] | tostring) == $v) | .[$n]'
     else
-        printf -v _jq_query '.[] | select (."support-phase" == "active") | ."%s"' "$_field_name"
+        _jq_query='.[] | select (."support-phase" == "active") | .[$n]'
     fi
 
                         __array=()
-                        __get_dotnet_releases_index _text                           || _rc=$?
-    ((_rc!=success)) || _text=$(jq -r "$_jq_query" <<< "$_text" 2>"$noise_sink")    || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index_url'."
-    ((_rc!=success)) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text"  || with_error _rc "$err_io_error" "Failed to read the array of latest releases."
+                        __get_dotnet_releases_index _text                       || _rc=$?
+    ((_rc!=success)) || _text=$(jq -r \
+                                    --arg f "$_filter_field" \
+                                    --arg v "$_filter_value" \
+                                    --arg n "$_field_name" \
+                                    "$_jq_query" \
+                                    <<< "$_text" \
+                                    2>"$noise_sink")                            || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index_url'."
+    ((_rc!=success)) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text" \
+                                                                                || with_error _rc "$err_io_error" "Failed to read the array of latest releases."
     return "$_rc"
 }
 
