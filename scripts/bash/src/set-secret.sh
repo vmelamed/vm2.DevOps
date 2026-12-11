@@ -54,19 +54,19 @@ for repo in "${vm2_repositories[@]}"; do
     rc=$success
 
     declare _temp
-    _temp=$(mktemp)                                                             || with_error rc "$err_io_failure" "Failed to create a temporary file."
-    ((rc==success))                                                             || continue
+    _temp=$(mktemp)                                                                             || with_error rc "$err_io_failure" "Failed to create a temporary file."
+    ((rc==success))                                                                             || continue
 
     execute_with_retry --query --classify gh_failure \
         gh api --paginate "repos/$repo_owner/$repo/$app/secrets" -q '.secrets[] | .name' > "$_temp" \
-                                                                                || with_error rc $? "  Failed to retrieve the list of secrets. Moving on to the next repository."
-    ((rc!=success))      || readarray -t repo_secrets < "$_temp"                || with_error rc "$err_tool_error" "  Failed to convert the GitHub response to a list of secrets. Moving on to the next repository."
+                                                                                                || with_error rc $? "  Failed to retrieve the list of secrets. Moving on to the next repository."
+    ((rc!=success))      || readarray -t repo_secrets < "$_temp"                                || with_error rc "$err_tool_error" "  Failed to convert the GitHub response to a list of secrets. Moving on to the next repository."
     rm -f "$_temp" || true
-    ((rc==success))                                                             || continue
+    ((rc==success))                                                                             || continue
 
     is_in_i "$secret_name" "${repo_secrets[@]}" && secret_exists=true || secret_exists=false
     $secret_exists || confirm "  Secret '$secret_name' is not present in repository '$repo_owner/$repo'. Do you want to create it?" \
-                                                                                || continue
+                                                                                                || continue
 
     save_state core_state
     unset_trace_enabled
@@ -80,7 +80,7 @@ for repo in "${vm2_repositories[@]}"; do
 
         # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
         [[ -n "$secret_value" && $secret_value != "$secret_placeholder" ]] && echo "$secret_str" \
-                                                                                ||  {
+                                                                                                ||  {
                                                                                         echo ''
                                                                                         restore_state core_state    # before 'continue': the next repository's `save_state` needs a restored state
                                                                                         continue
@@ -107,14 +107,14 @@ for repo in "${vm2_repositories[@]}"; do
             set "$secret_name" \
             --body "$__value" \
             --app "$app" \
-            --repo "$repo_owner/$repo"                                          || rc=$?
+            --repo "$repo_owner/$repo"                                                          || rc=$?
 
     # the next repository's `save_state` needs a restored state
     restore_state core_state
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
     ((rc==success)) &&
-        trace "  Secret '$secret_name' was set successfully."                   || error "$rc" "  Failed to set secret $secret_name for ${app^}. Run the script with '--verbose' to see more details and troubleshoot."
+        trace "  Secret '$secret_name' was set successfully."                                   || error "$rc" "  Failed to set secret $secret_name for ${app^}. Run the script with '--verbose' to see more details and troubleshoot."
 done
 
 exit_if_has_errors

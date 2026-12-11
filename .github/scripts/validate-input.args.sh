@@ -186,7 +186,7 @@ function parse_arguments()
 
 function verify_environment()
 {
-    verify_jq                                                                   || true
+    verify_jq                                                                                   || true
 
     return "$success"
 }

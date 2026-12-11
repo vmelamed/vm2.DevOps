@@ -51,22 +51,22 @@ function parse_arguments()
 
         case "${_option,,}" in
             --tag|-t )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 tag="$1"; shift
                 ;;
 
             --minver-tag-prefix|-p )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 minver_tag_prefix="$1"; shift
                 ;;
 
             --reason|-r )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 reason="$1"; shift
                 ;;
 
             --needs-empty-commit )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 needs_empty_commit="$1"; shift
                 ;;
 
@@ -85,16 +85,16 @@ function parse_arguments()
 
 function verify_environment()
 {
-    [[ -n "${GITHUB_REPOSITORY:-}" && -n "${RELEASE_PAT:-}" ]]                  || error "$err_argument_value" "GITHUB_REPOSITORY and/or RELEASE_PAT are not set."
-    verify_git                                                                  || true
-    is_tool_present git-cliff                                                   || error "$err_tool_not_found" "'git-cliff' is not installed." "Install it from <https://git-cliff.org/docs/installation>."
+    [[ -n "${GITHUB_REPOSITORY:-}" && -n "${RELEASE_PAT:-}" ]]                                  || error "$err_argument_value" "GITHUB_REPOSITORY and/or RELEASE_PAT are not set."
+    verify_git                                                                                  || true
+    is_tool_present git-cliff                                                                   || error "$err_tool_not_found" "'git-cliff' is not installed." "Install it from <https://git-cliff.org/docs/installation>."
     return "$success"
 }
 
 function resolve_arguments()
 {
     # Sanitize inputs
-    is_valid_minver_settings "$minver_tag_prefix"                               || true
+    is_valid_minver_settings "$minver_tag_prefix"                                               || true
 
     # Determine tag type: release or prerelease
     if is_semver_release_tag "$tag"; then
@@ -107,8 +107,8 @@ function resolve_arguments()
         error "$err_argument_value" "Tag '$tag' is not a valid semver release or prerelease tag."
     fi
 
-    is_valid_boolean "$needs_empty_commit"                                      || true
-    is_safe_gh_reason "$reason"                                                 || true
+    is_valid_boolean "$needs_empty_commit"                                                      || true
+    is_safe_gh_reason "$reason"                                                                 || true
 
     readonly tag
     readonly reason

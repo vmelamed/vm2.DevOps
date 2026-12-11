@@ -60,13 +60,13 @@ declare -x noise_sink
 #-----------------------------------------------------------------------------------------------
 function is_branch_name()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a branch name."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a branch name."
+                                                                                                exit_if_has_bugs
 
     local _branch=${1#"$git_heads_ns"}
 
-    [[ -n $_branch ]]                                                           || return "$negative"
-    git check-ref-format --branch "$_branch" &> "$noise_sink"                   || return "$negative"
+    [[ -n $_branch ]]                                                                           || return "$negative"
+    git check-ref-format --branch "$_branch" &> "$noise_sink"                                   || return "$negative"
 }
 
 #-----------------------------------------------------------------------------------------------
@@ -83,13 +83,13 @@ function is_branch_name()
 #-----------------------------------------------------------------------------------------------
 function is_tag_name()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a tag name."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a tag name."
+                                                                                                exit_if_has_bugs
 
     local _tag=$1
 
-    [[ -n $_tag && $_tag != -* ]]                                               || return "$negative"
-    git check-ref-format "$git_tags_ns$_tag" &> "$noise_sink"                   || return "$negative"
+    [[ -n $_tag && $_tag != -* ]]                                                               || return "$negative"
+    git check-ref-format "$git_tags_ns$_tag" &> "$noise_sink"                                   || return "$negative"
 }
 
 #-----------------------------------------------------------------------------------------------
@@ -107,13 +107,13 @@ function is_tag_name()
 #-----------------------------------------------------------------------------------------------
 function is_valid_tag_name()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a tag name."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a tag name."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
     local _tag=${1#"$git_tags_ns"}
 
-    is_tag_name "$_tag"                                                         || with_error _rc "$err_invalid_tag" "Invalid Git tag '$_tag': it cannot be empty or start with a hyphen, and it must be a valid refname." "See <https://git-scm.com/docs/git-check-ref-format>."
+    is_tag_name "$_tag"                                                                         || with_error _rc "$err_invalid_tag" "Invalid Git tag '$_tag': it cannot be empty or start with a hyphen, and it must be a valid refname." "See <https://git-scm.com/docs/git-check-ref-format>."
 
     return "$_rc"
 }
@@ -137,12 +137,12 @@ declare -r __commit_sha_regex="^[${hex_digits_set}]{4,64}$"
 #-----------------------------------------------------------------------------------------------
 function is_valid_commit_sha()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a SHA string."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a SHA string."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
-    [[ $1 =~ $__commit_sha_regex ]]                                             || with_error _rc "$err_invalid_sha" "Invalid commit SHA '$1'."
+    [[ $1 =~ $__commit_sha_regex ]]                                                             || with_error _rc "$err_invalid_sha" "Invalid commit SHA '$1'."
 
     return "$_rc"
 }
@@ -167,12 +167,12 @@ function is_valid_commit_sha()
 #-----------------------------------------------------------------------------------------------
 function is_valid_branch_name()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a branch name."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a branch name."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
-    is_branch_name "$1"                                                         || with_error _rc "$err_invalid_branch_name" "Invalid branch name '$1': it must be a valid refname." "See <https://git-scm.com/docs/git-check-ref-format>."
+    is_branch_name "$1"                                                                         || with_error _rc "$err_invalid_branch_name" "Invalid branch name '$1': it must be a valid refname." "See <https://git-scm.com/docs/git-check-ref-format>."
 
     return "$_rc"
 }
@@ -190,16 +190,16 @@ function is_valid_branch_name()
 #-----------------------------------------------------------------------------------------------
 function is_inside_work_tree()
 {
-    (( $# == 0 || $# == 1 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 0 or 1 arguments (provided $#): path to a directory."
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires optional argument 1 to be an existing directory (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 0 || $# == 1 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 0 or 1 arguments (provided $#): path to a directory."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires optional argument 1 to be an existing directory (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _path="${1:-$initial_cwd}"
 
     # normalize to $positive/$negative -- `git rev-parse` exits 128 (its generic "fatal" code),
     # not 1, when the directory is not inside a work tree.
     git -C "$_path" rev-parse --is-inside-work-tree &> "$noise_sink" && return "$positive" \
-                                                                                || return "$negative"
+                                                                                                || return "$negative"
 }
 
 #-----------------------------------------------------------------------------------------------
@@ -219,18 +219,18 @@ function is_inside_work_tree()
 #-----------------------------------------------------------------------------------------------
 function root_working_tree()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - a directory inside a Git working tree" \
-                                                                                                                "  - the name of the variable to store the absolute path of the root of the Git working tree containing the found directory"
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the root of the Git working tree (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs # gate here: $2 must be validated before creating a nameref from it below
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - a directory inside a Git working tree" \
+                                                                                                                                "  - the name of the variable to store the absolute path of the root of the Git working tree containing the found directory"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the root of the Git working tree (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs # gate here: $2 must be validated before creating a nameref from it below
 
     local _path=$1
     local -n __repo_root_ref=$2
     local -i _rc=$success
 
-    is_inside_work_tree "$_path"                                                || with_error _rc "$err_not_git_directory" "The directory '$_path' is not in a Git working tree."
+    is_inside_work_tree "$_path"                                                                || with_error _rc "$err_not_git_directory" "The directory '$_path' is not in a Git working tree."
 
     ((_rc!=success)) || __repo_root_ref=$(git -C "$_path" rev-parse --show-toplevel 2> "$noise_sink")
     return "$_rc"
@@ -262,34 +262,34 @@ function should_fetch_for_latest_stable_tag()
 {
     local -i _rc="$success"
 
-    (( $# <= 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at most 2 arguments (provided $#):" \
-                                                                                                                "  - path to an existing directory (Git repository) (optional if the remaining parameters are not provided, default: current working directory)" \
-                                                                                                                "  - the branch name to compare against (optional, default: main)"
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires optional argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_branch_name "$2"                                         || bug "$err_argument_value" "${FUNCNAME[0]}() requires optional argument 2 to be a valid Git branch name (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# <= 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at most 2 arguments (provided $#):" \
+                                                                                                                                "  - path to an existing directory (Git repository) (optional if the remaining parameters are not provided, default: current working directory)" \
+                                                                                                                                "  - the branch name to compare against (optional, default: main)"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires optional argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_branch_name "$2"                                                         || bug "$err_argument_value" "${FUNCNAME[0]}() requires optional argument 2 to be a valid Git branch name (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _dir=${1:-$initial_cwd}
     local _branch=${2:-main}
 
-    is_inside_work_tree "$_dir"                                                 ||  {
+    is_inside_work_tree "$_dir"                                                                 ||  {
                                                                                         with_error _rc "$err_not_git_directory" "Invalid directory '$_dir': it is not in a Git working tree."
                                                                                         return "$_rc"
                                                                                     }
 
     # Shallow repositories can miss history or tags needed by release predicates - yes we need a fetch
     [[ $(git -C "$_dir" rev-parse --is-shallow-repository 2>"$noise_sink") != true ]] \
-                                                                                || return "$positive"
+                                                                                                || return "$positive"
     local _local_sha _remote_sha
 
     # no locally-cached SHA - no fetch needed
     _local_sha=$(git -C "$_dir" rev-parse --verify "${git_remotes_ns}origin/$_branch" 2>"$noise_sink") \
-                                                                                || return "$negative"
+                                                                                                || return "$negative"
     # no remote SHA for the branch - no fetch needed
     _remote_sha=$(git -C "$_dir" ls-remote --heads origin "$_branch" 2>"$noise_sink" | awk 'NR==1 {print $1}')
-    [[ -n "$_remote_sha" ]]                                                     || return "$negative"
+    [[ -n "$_remote_sha" ]]                                                                     || return "$negative"
     # SHAs are equal - no fetch needed
-    [[ "$_local_sha" != "$_remote_sha" ]]                                       || return "$negative"
+    [[ "$_local_sha" != "$_remote_sha" ]]                                                       || return "$negative"
 
     local _local_stable_tag _remote_stable_tag
 
@@ -301,7 +301,7 @@ function should_fetch_for_latest_stable_tag()
         tail -n1
     )
     # no local stable tags - fetch needed
-    [[ -n "$_local_stable_tag" ]]                                               || return "$positive"
+    [[ -n "$_local_stable_tag" ]]                                                               || return "$positive"
     # Get latest stable tag from remote
     _remote_stable_tag=$(
         git -C "$_dir" ls-remote --tags --refs origin 2>"$noise_sink" |
@@ -312,9 +312,9 @@ function should_fetch_for_latest_stable_tag()
         tail -n1
     )
     # no local stable tags - fetch needed
-    [[ -n "$_remote_stable_tag" ]]                                              || return "$positive"
+    [[ -n "$_remote_stable_tag" ]]                                                              || return "$positive"
     # stable tags are not the same - fetch needed
-    [[ "$_local_stable_tag" == "$_remote_stable_tag" ]]                         && return "$negative"
+    [[ "$_local_stable_tag" == "$_remote_stable_tag" ]]                                         && return "$negative"
 
     # fetch needed
     return "$positive"
@@ -344,7 +344,7 @@ function ensure_fresh_git_state()
 
     if (( _rc == "$positive" )); then
         trace "Git metadata of repository '$1' branch '${2:-main}' appears stale or repository is shallow. Fetching from origin..."
-        git -C "$1" fetch origin "${2:-main}" --quiet 2> "$noise_sink"          || with_error _rc "$err_logic_error" "Failed to fetch from origin."
+        git -C "$1" fetch origin "${2:-main}" --quiet 2> "$noise_sink"                          || with_error _rc "$err_logic_error" "Failed to fetch from origin."
     else
         _rc=$success
         trace "Git metadata of repository '$1' branch '${2:-main}' appears fresh. No fetch needed."
@@ -372,14 +372,14 @@ function ensure_fresh_git_state()
 #-----------------------------------------------------------------------------------------------
 function get_latest_stable_tag_hash()
 {
-    (( $# == 3 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
-                                                                                                                "  - a directory" \
-                                                                                                                "  - flag whether to fetch the latest changes in main from remote" \
-                                                                                                                "  - the name of a variable to receive the hash at the tag of the latest stable release"
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_boolean "$2"                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_mutable "$3"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the hash of the tag of the latest stable release (provided '${3-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 3 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
+                                                                                                                                "  - a directory" \
+                                                                                                                                "  - flag whether to fetch the latest changes in main from remote" \
+                                                                                                                                "  - the name of a variable to receive the hash at the tag of the latest stable release"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the hash of the tag of the latest stable release (provided '${3-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _dir=$1
     local _should_fetch=$2
@@ -387,8 +387,8 @@ function get_latest_stable_tag_hash()
 
     local -i _rc=$success
 
-    is_inside_work_tree "$_dir"                                                 || with_error _rc "$err_not_git_directory" "The directory '$_dir' is not in a Git working tree."
-    ((_rc!=success)) || ! $_should_fetch || ensure_fresh_git_state "$_dir"      || with_error _rc $? "Failed to ensure fresh Git state for '$_dir': $?"
+    is_inside_work_tree "$_dir"                                                                 || with_error _rc "$err_not_git_directory" "The directory '$_dir' is not in a Git working tree."
+    ((_rc!=success)) || ! $_should_fetch || ensure_fresh_git_state "$_dir"                      || with_error _rc $? "Failed to ensure fresh Git state for '$_dir': $?"
     ((_rc==success)) ||                                                     return "$_rc"
 
     local _latest_stable_tag
@@ -399,16 +399,16 @@ function get_latest_stable_tag_hash()
         grep -E "$semverTagReleaseRegex" |
         sort -V |
         tail -n1
-    )                                                                           ||  {
+    )                                                                                           ||  {
                                                                                         error "$err_tool_error" "Failed to get tags from Git."
                                                                                         return "$err_tool_error"
                                                                                     }
-    [[ -n $_latest_stable_tag ]]                                                || with_error _rc "$err_no_stable_tag" "The repository in '$_dir' has no tag that marks a stable release."
+    [[ -n $_latest_stable_tag ]]                                                                || with_error _rc "$err_no_stable_tag" "The repository in '$_dir' has no tag that marks a stable release."
     ((_rc==success)) ||                                                     return "$_rc"
 
     # get the hash of the commit of the latest stable tag
     __latest_stable_hash=$(git -C "$_dir" rev-parse "$_latest_stable_tag^{commit}" 2>"$noise_sink") \
-                                                                                || with_error _rc "$err_tool_error" "Failed to get the hash of the tag of the latest stable release from Git."
+                                                                                                || with_error _rc "$err_tool_error" "Failed to get the hash of the tag of the latest stable release from Git."
 
     return "$_rc"
 }
@@ -433,27 +433,27 @@ function get_latest_stable_tag_hash()
 #-----------------------------------------------------------------------------------------------
 function verify_after_latest_stable_tag()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - a directory" \
-                                                                                                                "  - flag whether to fetch the latest changes in main from remote"
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_boolean "$2"                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - a directory" \
+                                                                                                                                "  - flag whether to fetch the latest changes in main from remote"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _latest_stable_hash
 
     # get commit of the latest stable tag
-    get_latest_stable_tag_hash "$@" _latest_stable_hash                         || return $?
+    get_latest_stable_tag_hash "$@" _latest_stable_hash                                         || return $?
 
     local _commits_after_latest_stable
 
     # How many commits since the latest stable tag
     _commits_after_latest_stable=$(git -C "$1" rev-list "$_latest_stable_hash..HEAD" --count 2>"$noise_sink") \
-                                                                                ||  {
+                                                                                                ||  {
                                                                                         error "$err_tool_error" "Could not get the list of commits from Git."
                                                                                         return "$err_tool_error"
                                                                                     }
-    (( _commits_after_latest_stable > 0 ))                                      ||  {
+    (( _commits_after_latest_stable > 0 ))                                                      ||  {
                                                                                         error "$err_not_after_latest_stable_tag" "The current branch of the repository in '$1' is not after the tag of the latest stable release."
                                                                                         return "$err_not_after_latest_stable_tag"
                                                                                     }
@@ -478,23 +478,23 @@ function verify_after_latest_stable_tag()
 #-----------------------------------------------------------------------------------------------
 function verify_on_or_after_latest_stable_tag()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - a directory" \
-                                                                                                                "  - flag whether to fetch the latest changes in main from remote"
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_boolean "$2"                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - a directory" \
+                                                                                                                                "  - flag whether to fetch the latest changes in main from remote"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
     local _latest_stable_tag_hash
 
     # get commit of the latest stable tag
-    get_latest_stable_tag_hash "$@" _latest_stable_tag_hash                     || return $?
+    get_latest_stable_tag_hash "$@" _latest_stable_tag_hash                                     || return $?
 
     # Check if current commit is on or after the latest tag
     # Returns 0 if tag commit is an ancestor of HEAD (i.e., HEAD is at or after the tag)
     git -C "$1" merge-base --is-ancestor "$_latest_stable_tag_hash" HEAD &> "$noise_sink" \
-                                                                                ||  {
+                                                                                                ||  {
                                                                                         # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
                                                                                         (( $? == negative )) &&
                                                                                             with_error _rc "$err_behind_latest_stable_tag" "The current branch of the repository in '$1' is behind the tag of the latest stable release." ||

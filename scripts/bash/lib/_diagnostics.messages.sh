@@ -80,10 +80,10 @@ function __message()
 {
     local -i _rc="$success"
 
-    (( $# > 1 ))                                                                || bug "$err_missing_argument" "${FUNCNAME[0]}() requires more than 1 argument (provided $#):" \
-                                                                                                               "  - the message prefix" \
-                                                                                                               "  the message parts"
-                                                                                exit_if_has_bugs
+    (( $# > 1 ))                                                                                || bug "$err_missing_argument" "${FUNCNAME[0]}() requires more than 1 argument (provided $#):" \
+                                                                                                                               "  - the message prefix" \
+                                                                                                                               "  the message parts"
+                                                                                                exit_if_has_bugs
 
     # The first parameter MUST be the prefix to prepend to each message line, e.g. "ERROR: ", "WARN: ", etc.
     local _prefix="$1"
@@ -164,8 +164,8 @@ function __message()
         esac
     done
 
-    [[ ${#_message_parts[@]} -gt 0 ]]                                           || bug "$err_missing_argument" "${FUNCNAME[0]}() requires 1 or more message parts as arguments (provided none)."
-                                                                                exit_if_has_bugs
+    [[ ${#_message_parts[@]} -gt 0 ]]                                                           || bug "$err_missing_argument" "${FUNCNAME[0]}() requires 1 or more message parts as arguments (provided none)."
+                                                                                                exit_if_has_bugs
 
     local _part="${_message_parts[0]}"
 
@@ -306,12 +306,12 @@ function with_error()
     # immediately capture the previous command's exit code!
     local -i _prev_error=$?
 
-    (( $# >= 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 2 arguments (provided $#):" \
-                                                                                                                "  - the name of a variable to receive the error code" \
-                                                                                                                "  - the error code to record and report"
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the error code (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || { is_exit_code "$2" && (( $2 > 0 )); }                      || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be a valid return code in the range [1, 255] (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# >= 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 2 arguments (provided $#):" \
+                                                                                                                                "  - the name of a variable to receive the error code" \
+                                                                                                                                "  - the error code to record and report"
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the error code (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || { is_exit_code "$2" && (( $2 > 0 )); }                                      || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be a valid return code in the range [1, 255] (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __err_code_var=$1
     local -i _err_code=$2
@@ -522,13 +522,13 @@ function warning()
 #-----------------------------------------------------------------------------------------------
 function warning_var()
 {
-    (( $# == 3 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
-                                                                                                                "  - variable name" \
-                                                                                                                "  - warning message" \
-                                                                                                                "  - default value"
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to set to the default value (provided '${1-<missing>}')."
-    [[ ! -v 2 || -n $2 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the warning message, to be non-empty (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 3 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
+                                                                                                                                "  - variable name" \
+                                                                                                                                "  - warning message" \
+                                                                                                                                "  - default value"
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to set to the default value (provided '${1-<missing>}')."
+    [[ ! -v 2 || -n $2 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the warning message, to be non-empty (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     warning "$2" "Assuming the default value of '$3'."
 

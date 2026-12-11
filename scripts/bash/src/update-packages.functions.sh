@@ -39,9 +39,9 @@ declare -xr package_regex='^([[:space:]]*<PackageVersion[[:space:]]+Include=")([
 #-----------------------------------------------------------------------------------------------
 function is_valid_packages_file()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the path to 'Directory.Packages.props'."
-    [[ ! -v 1 || -f $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing file (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the path to 'Directory.Packages.props'."
+    [[ ! -v 1 || -f $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing file (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
@@ -80,13 +80,13 @@ function is_valid_packages_file()
 #-----------------------------------------------------------------------------------------------
 function select_upgrade_version()
 {
-    (( $# >= 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 2 arguments (provided $#):" \
-                                                                                                                "  - the current version" \
-                                                                                                                "  - the name of the variable that receives the chosen version" \
-                                                                                                                "  - zero or more candidate versions"
-    [[ ! -v 1 || -n $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the current version, to be non-empty."
-    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the chosen version (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# >= 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 2 arguments (provided $#):" \
+                                                                                                                                "  - the current version" \
+                                                                                                                                "  - the name of the variable that receives the chosen version" \
+                                                                                                                                "  - zero or more candidate versions"
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the current version, to be non-empty."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the chosen version (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _current=$1
     local -n __chosen=$2
@@ -133,13 +133,13 @@ declare -x shared_end_marker
 #-----------------------------------------------------------------------------------------------
 function _props_line_in_section()
 {
-    (( $# == 3 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
-                                                                                                                "  - the section to match ('shared' or 'repo')" \
-                                                                                                                "  - the line of the file to test" \
-                                                                                                                "  - the name of the variable that tracks whether the current line is inside the shared block"
-    [[ ! -v 1 || $1 == shared || $1 == repo ]]                                  || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the section to match, to be 'shared' or 'repo' (provided '${1-<missing>}')."
-    [[ ! -v 3 ]] || is_mutable "$3"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable that tracks whether the line is inside the shared block (provided '${3-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 3 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
+                                                                                                                                "  - the section to match ('shared' or 'repo')" \
+                                                                                                                                "  - the line of the file to test" \
+                                                                                                                                "  - the name of the variable that tracks whether the current line is inside the shared block"
+    [[ ! -v 1 || $1 == shared || $1 == repo ]]                                                  || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the section to match, to be 'shared' or 'repo' (provided '${1-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable that tracks whether the line is inside the shared block (provided '${3-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     [[ -z ${2-} ]] && return "$negative" # shortcut for empty XML lines
 
@@ -174,14 +174,14 @@ function _props_line_in_section()
 #-----------------------------------------------------------------------------------------------
 function read_package_versions()
 {
-    (( $# == 3 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
-                                                                                                                "  - the path to 'Directory.Packages.props' file" \
-                                                                                                                "  - the section ('shared' or 'repo')" \
-                                                                                                                "  - the name of the variable that receives the versions"
-    [[ ! -v 1 || -f $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing file (provided '${1-<missing>}')."
-    [[ ! -v 2 || $2 == shared || $2 == repo ]]                                  || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be either 'shared' or 'repo' (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || { is_associative_array "$3" && is_mutable "$3"; }           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable associative array for the package versions (provided '${3-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 3 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
+                                                                                                                                "  - the path to 'Directory.Packages.props' file" \
+                                                                                                                                "  - the section ('shared' or 'repo')" \
+                                                                                                                                "  - the name of the variable that receives the versions"
+    [[ ! -v 1 || -f $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing file (provided '${1-<missing>}')."
+    [[ ! -v 2 || $2 == shared || $2 == repo ]]                                                  || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be either 'shared' or 'repo' (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || { is_associative_array "$3" && is_mutable "$3"; }                           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable associative array for the package versions (provided '${3-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _file=$1
     local _section=$2
@@ -223,7 +223,7 @@ function set_package_version()
     local _line _tmp _inside=false _done=false _line_id _line_version
     local _rc=$success
 
-    _tmp=$(mktemp)                                                              ||  {
+    _tmp=$(mktemp)                                                                              ||  {
                                                                                         with_error _rc "$err_io_failure" "Failed to create a temporary file."
                                                                                         return "$_rc"
                                                                                     }
@@ -240,7 +240,7 @@ function set_package_version()
 
 
     if [[ $_done == true ]]; then
-        execute mv "$_tmp" "$_file"                                             || with_error _rc "$err_io_failure" "Failed to copy temporary file to '$_file'."
+        execute mv "$_tmp" "$_file"                                                             || with_error _rc "$err_io_failure" "Failed to copy temporary file to '$_file'."
     else
         _rc=$err_logic_error
     fi
@@ -265,10 +265,10 @@ declare -r ver_qry='.searchResult[].packages[] | select((.id | ascii_downcase) =
 #-----------------------------------------------------------------------------------------------
 function query_package_versions()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#): the package ID and the name of the variable that receives the versions."
-    [[ ! -v 1 || -n $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the package ID, to be non-empty."
-    [[ ! -v 2 ]] || { is_indexed_array "$2" && is_mutable "$2"; }               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable indexed array for the versions (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#): the package ID and the name of the variable that receives the versions."
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the package ID, to be non-empty."
+    [[ ! -v 2 ]] || { is_indexed_array "$2" && is_mutable "$2"; }                               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable indexed array for the versions (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _rc=$success
     local _id=$1
@@ -276,14 +276,14 @@ function query_package_versions()
     local _json
 
     _json=$(dotnet package search "$_id" --exact-match --format json 2>/dev/null) \
-                                                                                || return "$err_tool_error"
+                                                                                                || return "$err_tool_error"
 
     local _output_file
-    _output_file=$(mktemp)                                                      || with_error _rc "$err_io_failure" "Failed to create a temporary output file."
+    _output_file=$(mktemp)                                                                      || with_error _rc "$err_io_failure" "Failed to create a temporary output file."
 
     ((_rc!=success)) || jq -r --arg id "$_id" "$ver_qry" <<< "$_json" > "$_output_file" \
-                                                                                || with_error _rc "$err_tool_error" "Failed to query package versions."
-    ((_rc!=success)) || readarray -t __found_ref < "$_output_file"              || with_error _rc "$err_io_failure" "Failed to read package versions from temporary output file."
+                                                                                                || with_error _rc "$err_tool_error" "Failed to query package versions."
+    ((_rc!=success)) || readarray -t __found_ref < "$_output_file"                              || with_error _rc "$err_io_failure" "Failed to read package versions from temporary output file."
 
     rm -f "$_output_file"
     return "$_rc"

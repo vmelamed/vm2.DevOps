@@ -49,8 +49,8 @@ declare -x noise_sink
 #-----------------------------------------------------------------------------------------------
 function ltrim()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to trim the leading spaces of."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to trim the leading spaces of."
+                                                                                                exit_if_has_bugs
 
     printf '%s' "${1#"${1%%[![:space:]]*}"}"
 }
@@ -69,9 +69,9 @@ function ltrim()
 #-----------------------------------------------------------------------------------------------
 function ltrim_var()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to trim the leading spaces of."
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to trim (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to trim the leading spaces of."
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to trim (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __var="$1"
 
@@ -93,8 +93,8 @@ function ltrim_var()
 #-----------------------------------------------------------------------------------------------
 function rtrim()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to trim the trailing spaces of."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to trim the trailing spaces of."
+                                                                                                exit_if_has_bugs
 
     printf '%s' "${1%"${1##*[![:space:]]}"}"
 }
@@ -113,9 +113,9 @@ function rtrim()
 #-----------------------------------------------------------------------------------------------
 function rtrim_var()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to trim the trailing spaces of."
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to trim (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to trim the trailing spaces of."
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to trim (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __var="$1"
 
@@ -137,8 +137,8 @@ function rtrim_var()
 #-----------------------------------------------------------------------------------------------
 function trim()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to trim the leading and trailing spaces of."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to trim the leading and trailing spaces of."
+                                                                                                exit_if_has_bugs
 
     local _value=$1
 
@@ -162,9 +162,9 @@ function trim()
 #-----------------------------------------------------------------------------------------------
 function trim_var()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to trim the leading and trailing spaces of."
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to trim (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to trim the leading and trailing spaces of."
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable to trim (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __var="$1"
 
@@ -193,11 +193,11 @@ function trim_var()
 #-----------------------------------------------------------------------------------------------
 function is_safe_input()
 {
-    (( $# == 1 || $# == 2 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 or 2 arguments (provided $#):" \
-                                                                                                                "  - the input string to sanitize" \
-                                                                                                                "  - an optional flag to allow spaces"
-    [[ ! -v 2 ]] || is_boolean "$2"                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2 to be a valid boolean (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 || $# == 2 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 or 2 arguments (provided $#):" \
+                                                                                                                                "  - the input string to sanitize" \
+                                                                                                                                "  - an optional flag to allow spaces"
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2 to be a valid boolean (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
     local _input="$1"
@@ -214,7 +214,7 @@ function is_safe_input()
         _dangerous_chars=$dangerous_chars_regex ||
         _dangerous_chars=$dangerous_chars_and_whitespaces_regex
 
-    [[ ! "$_input" =~ $_dangerous_chars ]]                                      || with_error _rc "$err_unsafe_argument" "Invalid input '$_input': it contains one or more of the unsafe characters '$_dangerous_chars'."
+    [[ ! "$_input" =~ $_dangerous_chars ]]                                                      || with_error _rc "$err_unsafe_argument" "Invalid input '$_input': it contains one or more of the unsafe characters '$_dangerous_chars'."
 
     return "$_rc"
 }
@@ -233,11 +233,11 @@ function is_safe_input()
 #-----------------------------------------------------------------------------------------------
 function is_valid_boolean()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the boolean value to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the boolean value to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
-    is_boolean "$1"                                                             || with_error _rc "$err_unsafe_argument" "Invalid boolean '$1': it must be 'true' or 'false'."
+    is_boolean "$1"                                                                             || with_error _rc "$err_unsafe_argument" "Invalid boolean '$1': it must be 'true' or 'false'."
 
     return "$_rc"
 }
@@ -256,11 +256,11 @@ function is_valid_boolean()
 #-----------------------------------------------------------------------------------------------
 function is_valid_integer()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the integer value to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the integer value to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
-    is_integer "$1"                                                             || with_error _rc "$err_unsafe_argument" "Invalid integer '$1'."
+    is_integer "$1"                                                                             || with_error _rc "$err_unsafe_argument" "Invalid integer '$1'."
 
     return "$_rc"
 }
@@ -279,13 +279,13 @@ function is_valid_integer()
 #-----------------------------------------------------------------------------------------------
 function is_valid_path()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the file path to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the file path to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
     # is it a valid path string
-    is_path "$1"                                                                || with_error _rc "$err_argument_value" "Invalid path '$1': it must be non-empty and pass 'pathchk'."
+    is_path "$1"                                                                                || with_error _rc "$err_argument_value" "Invalid path '$1': it must be non-empty and pass 'pathchk'."
 
     return "$_rc"
 }
@@ -312,22 +312,22 @@ function is_valid_path()
 #-----------------------------------------------------------------------------------------------
 function is_safe_path()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the file path to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the file path to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
     local _path="$1"
 
     # is it a valid path string
-    is_valid_path "$_path"                                                      || _rc=$?
+    is_valid_path "$_path"                                                                      || _rc=$?
 
     # Reject paths with one or more of:
     #   directory traversal
     #   absolute paths starting with '/'
     #   paths with dangerous characters
-    [[ ! "$_path" =~ \.\. ]]                                                    || with_error _rc "$err_unsafe_argument" "The path '$_path' contains directory traversal sequences, which is not allowed."
-    [[ ! "$_path" =~ ^/ ]]                                                      || with_error _rc "$err_unsafe_argument" "The path '$_path' is an absolute path, which is not allowed."
-    [[ ! "$_path" =~ [\$\`\;] ]]                                                || with_error _rc "$err_unsafe_argument" "Invalid path '$_path': it contains an unsafe character ('\$', '\`', or ';')."
+    [[ ! "$_path" =~ \.\. ]]                                                                    || with_error _rc "$err_unsafe_argument" "The path '$_path' contains directory traversal sequences, which is not allowed."
+    [[ ! "$_path" =~ ^/ ]]                                                                      || with_error _rc "$err_unsafe_argument" "The path '$_path' is an absolute path, which is not allowed."
+    [[ ! "$_path" =~ [\$\`\;] ]]                                                                || with_error _rc "$err_unsafe_argument" "Invalid path '$_path': it contains an unsafe character ('\$', '\`', or ';')."
 
     return "$_rc"
 }
@@ -347,14 +347,14 @@ function is_safe_path()
 #-----------------------------------------------------------------------------------------------
 function is_safe_existing_path()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the file path to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the file path to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
     local _path="$1"
 
-    is_safe_path "$_path"                                                       || _rc=$?
-    [[ -e "$_path" ]]                                                           || with_error _rc "$err_non_existent_path" "The path '$_path' does not exist."
+    is_safe_path "$_path"                                                                       || _rc=$?
+    [[ -e "$_path" ]]                                                                           || with_error _rc "$err_non_existent_path" "The path '$_path' does not exist."
 
     return "$_rc"
 }
@@ -376,13 +376,13 @@ function is_safe_existing_path()
 #-----------------------------------------------------------------------------------------------
 function is_safe_existing_directory()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the directory path to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the directory path to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
-    is_safe_existing_path "$1"                                                  || _rc=$?
-    ((_rc!=success)) || [[ -d "$1" ]]                                           || with_error _rc "$err_not_directory" "The path '$1' is not a directory."
+    is_safe_existing_path "$1"                                                                  || _rc=$?
+    ((_rc!=success)) || [[ -d "$1" ]]                                                           || with_error _rc "$err_not_directory" "The path '$1' is not a directory."
 
     return "$_rc"
 }
@@ -404,13 +404,13 @@ function is_safe_existing_directory()
 #-----------------------------------------------------------------------------------------------
 function is_safe_existing_file()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the file path to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the file path to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
-    is_safe_existing_path "$1"                                                  || _rc=$?
-    ((_rc!=success)) || [[ -f "$1" && -s "$1" ]]                                || with_error _rc "$err_not_file" "The path '$1' is not a file or is empty."
+    is_safe_existing_path "$1"                                                                  || _rc=$?
+    ((_rc!=success)) || [[ -f "$1" && -s "$1" ]]                                                || with_error _rc "$err_not_file" "The path '$1' is not a file or is empty."
     return "$_rc"
 }
 
@@ -433,8 +433,8 @@ function is_safe_existing_file()
 #-----------------------------------------------------------------------------------------------
 function escape_ere()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the string that needs its special ERE characters to be escaped."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the string that needs its special ERE characters to be escaped."
+                                                                                                exit_if_has_bugs
 
     printf '%s' "$1" | sed 's/[][(){}.^$*+?|\\]/\\&/g'
 }

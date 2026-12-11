@@ -57,11 +57,11 @@ declare -x gh_nuget_password
 #-----------------------------------------------------------------------------------------------
 function update_nuget_sources_with_github_vm2()
 {
-    (( $# == 0 || $# == 2 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 0 or 2 arguments (provided $#):" \
-                                                                                                                "  - NuGet source username (in CI defaults to \$GH_ACTOR)" \
-                                                                                                                "  - NuGet source password (in CI defaults to \$GH_TOKEN)"
-    [[ ! -v 1 && ! -v 2 || -n "$1" && -n "$2" ]]                                || bug "$err_argument_value" "${FUNCNAME[0]}() requires arguments 1 and 2 to be both missing or both non-empty."
-                                                                                exit_if_has_bugs
+    (( $# == 0 || $# == 2 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 0 or 2 arguments (provided $#):" \
+                                                                                                                                "  - NuGet source username (in CI defaults to \$GH_ACTOR)" \
+                                                                                                                                "  - NuGet source password (in CI defaults to \$GH_TOKEN)"
+    [[ ! -v 1 && ! -v 2 || -n "$1" && -n "$2" ]]                                                || bug "$err_argument_value" "${FUNCNAME[0]}() requires arguments 1 and 2 to be both missing or both non-empty."
+                                                                                                exit_if_has_bugs
 
     local _gh_nuget_username=${1:-${gh_nuget_username:-${GH_ACTOR:-}}}
     local _gh_nuget_password=${2:-${gh_nuget_password:-${GH_TOKEN:-}}}
@@ -80,8 +80,8 @@ function update_nuget_sources_with_github_vm2()
                 --configfile NuGet.config \
                 --username "$_gh_nuget_username" \
                 --password "$_gh_nuget_password" \
-                --store-password-in-clear-text                                  || with_error _rc "$err_tool_error" "Failed to update the NuGet sources with the vm2 GitHub packages." \
-                                                                                                                    "$(dotnet_error_message $?)"
+                --store-password-in-clear-text                                                  || with_error _rc "$err_tool_error" "Failed to update the NuGet sources with the vm2 GitHub packages." \
+                                                                                                                                    "$(dotnet_error_message $?)"
     return "$_rc"
 }
 
@@ -99,11 +99,11 @@ function update_nuget_sources_with_github_vm2()
 #-----------------------------------------------------------------------------------------------
 function dotnet_clean()
 {
-    (( $# >= 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
-                                                                                                                "  - path to an existing project or solution file which should be cleaned" \
-                                                                                                                "  - additional arguments to pass to 'dotnet clean' (optional)"
-    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.@(csproj|slnx|sln) ]]                   || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing project or solution file (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# >= 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
+                                                                                                                                "  - path to an existing project or solution file which should be cleaned" \
+                                                                                                                                "  - additional arguments to pass to 'dotnet clean' (optional)"
+    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.@(csproj|slnx|sln) ]]                                   || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing project or solution file (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
@@ -122,7 +122,7 @@ function dotnet_clean()
     (( $# == 0 ))           || _dotnet_args+=("$@")                             # any remaining arguments go to 'dotnet <command>' as they are
 
     # CLEAN the project using dotnet build
-    execute --quiet dotnet clean "${_dotnet_args[@]}"                           || with_error _rc "$err_tool_error" "Cleaning '$_project' failed." -dc $?
+    execute --quiet dotnet clean "${_dotnet_args[@]}"                                           || with_error _rc "$err_tool_error" "Cleaning '$_project' failed." -dc $?
     return "$_rc"
 }
 
@@ -146,11 +146,11 @@ function dotnet_clean()
 #-----------------------------------------------------------------------------------------------
 function dotnet_restore()
 {
-    (( $# >= 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
-                                                                                                                "  - path to an existing project or solution file which dependencies should be restored" \
-                                                                                                                "  - additional arguments to pass to 'dotnet restore' (optional)"
-    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.@(csproj|slnx|sln) ]]                   || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing project or solution file (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# >= 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
+                                                                                                                                "  - path to an existing project or solution file which dependencies should be restored" \
+                                                                                                                                "  - additional arguments to pass to 'dotnet restore' (optional)"
+    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.@(csproj|slnx|sln) ]]                                   || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing project or solution file (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
@@ -168,7 +168,7 @@ function dotnet_restore()
     (( $# == 0 ))       || _dotnet_args+=("$@")                                 # any remaining arguments go to 'dotnet <command>' as they are
 
     # RESTORE
-    execute --quiet dotnet restore "${_dotnet_args[@]}"                         || with_error _rc "$err_tool_error" "Restoring '$_project' failed." -dc $?
+    execute --quiet dotnet restore "${_dotnet_args[@]}"                                         || with_error _rc "$err_tool_error" "Restoring '$_project' failed." -dc $?
     return "$_rc"
 }
 
@@ -193,13 +193,13 @@ function dotnet_restore()
 #-----------------------------------------------------------------------------------------------
 function dotnet_build()
 {
-    (( $# >= 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
-                                                                                                                "  - path to an existing project or solution file to build" \
-                                                                                                                "  - name of an associative array to receive the build information (optional if this is the last argument)" \
-                                                                                                                "  - additional arguments to pass to 'dotnet build' (optional, if any are present - requires argument 2)"
-    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.@(csproj|slnx|sln) ]]                   || bug "$err_not_file" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing project or solution file (provided '${1-<missing>}')."
-    [[ ! -v 2 || -z $2 ]] || { is_associative_array "$2" && is_mutable "$2"; }  || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires optional argument 2 to name a writable associative array for the build information (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# >= 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
+                                                                                                                                "  - path to an existing project or solution file to build" \
+                                                                                                                                "  - name of an associative array to receive the build information (optional if this is the last argument)" \
+                                                                                                                                "  - additional arguments to pass to 'dotnet build' (optional, if any are present - requires argument 2)"
+    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.@(csproj|slnx|sln) ]]                                   || bug "$err_not_file" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing project or solution file (provided '${1-<missing>}')."
+    [[ ! -v 2 || -z $2 ]] || { is_associative_array "$2" && is_mutable "$2"; }                  || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires optional argument 2 to name a writable associative array for the build information (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
@@ -211,8 +211,8 @@ function dotnet_build()
     local -n __build_info=$_build_info_name
 
     local _output_file
-    _output_file=$(mktemp)                                                      || with_error _rc "$err_io_failure" "Failed to create a temporary file."
-    ((_rc==success))                                                            || return "$_rc"
+    _output_file=$(mktemp)                                                                      || with_error _rc "$err_io_failure" "Failed to create a temporary file."
+    ((_rc==success))                                                                            || return "$_rc"
 
     declare -a _dotnet_args
     _dotnet_args=(
@@ -236,7 +236,7 @@ function dotnet_build()
     local _build_rc=$dotnet_success
 
     execute dotnet build "${_dotnet_args[@]}" > "$_output_file" 2>&1; _build_rc=$?
-    (( _build_rc == dotnet_success ))                                           || with_error _rc "$err_tool_error" "Building '$_project' failed." -dc "$_build_rc"
+    (( _build_rc == dotnet_success ))                                                           || with_error _rc "$err_tool_error" "Building '$_project' failed." -dc "$_build_rc"
 
     # in a dry run the file holds only execute's 'dry-run$ dotnet build ...' line: show it. The extraction below
     # still runs: it finds no build output and reports an 'Unknown' result, which is the truth for a dry run.
@@ -244,7 +244,7 @@ function dotnet_build()
 
     # EXTRACT and DISPLAY the build information from the output of 'dotnet build'
     extract_dotnet_build_info "$_project" "$_build_rc" "$_build_info_name" < "$_output_file" \
-                                                                                || true
+                                                                                                || true
     rm -f "$_output_file"
 
     display_dotnet_build_summary "$_build_info_name" | to_summary
@@ -302,13 +302,13 @@ declare -r __build_info_line_regex="^[[:space:]]*([${letters_set}_][${letters_se
 #-----------------------------------------------------------------------------------------------
 function dotnet_pack()
 {
-    (( $# >= 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
-                                                                                                                "  - path to an existing project file" \
-                                                                                                                "  - package release notes (can be empty string)" \
-                                                                                                                "  - nameref to an associative array variable that will store the properties of the produced packages"
-    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.csproj ]]                               || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing project file (provided '${1-<missing>}')."
-    [[ ! -v 3 || -z $3 ]] || { is_associative_array "$3" && is_mutable "$3"; }  || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires optional argument 3 to name a writable associative array for the properties of the package (provided '${3-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# >= 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
+                                                                                                                                "  - path to an existing project file" \
+                                                                                                                                "  - package release notes (can be empty string)" \
+                                                                                                                                "  - nameref to an associative array variable that will store the properties of the produced packages"
+    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.csproj ]]                                               || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing project file (provided '${1-<missing>}')."
+    [[ ! -v 3 || -z $3 ]] || { is_associative_array "$3" && is_mutable "$3"; }                  || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires optional argument 3 to name a writable associative array for the properties of the package (provided '${3-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
@@ -327,8 +327,8 @@ function dotnet_pack()
     # See the function's doc comment above for the failure mode this avoids.
     local _pack_config=$configuration
     [[ ! -z $_pack_config ]] || get_msbuild_property "$_project" "$key_configuration" _pack_config \
-                                                                                || with_error _rc "$err_tool_error" "Failed to resolve the 'Configuration' property of '$_project'."
-    ((_rc==success))                                                            || return "$_rc"
+                                                                                                || with_error _rc "$err_tool_error" "Failed to resolve the 'Configuration' property of '$_project'."
+    ((_rc==success))                                                                            || return "$_rc"
 
     # pack arguments for the dotnet pack command are a subset of the build arguments
     declare -a _dotnet_args
@@ -347,18 +347,18 @@ function dotnet_pack()
     (( $# == 0 ))                  || _dotnet_args+=("$@")                      # any remaining arguments go to 'dotnet <command>' as they are
 
     # PACK
-    execute --quiet dotnet pack "${_dotnet_args[@]}"                            || with_error _rc "$err_tool_error" "Packing '$_project' failed." -dc $?
+    execute --quiet dotnet pack "${_dotnet_args[@]}"                                            || with_error _rc "$err_tool_error" "Packing '$_project' failed." -dc $?
 
     declare -a _msbuild_args=()
     ((_rc!=success)) || convert_dotnet_args_to_msbuild_args _msbuild_args "${_dotnet_args[@]}" \
-                                                                                || with_error _rc "$err_tool_error" $? "Converting 'dotnet pack' arguments to MSBuild arguments failed for '$_project'."
+                                                                                                || with_error _rc "$err_tool_error" $? "Converting 'dotnet pack' arguments to MSBuild arguments failed for '$_project'."
 
     ((_rc!=success)) || trace "Executing: \"dotnet msbuild ${_msbuild_args[*]}\":"
     # MSBUILD to find the packages paths
     local _msbuild_output=''
     ((_rc!=success)) || _msbuild_output=$(dotnet msbuild "${_msbuild_args[@]}") \
-                                                                                || with_error _rc "$err_tool_error" "Executing MSBuild for '$_project' failed." -dc $?
-    ((_rc==success))                                                            || return "$_rc"
+                                                                                                || with_error _rc "$err_tool_error" "Executing MSBuild for '$_project' failed." -dc $?
+    ((_rc==success))                                                                            || return "$_rc"
 
     local _property='' _value=''
     local _path='' _id='' _version=''
@@ -388,7 +388,7 @@ function dotnet_pack()
     local _package="${_packs_path_and_name}.nupkg"
 
     __properties["PackagePath"]="$_package"
-    is_dry_run || [[ -s $_package ]]                                            || with_error _rc "$err_tool_error" "Package '$_package' not found or empty."
+    is_dry_run || [[ -s $_package ]]                                                            || with_error _rc "$err_tool_error" "Package '$_package' not found or empty."
 
     # does it have symbols package and get their path
     #
@@ -405,7 +405,7 @@ function dotnet_pack()
 
         __properties["SymbolsPath"]="$_symbols"
 
-        is_dry_run || [[ -s $_symbols ]]                                        || warning "Package '$_symbols' was not found or is empty." -ec "$err_tool_error"
+        is_dry_run || [[ -s $_symbols ]]                                                        || warning "Package '$_symbols' was not found or is empty." -ec "$err_tool_error"
      fi
 
     dump_vars --quiet --header "Returning Properties:" "${!__properties}"
@@ -428,12 +428,12 @@ function dotnet_pack()
 #-----------------------------------------------------------------------------------------------
 function list_solution_projects()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - path to a solution file (*.sln or *.slnx)" \
-                                                                                                                "  - name of an indexed array variable to receive the list of project paths"
-    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.@(slnx|sln) ]]                          || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing solution file (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || { is_indexed_array "$2" && is_mutable "$2"; }               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable indexed array for the projects of the solution (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - path to a solution file (*.sln or *.slnx)" \
+                                                                                                                                "  - name of an indexed array variable to receive the list of project paths"
+    [[ ! -v 1 ]] || [[ -s $1 && $1 == *.@(slnx|sln) ]]                                          || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a path to an existing solution file (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || { is_indexed_array "$2" && is_mutable "$2"; }                               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable indexed array for the projects of the solution (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
@@ -477,7 +477,7 @@ function list_solution_projects()
     done
     __out=("${_src_projects[@]}" "${_other_projects[@]}")
 
-    (( ${#__out[@]} > 0 ))                                                      || with_error _rc "$err_tool_error" "'dotnet sln $_solution list' returned no projects (exit code $_sln_rc)." "Raw output:" "$_sln_output"
+    (( ${#__out[@]} > 0 ))                                                                      || with_error _rc "$err_tool_error" "'dotnet sln $_solution list' returned no projects (exit code $_sln_rc)." "Raw output:" "$_sln_output"
     return "$_rc"
 }
 
@@ -500,9 +500,9 @@ function list_solution_projects()
 #-----------------------------------------------------------------------------------------------
 function expand_solution_projects()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of a variable containing a JSON array of project/solution paths."
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable that holds the JSON array of project and solution paths (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of a variable containing a JSON array of project/solution paths."
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable that holds the JSON array of project and solution paths (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __projects=$1
     local -a _expanded=()

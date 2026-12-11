@@ -221,15 +221,15 @@ function is_sdk_version()
 #-----------------------------------------------------------------------------------------------
 function is_valid_tfm()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the Target Framework Moniker (TFM) value to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the Target Framework Moniker (TFM) value to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
     local _tfm=$1
 
-                        [[ -z $_tfm ]]                                          && return "$_rc"
-                        is_tfm "$_tfm"                                          || with_error _rc "$err_argument_value" "'$_tfm' is not a valid .NET TFM string."
-    ((_rc!=success)) || is_in "$_tfm" "${tfms_in_use[@]}"                       || with_error _rc "$err_argument_value" "TFM '$_tfm' is not in use by vm2."
+                        [[ -z $_tfm ]]                                                          && return "$_rc"
+                        is_tfm "$_tfm"                                                          || with_error _rc "$err_argument_value" "'$_tfm' is not a valid .NET TFM string."
+    ((_rc!=success)) || is_in "$_tfm" "${tfms_in_use[@]}"                                       || with_error _rc "$err_argument_value" "TFM '$_tfm' is not in use by vm2."
     return "$_rc"
 }
 
@@ -249,14 +249,14 @@ function is_valid_tfm()
 #-----------------------------------------------------------------------------------------------
 function is_valid_rid()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the Runtime Identifier (RID) value to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the Runtime Identifier (RID) value to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
     local _rt=$1
 
     [[ -z $_rt ]] && return "$success"
-    is_in "$_rt" "${rids_in_use[@]}"                                            || with_error _rc "$err_argument_value" "The RID '$_rt' is not in use by vm2."
+    is_in "$_rt" "${rids_in_use[@]}"                                                            || with_error _rc "$err_argument_value" "The RID '$_rt' is not in use by vm2."
     return "$_rc"
 }
 
@@ -276,12 +276,12 @@ function is_valid_rid()
 #-----------------------------------------------------------------------------------------------
 function is_valid_build_configuration()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the configuration value to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the configuration value to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
-    is_in "$1" "${configurations_in_use[@]}"                                    || with_error _rc "$err_argument_value" "Invalid build configuration '$1': use one of $configurations_in_use_str."
+    is_in "$1" "${configurations_in_use[@]}"                                                    || with_error _rc "$err_argument_value" "Invalid build configuration '$1': use one of $configurations_in_use_str."
     return "$_rc"
 }
 
@@ -323,12 +323,12 @@ function is_preprocessor_symbol()
 #-----------------------------------------------------------------------------------------------
 function is_valid_preprocessor_symbol()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the preprocessor symbol to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the preprocessor symbol to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
-    is_preprocessor_symbol "$1"                                                 || with_error _rc "$err_argument_value" "Invalid preprocessor symbol '$1'."
+    is_preprocessor_symbol "$1"                                                                 || with_error _rc "$err_argument_value" "Invalid preprocessor symbol '$1'."
 
     return "$_rc"
 }
@@ -357,15 +357,15 @@ declare -x __preprocessor_symbols_regex="^[\ \,:\;${digits_set}${letters_set}_]+
 #-----------------------------------------------------------------------------------------------
 function validate_preprocessor_symbols()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the NAME of the variable containing the preprocessor symbols to test."
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable that holds the preprocessor symbols (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the NAME of the variable containing the preprocessor symbols to test."
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable that holds the preprocessor symbols (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
     local -n __symbols=$1
 
-    [[ -n $__symbols ]]                                                         || return "$positive"
-    [[ $__symbols =~ $__preprocessor_symbols_regex ]]                           ||  {
+    [[ -n $__symbols ]]                                                                         || return "$positive"
+    [[ $__symbols =~ $__preprocessor_symbols_regex ]]                                           ||  {
                                                                                         with_error _rc "$err_argument_value" "The preprocessor symbols '$__symbols' contain invalid characters."
                                                                                         return "$_rc"
                                                                                     }
@@ -378,8 +378,8 @@ function validate_preprocessor_symbols()
     local _symbol
 
     for _symbol in "${_symbol_array[@]}"; do
-        [[ -n $_symbol ]]                                                       || continue # tolerate consecutive separators in the input
-        is_valid_preprocessor_symbol "$_symbol"                                 || _rc=$?
+        [[ -n $_symbol ]]                                                                       || continue # tolerate consecutive separators in the input
+        is_valid_preprocessor_symbol "$_symbol"                                                 || _rc=$?
         if ((_rc==success)); then
             # symbol is valid, put it into the normalized list
             [[ -z $_normalized_symbols ]] &&
@@ -410,12 +410,12 @@ function validate_preprocessor_symbols()
 #-----------------------------------------------------------------------------------------------
 function is_valid_min_coverage_pct()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the percentage to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the percentage to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
-    is_percentage "$1"                                                          || with_error _rc "$err_argument_value" "Invalid minimum coverage percentage '$1': use an integer from 0 to 100."
+    is_percentage "$1"                                                                          || with_error _rc "$err_argument_value" "Invalid minimum coverage percentage '$1': use an integer from 0 to 100."
 
     return "$_rc"
 }
@@ -436,12 +436,12 @@ function is_valid_min_coverage_pct()
 #-----------------------------------------------------------------------------------------------
 function is_valid_max_regression_pct()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the percentage to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the percentage to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
-    is_percentage "$1"                                                          || with_error _rc "$err_argument_value" "Invalid maximum performance regression '$1': use an integer from 0 to 100."
+    is_percentage "$1"                                                                          || with_error _rc "$err_argument_value" "Invalid maximum performance regression '$1': use an integer from 0 to 100."
 
     return "$_rc"
 }

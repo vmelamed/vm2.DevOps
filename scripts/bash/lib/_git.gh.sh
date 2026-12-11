@@ -152,8 +152,8 @@ declare -x noise_sink
 #-----------------------------------------------------------------------------------------------
 function is_gh_repo_owner()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository owner to validate."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository owner to validate."
+                                                                                                exit_if_has_bugs
 
     local _owner=${1:-}
     [[ $_owner =~ $gh_repo_owner_regex ]]
@@ -180,8 +180,8 @@ function is_gh_repo_owner()
 #-----------------------------------------------------------------------------------------------
 function is_gh_repo_name()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository name to validate."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository name to validate."
+                                                                                                exit_if_has_bugs
 
     local _repo="${1:-}"
 
@@ -209,8 +209,8 @@ function is_gh_repo_name()
 #-----------------------------------------------------------------------------------------------
 function is_gh_repo_full_name()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository name to validate."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository name to validate."
+                                                                                                exit_if_has_bugs
 
     local _full_name="${1:-}"
 
@@ -239,8 +239,8 @@ function is_gh_repo_full_name()
 #-----------------------------------------------------------------------------------------------
 function is_gh_repo_description()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository description to validate."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository description to validate."
+                                                                                                exit_if_has_bugs
 
     local _description=${1:-}
 
@@ -267,13 +267,13 @@ function is_gh_repo_description()
 #-----------------------------------------------------------------------------------------------
 function is_valid_gh_repo_owner()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository owner to validate."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository owner to validate."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
     # repo owner can be empty (for user-level repos) or must match the regex for GitHub owner/organization names
-    is_gh_repo_owner "$1"                                                       || with_error _rc "$err_argument_value" "Invalid GitHub repository owner '${1-<missing>}': use 2 to 39 letters, digits, or hyphens, and start and end it with a letter or a digit."
+    is_gh_repo_owner "$1"                                                                       || with_error _rc "$err_argument_value" "Invalid GitHub repository owner '${1-<missing>}': use 2 to 39 letters, digits, or hyphens, and start and end it with a letter or a digit."
 
     return "$_rc"
 }
@@ -303,13 +303,13 @@ See https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-auth
 #-----------------------------------------------------------------------------------------------
 function is_valid_gh_repo_name()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository name to validate."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub repository name to validate."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
     # repo name cannot be empty, cannot end with .git, and must match the regex for GitHub repository names above
-    is_gh_repo_name "$1"                                                        || with_error _rc "$err_invalid_repo_name" "Invalid GitHub repository name (provided '${1-<missing>}'). $__valid_repo_names_msg"
+    is_gh_repo_name "$1"                                                                        || with_error _rc "$err_invalid_repo_name" "Invalid GitHub repository name (provided '${1-<missing>}'). $__valid_repo_names_msg"
 
     return "$_rc"
 }
@@ -335,13 +335,13 @@ function is_valid_gh_repo_name()
 #-----------------------------------------------------------------------------------------------
 function is_valid_gh_repo_description()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the repository description to validate."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the repository description to validate."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
     # GitHub repository descriptions must be between 3 and 350 characters long.
-    is_gh_repo_description "$1"                                                 || with_error _rc "$err_argument_value" "Invalid repository description '${1-<missing>}': use 3 to 350 characters."
+    is_gh_repo_description "$1"                                                                 || with_error _rc "$err_argument_value" "Invalid repository description '${1-<missing>}': use 3 to 350 characters."
 
     return "$_rc"
 }
@@ -360,11 +360,11 @@ function is_valid_gh_repo_description()
 #-----------------------------------------------------------------------------------------------
 function is_valid_gh_visibility()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a visibility."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a visibility."
+                                                                                                exit_if_has_bugs
     local -i _rc=$success
 
-    is_in "$1" "${repo_visibilities[@]}"                                        || with_error _rc "$err_argument_value" "Invalid repository visibility '$1': use one of $repo_visibilities_str."
+    is_in "$1" "${repo_visibilities[@]}"                                                        || with_error _rc "$err_argument_value" "Invalid repository visibility '$1': use one of $repo_visibilities_str."
 
     return "$_rc"
 }
@@ -386,12 +386,12 @@ function is_valid_gh_visibility()
 #-----------------------------------------------------------------------------------------------
 function is_valid_gh_runner_os()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the runner OS to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the runner OS to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
-    is_in "$1" "${gh_runners_os_in_use[@]}"                                     || with_error _rc "$err_argument_value" "Invalid runner OS '$1': use one of $gh_runners_os_in_use_str."
+    is_in "$1" "${gh_runners_os_in_use[@]}"                                                     || with_error _rc "$err_argument_value" "Invalid runner OS '$1': use one of $gh_runners_os_in_use_str."
 
     return "$_rc"
 }
@@ -415,13 +415,13 @@ declare -rxi max_reason_length=200
 #-----------------------------------------------------------------------------------------------
 function is_valid_gh_reason()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the reason text to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the reason text to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
     # Check length
-    (( ${#1} <= max_reason_length ))                                            || with_error _rc "$err_argument_value" "The reason is too long. Maximum length is $max_reason_length characters."
+    (( ${#1} <= max_reason_length ))                                                            || with_error _rc "$err_argument_value" "The reason is too long. Maximum length is $max_reason_length characters."
 
     return "$_rc"
 }
@@ -446,19 +446,19 @@ function is_valid_gh_reason()
 #-----------------------------------------------------------------------------------------------
 function is_safe_gh_reason()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the reason text to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the reason text to test."
+                                                                                                exit_if_has_bugs
 
     local _reason="$1"
     local -i _rc=$success
 
-    is_valid_gh_reason "$_reason"                                               || _rc=$?
+    is_valid_gh_reason "$_reason"                                                               || _rc=$?
 
     # Allow spaces but reject dangerous shell meta-characters
-    is_safe_input "$_reason" true                                               || _rc=$?
+    is_safe_input "$_reason" true                                                               || _rc=$?
 
     # Reject if it looks like a command (starts with -, /, .)
-    [[ ! "$_reason" =~ ^[-/.] ]]                                                || with_error _rc "$err_unsafe_argument" "Invalid reason '$_reason': it looks like a command, or contains unsafe characters."
+    [[ ! "$_reason" =~ ^[-/.] ]]                                                                || with_error _rc "$err_unsafe_argument" "Invalid reason '$_reason': it looks like a command, or contains unsafe characters."
 
     return "$_rc"
 }
@@ -475,12 +475,12 @@ function is_safe_gh_reason()
 #-----------------------------------------------------------------------------------------------
 function is_valid_gh_secret_name()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub secret name to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the GitHub secret name to test."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
 
-    is_variable_name "$1" && [[ ${1^^} != GITHUB_* ]]                           || with_error _rc "$err_argument_value" "Invalid secret name '$1': use only letters, digits, and underscores; do not start with a digit or with 'GITHUB_'."
+    is_variable_name "$1" && [[ ${1^^} != GITHUB_* ]]                                           || with_error _rc "$err_argument_value" "Invalid secret name '$1': use only letters, digits, and underscores; do not start with a digit or with 'GITHUB_'."
 
     return "$_rc"
 }
@@ -526,14 +526,14 @@ function gh_failure()
     local _stderr_file=$3
 
     local _message
-    _message=$(< "$_stderr_file")                                               || true
+    _message=$(< "$_stderr_file")                                                               || true
 
     # the HTTP status: from the JSON error body of 'gh api' ('?' tolerates a non-object, e.g. the array of a partially
     # paginated response), or else from the message of any 'gh' command
     local _status
-    _status=$(jq -r '.status? // empty' "$_stdout_file" 2>"$noise_sink")        || true
-    [[ $_status =~ ^[1-5][0-9]{2}$ ]]                                           || _status=''
-    [[ -n $_status || ! $_message =~ HTTP\ ([1-5][0-9]{2})([^0-9]|$) ]]         || _status=${BASH_REMATCH[1]}
+    _status=$(jq -r '.status? // empty' "$_stdout_file" 2>"$noise_sink")                        || true
+    [[ $_status =~ ^[1-5][0-9]{2}$ ]]                                                           || _status=''
+    [[ -n $_status || ! $_message =~ HTTP\ ([1-5][0-9]{2})([^0-9]|$) ]]                         || _status=${BASH_REMATCH[1]}
 
     local -i _code
 
@@ -568,19 +568,19 @@ function gh_failure()
 #-----------------------------------------------------------------------------------------------
 function get_gh_repo_property()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - repo: the full name of the repository (<repo owner>/<repo name>)" \
-                                                                                                                "  - property: the name of a property to get"
-    [[ ! -v 1 ]] || is_gh_repo_full_name "$1"                                   || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a full name (<repo owner>/<repo name>) of a GitHub repository (provided '${1-<missing>}')."
-    [[ ! -v 2 || "$2" =~ ^[a-z][a-z_.]*$ ]]                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be the name of a property to get (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - repo: the full name of the repository (<repo owner>/<repo name>)" \
+                                                                                                                                "  - property: the name of a property to get"
+    [[ ! -v 1 ]] || is_gh_repo_full_name "$1"                                                   || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a full name (<repo owner>/<repo name>) of a GitHub repository (provided '${1-<missing>}')."
+    [[ ! -v 2 || "$2" =~ ^[a-z][a-z_.]*$ ]]                                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be the name of a property to get (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _repo_full_name=$1
     local _property_name=$2
     local -i _rc=$success
 
     execute_with_retry --query --classify gh_failure \
-        gh api --paginate "repos/$_repo_full_name" -q ".$_property_name"        || with_error _rc "$err_tool_error" "Failed to get the property '$_property_name' of the repository '$_repo_full_name' from GitHub."
+        gh api --paginate "repos/$_repo_full_name" -q ".$_property_name"                        || with_error _rc "$err_tool_error" "Failed to get the property '$_property_name' of the repository '$_repo_full_name' from GitHub."
 
     return "$_rc"
 }

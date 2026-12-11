@@ -54,17 +54,17 @@ function parse_arguments()
 
         case "${_option,,}" in
             --owner|-o )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 owner="$1"; shift
                 ;;
 
             --repeat|-n )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 repeat="$1"; shift
                 ;;
 
             --workflow|-w )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 workflow="$1"; shift
                 ;;
 
@@ -90,9 +90,9 @@ function verify_environment()
     #   - in a workflow the caller exports the BENCH_DISPATCH_PAT secret as GH_TOKEN;
     #   - locally, export BENCH_DISPATCH_PAT yourself (it is an env var, NOT a repo secret) or rely on the ambient 'gh auth' credentials.
     [[ -z "${BENCH_DISPATCH_PAT:-}" ]] || export GH_TOKEN="${GH_TOKEN:-$BENCH_DISPATCH_PAT}"
-    [[ -n "${GH_TOKEN:-}" ]]                                                    || warning "Neither \$GH_TOKEN nor \$BENCH_DISPATCH_PAT is set; relying on the ambient 'gh auth' credentials."
+    [[ -n "${GH_TOKEN:-}" ]]                                                                    || warning "Neither \$GH_TOKEN nor \$BENCH_DISPATCH_PAT is set; relying on the ambient 'gh auth' credentials."
 
-    verify_gh                                                                   || true
+    verify_gh                                                                                   || true
 
     return "$success"
 }
@@ -112,8 +112,8 @@ function resolve_arguments()
         fi
     fi
 
-    is_positive "$repeat"                                                       || error "$err_argument_value" "repeat must be a positive integer (got '$repeat')."
-    [[ -n "$owner" ]]                                                           || error "$err_argument_value" "Failed to determine the GitHub owner." "Use '--owner <owner>', or set \$GITHUB_REPOSITORY_OWNER."
+    is_positive "$repeat"                                                                       || error "$err_argument_value" "repeat must be a positive integer (got '$repeat')."
+    [[ -n "$owner" ]]                                                                           || error "$err_argument_value" "Failed to determine the GitHub owner." "Use '--owner <owner>', or set \$GITHUB_REPOSITORY_OWNER."
 
     readonly owner
     readonly repeat

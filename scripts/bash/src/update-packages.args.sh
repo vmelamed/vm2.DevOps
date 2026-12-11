@@ -67,7 +67,7 @@ function parse_arguments()
 
         case "${_option,,}" in
             -r|--vm2-repos )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for $_option"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 vm2_repos="$1"; shift
                 ;;
 
@@ -89,7 +89,7 @@ function parse_arguments()
                 ;;
 
             -sf|--summary-file )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for $_option"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 summary_file="$1"; shift
                 ;;
 
@@ -113,9 +113,9 @@ function parse_arguments()
 
 function verify_environment()
 {
-    verify_dotnet                                                               || true
-    verify_gh                                                                   || true
-    verify_git                                                                  || true
+    verify_dotnet                                                                               || true
+    verify_gh                                                                                   || true
+    verify_git                                                                                  || true
 
     return "$success"
 }
@@ -126,18 +126,18 @@ function resolve_arguments()
 
     [[ -n $summary_file ]] || {
         summary_file=$(mktemp -p /tmp "update-packages-summary-$(date +%Y%m%d-%H%M%S)-XXXXXX.md") \
-                                                                                ||  {
+                                                                                                ||  {
                                                                                         with_error _rc "$err_io_failure" "Failed to create a temporary file."
                                                                                         return "$_rc"
                                                                                     }
         add_trap "rm -f ${summary_file@Q}" EXIT
     }
-    is_path "$summary_file"                                                     || with_error _rc "$err_invalid_path" "Invalid summary file path: '$summary_file'."
-    resolve_vm2_repos vm2_repos                                                 || vm2_repos=''
-    is_in "$sot" "${sources_of_truth[@]}"                                       || with_error _rc "$err_argument_value" "Invalid source of truth '$sot'. Valid values are: $sources_of_truth_str."
+    is_path "$summary_file"                                                                     || with_error _rc "$err_invalid_path" "Invalid summary file path: '$summary_file'."
+    resolve_vm2_repos vm2_repos                                                                 || vm2_repos=''
+    is_in "$sot" "${sources_of_truth[@]}"                                                       || with_error _rc "$err_argument_value" "Invalid source of truth '$sot'. Valid values are: $sources_of_truth_str."
 
     has_errors || [[ -z $vm2_repos ]] || get_vm2_sot_path "$vm2_repos" sot_path "$sot" || true
-                                                                                exit_if_has_errors true # we cannot go further without vm2_repos or sot path
+                                                                                                exit_if_has_errors true # we cannot go further without vm2_repos or sot path
 
     local -i _rc=$success
     local _repo_path
@@ -148,40 +148,40 @@ function resolve_arguments()
         local _invalid=false
 
         # resolve the repo of the current directory:
-        resolve_repo_root "$vm2_repos" '' _repo_path void                       || with_error _rc $? "The current directory is not a vm2 repository. No other repositories specified."
+        resolve_repo_root "$vm2_repos" '' _repo_path void                                       || with_error _rc $? "The current directory is not a vm2 repository. No other repositories specified."
         ((_rc!=success)) || {
                                     _repo=$(basename "$_repo_path")
                                     is_in "$_repo" "${vm2_repositories[@]}"
-                            }                                                   || with_error _rc "$err_repo_not_in_vm2_repos" "The repository of the current directory '$_repo' is not in the vm2 repositories list. No other repositories specified."
-        ((_rc!=success)) || [[ -s $_repo_path/$dpp_file_name ]]                 || with_error _rc "$err_invalid_file" "Missing '$dpp_file_name' in '$_repo'. No other repositories specified."
+                            }                                                                   || with_error _rc "$err_repo_not_in_vm2_repos" "The repository of the current directory '$_repo' is not in the vm2 repositories list. No other repositories specified."
+        ((_rc!=success)) || [[ -s $_repo_path/$dpp_file_name ]]                                 || with_error _rc "$err_invalid_file" "Missing '$dpp_file_name' in '$_repo'. No other repositories specified."
         ((_rc!=success)) || is_valid_packages_file "$_repo_path/$dpp_file_name" \
-                                                                                || with_error _rc $? "Invalid package lines in $_repo_path/$dpp_file_name."
+                                                                                                || with_error _rc $? "Invalid package lines in $_repo_path/$dpp_file_name."
         ((_rc!=success)) || target_repos[$_repo]=$_repo_path
     else
         for _repo in "${!target_repos[@]}"; do
             _rc=$success
-            is_in "$_repo" "${vm2_repositories[@]}"                             || with_error _rc "$err_repo_not_in_vm2_repos" "The specified repository '$_repo' is not in the vm2 repositories list."
+            is_in "$_repo" "${vm2_repositories[@]}"                                             || with_error _rc "$err_repo_not_in_vm2_repos" "The specified repository '$_repo' is not in the vm2 repositories list."
             ((_rc!=success)) || resolve_repo_root "$vm2_repos" "$_repo" _repo_path void \
-                                                                                || with_error _rc $? "Failed to resolve the repository '$_repo'."
-            ((_rc!=success)) || [[ -s "$_repo_path/$dpp_file_name" ]]           ||  {
+                                                                                                || with_error _rc $? "Failed to resolve the repository '$_repo'."
+            ((_rc!=success)) || [[ -s "$_repo_path/$dpp_file_name" ]]                           ||  {
                                                                                         warning "Missing '$dpp_file_name' in '$_repo'. Skipping the repo.";
                                                                                         unset "target_repos[$_repo]"
                                                                                         _rc=$err_not_file
                                                                                     }
             ((_rc!=success)) || is_valid_packages_file "$_repo_path/$dpp_file_name" \
-                                                                                || with_error _rc $? "Invalid package lines in $_repo_path/$dpp_file_name."
+                                                                                                || with_error _rc $? "Invalid package lines in $_repo_path/$dpp_file_name."
             ((_rc!=success)) || target_repos[$_repo]=$_repo_path
         done
     fi
 
     ! is_in "$vm2_sot_repo_name" "${!target_repos[@]}" ||
-        is_valid_packages_file "$sot_path/$dpp_file_name"                       || error $? "Invalid package lines in $sot_path/$dpp_file_name."
+        is_valid_packages_file "$sot_path/$dpp_file_name"                                       || error $? "Invalid package lines in $sot_path/$dpp_file_name."
 
     has_errors || {
         echo "# Update Packages Summary"
         echo
-    } > "$summary_file"                                                         || error "$err_invalid_file" "Failed to write to summary file: '$summary_file'."
-                                                                                exit_if_has_errors true
+    } > "$summary_file"                                                                         || error "$err_invalid_file" "Failed to write to summary file: '$summary_file'."
+                                                                                                exit_if_has_errors true
 
     # at this point all arguments have been initialized, validated and necessary paths have been resolved
     readonly vm2_repos

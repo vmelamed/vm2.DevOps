@@ -90,10 +90,10 @@ function get_devops_parent()
 
         # shellcheck disable=SC2015
         root_working_tree "$lib_dir" _root &&
-        __devops_parent=$(dirname "$_root" 2> "$noise_sink")                    || with_error _rc "$err_logic_error" "Failed to resolve the parent directory of the vm2.DevOps repo from the script directory '$lib_dir'." \
-                                                                                                                     "Ensure that the script is located in '$VM2_REPOS/vm2.DevOps/scripts/bash/lib' and" \
-                                                                                                                     "that the repository is not in a detached HEAD state."
-        ((_rc==success))                                                        || return "$_rc"
+        __devops_parent=$(dirname "$_root" 2> "$noise_sink")                                    || with_error _rc "$err_logic_error" "Failed to resolve the parent directory of the vm2.DevOps repo from the script directory '$lib_dir'." \
+                                                                                                                                     "Ensure that the script is located in '$VM2_REPOS/vm2.DevOps/scripts/bash/lib' and" \
+                                                                                                                                     "that the repository is not in a detached HEAD state."
+        ((_rc==success))                                                                        || return "$_rc"
 
         readonly __devops_parent
     fi
@@ -143,15 +143,15 @@ function get_devops_parent()
 #-----------------------------------------------------------------------------------------------
 function __validate_repo_root()
 {
-    (( $# >= 2 && $# <= 4 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 or 3 arguments (provided $#):" \
-                                                                                                                "  - repository name, or, the absolute or relative path to the repository, e.g. 'vm2.MyRepo' or './my_repos/vm2_packages/vm2.MyRepo'" \
-                                                                                                                "  - the parent directory of all vm2 repositories where the repository can be located as well (e.g. \$VM2_REPOS or \$(get_devops_parent))" \
-                                                                                                                "  - the branch to check against the latest stable tag (optional, default: the currently checked out branch)"
-    [[ ! -v 1 || -n $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the repository name or path, to be non-empty (provided '${1-<missing>}')."
-    [[ ! -v 2 || -d $2 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 2, the vm2 repositories parent, to be a path to a directory resolved by 'resolve_vm2_repos()' (provided '${2-<missing>}')."
-    [[ ! -v 3 || -z $3 ]] || is_branch_name "$3"                                || bug "$err_invalid_branch_name" "${FUNCNAME[0]}() requires optional argument 3 to be a valid Git branch name (provided '${3-<missing>}')."
-    [[ ! -v 4 ]] || is_boolean "$4"                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires optional argument 4 to be 'true' or 'false' (provided '${4-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# >= 2 && $# <= 4 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 or 3 arguments (provided $#):" \
+                                                                                                                                "  - repository name, or, the absolute or relative path to the repository, e.g. 'vm2.MyRepo' or './my_repos/vm2_packages/vm2.MyRepo'" \
+                                                                                                                                "  - the parent directory of all vm2 repositories where the repository can be located as well (e.g. \$VM2_REPOS or \$(get_devops_parent))" \
+                                                                                                                                "  - the branch to check against the latest stable tag (optional, default: the currently checked out branch)"
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the repository name or path, to be non-empty (provided '${1-<missing>}')."
+    [[ ! -v 2 || -d $2 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 2, the vm2 repositories parent, to be a path to a directory resolved by 'resolve_vm2_repos()' (provided '${2-<missing>}')."
+    [[ ! -v 3 || -z $3 ]] || is_branch_name "$3"                                                || bug "$err_invalid_branch_name" "${FUNCNAME[0]}() requires optional argument 3 to be a valid Git branch name (provided '${3-<missing>}')."
+    [[ ! -v 4 ]] || is_boolean "$4"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires optional argument 4 to be 'true' or 'false' (provided '${4-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     # Since this is an internal function, it is expected to be called only from within this script and not directly by the user,
     # so all bad inputs should've been already validated by the caller (from this script), therefore are considered bugs
@@ -172,29 +172,29 @@ function __validate_repo_root()
     #    - or try to resolve the repository path relative to $_vm2_repos
                             _path=$(realpath -e "$_repo" 2> "$noise_sink") ||
                             _path=$(realpath -e "$_vm2_repos/${_repo#/}" 2> "$noise_sink") \
-                                                                                || with_error _rc "$err_not_found" "Failed to find the repository '$_repo' in the current directory or in '$_vm2_repos'."
-    ((_rc==success))                                                            || return "$_rc"
+                                                                                                || with_error _rc "$err_not_found" "Failed to find the repository '$_repo' in the current directory or in '$_vm2_repos'."
+    ((_rc==success))                                                                            || return "$_rc"
 
     trace "Resolved the path of the repository '$_repo' as '$_path' from the _repo parameter directly, or from vm2_repos/_repo"
 
     # 2) it is a root of the Git repository's working directory
-    ((_rc!=success)) || root_working_tree "$_path" _root 2> "$noise_sink"       || with_error _rc "$err_not_git_directory" "The repository '${_repo}' at '${_path}' path is not a git repository."
-    ((_rc!=success)) || [[ "$_path" == "$_root" ]]                              || with_error _rc "$err_not_git_root" "The repository '${_repo}' at '${_path}' is not the root of the git repository working tree."
-    ((_rc==success))                                                            || return "$_rc"
+    ((_rc!=success)) || root_working_tree "$_path" _root 2> "$noise_sink"                       || with_error _rc "$err_not_git_directory" "The repository '${_repo}' at '${_path}' path is not a git repository."
+    ((_rc!=success)) || [[ "$_path" == "$_root" ]]                                              || with_error _rc "$err_not_git_root" "The repository '${_repo}' at '${_path}' is not the root of the git repository working tree."
+    ((_rc==success))                                                                            || return "$_rc"
 
     # 3) it has GitHub Actions workflows in the .github/workflows directory
-    ((_rc!=success)) || [[ -d "$_path/.github/workflows" ]]                     || with_error _rc "$err_repo_with_no_ci" "The  repository'${_repo}' does not have GitHub Actions workflows in '${_path}/.github/workflows'."
+    ((_rc!=success)) || [[ -d "$_path/.github/workflows" ]]                                     || with_error _rc "$err_repo_with_no_ci" "The  repository'${_repo}' does not have GitHub Actions workflows in '${_path}/.github/workflows'."
 
     # 4) it is on the specified branch (if not empty which stands also for "the current branch")
     local _current_branch
     _current_branch=$(git -C "$_path" branch --show-current 2>"$noise_sink")
 
     ((_rc!=success)) || [[ -z "${_branch:-}" || "$_branch" == "$_current_branch" ]] \
-                                                                                || with_error _rc "$err_invalid_branch" "The repository '${_repo}' at '${_path}' is not on the branch '${_branch}'."
+                                                                                                || with_error _rc "$err_invalid_branch" "The repository '${_repo}' at '${_path}' is not on the branch '${_branch}'."
 
     # 5) it is at or ahead of the latest stable tag (possibly forcing fetch) of the current branch.
     ((_rc!=success)) || verify_on_or_after_latest_stable_tag "$_path" "$_should_fetch" \
-                                                                                || _rc=$?
+                                                                                                || _rc=$?
 
     return "$_rc"
 }
@@ -247,21 +247,21 @@ declare -a vm2_repos_instructions=(
 # shellcheck disable=SC2120
 function resolve_vm2_repos()
 {
-    (( $# >= 1 && $# <= 3 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 to 3 arguments (provided $#):" \
-                                                                                                                "  - name of a variable to store the vm2_repos directory" \
-                                                                                                                "  - the branch name for the vm2.DevOps repository (optional, default: the current branch)." \
-                                                                                                                "  - the branch name for the vm2.Templates repository (optional, default: the current branch)."
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the vm2 repositories directory (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# >= 1 && $# <= 3 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 to 3 arguments (provided $#):" \
+                                                                                                                                "  - name of a variable to store the vm2_repos directory" \
+                                                                                                                                "  - the branch name for the vm2.DevOps repository (optional, default: the current branch)." \
+                                                                                                                                "  - the branch name for the vm2.Templates repository (optional, default: the current branch)."
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the vm2 repositories directory (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __vm2_repos="$1"
     local _repos=$__vm2_repos
     local -i _rc="$success"
 
-    [[ -z "$_repos" || -d "$_repos" ]]                                          || with_error _rc "$err_not_directory"  "Invalid vm2 repositories directory '${_repos-<missing>}': it does not exist."
-    [[ -z ${2:-} ]] || is_valid_branch_name "$2"                                || _rc=$?
-    [[ -z ${3:-} ]] || is_valid_branch_name "$3"                                || _rc=$?
-    ((_rc==success))                                                            || return "$_rc"
+    [[ -z "$_repos" || -d "$_repos" ]]                                                          || with_error _rc "$err_not_directory"  "Invalid vm2 repositories directory '${_repos-<missing>}': it does not exist."
+    [[ -z ${2:-} ]] || is_valid_branch_name "$2"                                                || _rc=$?
+    [[ -z ${3:-} ]] || is_valid_branch_name "$3"                                                || _rc=$?
+    ((_rc==success))                                                                            || return "$_rc"
 
     local _devops_branch=${2:-}
     local _sot_branch=${3:-}
@@ -284,32 +284,32 @@ function resolve_vm2_repos()
         trace "vm2_repos='$_repos' from the location of $vm2_devops_repo_name."
     # #4: the hardcoded default location ${HOME}/repos/vm2_repos
     else
-        [[ -d $default_vm2_repos_path ]]                                        || with_error _rc "$err_not_directory" "Failed to resolve the parent directory of the vm2 repositories." \
-                                                                                                                       "${vm2_repos_instructions[@]}"
+        [[ -d $default_vm2_repos_path ]]                                                        || with_error _rc "$err_not_directory" "Failed to resolve the parent directory of the vm2 repositories." \
+                                                                                                                                       "${vm2_repos_instructions[@]}"
         ((_rc!=success)) || _repos=$default_vm2_repos_path
         ((_rc!=success)) || trace "vm2_repos='$_repos' from the default location '$default_vm2_repos_path'"
     fi
 
-    ((_rc==success))                                                            || with_error _rc "$err_not_directory" "Failed to resolve the parent directory of the vm2 repositories." \
-                                                                                                                       "${vm2_repos_instructions[@]}"
+    ((_rc==success))                                                                            || with_error _rc "$err_not_directory" "Failed to resolve the parent directory of the vm2 repositories." \
+                                                                                                                                       "${vm2_repos_instructions[@]}"
 
     # ensure $vm2_repos is an existing, absolute path:
-    ((_rc!=success)) || _repos=$(realpath -e "$_repos" 2> "$noise_sink")        || with_error _rc "$err_not_directory" "The resolved parent directory for the vm2 repositories '$_repos' does not exist or is not a directory." \
-                                                                                                                       "${vm2_repos_instructions[@]}"
+    ((_rc!=success)) || _repos=$(realpath -e "$_repos" 2> "$noise_sink")                        || with_error _rc "$err_not_directory" "The resolved parent directory for the vm2 repositories '$_repos' does not exist or is not a directory." \
+                                                                                                                                       "${vm2_repos_instructions[@]}"
 
     # 1) validate that $vm2_repos is the parent directory of the git repository vm2.DevOps;
     # 2) it is on the specified branch;
     # 3) it is at or ahead of the latest stable tag:
     ((_rc!=success)) || __validate_repo_root "$vm2_devops_repo_name" "$_repos" "$_devops_branch" \
-                                                                                || with_error _rc "$err_logic_error" "The branch '$_devops_branch' of the repository '$vm2_devops_repo_name' does not appear in a clean state:" \
-                                                                                                                     "$(error_message $?)"
+                                                                                                || with_error _rc "$err_logic_error" "The branch '$_devops_branch' of the repository '$vm2_devops_repo_name' does not appear in a clean state:" \
+                                                                                                                                     "$(error_message $?)"
 
     # validate that $vm2_repos is the parent directory of the git repository vm2.Templates;
     # it is on the main branch;
     # and it is at or ahead of the latest stable tag:
     ((_rc!=success)) || __validate_repo_root "$vm2_sot_repo_name" "$_repos" "$_sot_branch" \
-                                                                                || with_error _rc "$err_logic_error" "The branch '$_sot_branch' of the repository '$vm2_sot_repo_name' does not appear in a clean state:" \
-                                                                                                                     "$(error_message $?)"
+                                                                                                || with_error _rc "$err_logic_error" "The branch '$_sot_branch' of the repository '$vm2_sot_repo_name' does not appear in a clean state:" \
+                                                                                                                                     "$(error_message $?)"
 
     ((_rc!=success)) || __vm2_repos="$_repos"
     return "$_rc"
@@ -337,14 +337,14 @@ function resolve_vm2_repos()
 #-----------------------------------------------------------------------------------------------
 function __search_repo_dir()
 {
-    (( $# == 3 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
-                                                                                                                "  - the search root" \
-                                                                                                                "  - the directory name or relative path to find" \
-                                                                                                                "  - the name of a variable to receive the resolved directory path"
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1, the search root, to be an existing directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_path "$2"                                                || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the directory name or relative path to find, to be valid path (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_mutable "$3"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the found directory (provided '${3-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 3 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
+                                                                                                                                "  - the search root" \
+                                                                                                                                "  - the directory name or relative path to find" \
+                                                                                                                                "  - the name of a variable to receive the resolved directory path"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1, the search root, to be an existing directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_path "$2"                                                                || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the directory name or relative path to find, to be valid path (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the found directory (provided '${3-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     # Since this is an internal function, it is expected to be called only from within this script and not directly by the user,
     # so all bad inputs should've been already validated by the caller (from this script), therefore are considered bugs
@@ -448,21 +448,21 @@ function __search_repo_dir()
 #-----------------------------------------------------------------------------------------------
 function resolve_repo_root()
 {
-    (( $# == 4 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 4 arguments (provided $#):" \
-                                                                                                                "  - the parent directory under which to search for the vm2 repository (resolved vm2_repos)" \
-                                                                                                                "  - path to a directory inside the vm2 repository working tree (if empty, the default is the current directory)" \
-                                                                                                                "  - the name of the variable to store the absolute path of the root of the Git repository containing the found directory" \
-                                                                                                                "  - the name of the variable to store the absolute path of the found directory"
-    [[ ! -v 1 ]] || is_path "$1"                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1, the path to the parent of all vm2 repositories, to be a valid path (provided '${1-<missing>}')."
-    [[ ! -v 2 || -z $2 ]] || is_path "$2"                                       || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 2, the path to a directory inside the vm2 repository working tree, to be a valid path (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_mutable "$3"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the root of the Git repository that contains the found directory (provided '${3-<missing>}')."
-    [[ ! -v 4 ]] || is_mutable "$4"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 4 to name a writable variable for the absolute path of the found directory (provided '${4-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 4 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 4 arguments (provided $#):" \
+                                                                                                                                "  - the parent directory under which to search for the vm2 repository (resolved vm2_repos)" \
+                                                                                                                                "  - path to a directory inside the vm2 repository working tree (if empty, the default is the current directory)" \
+                                                                                                                                "  - the name of the variable to store the absolute path of the root of the Git repository containing the found directory" \
+                                                                                                                                "  - the name of the variable to store the absolute path of the found directory"
+    [[ ! -v 1 ]] || is_path "$1"                                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1, the path to the parent of all vm2 repositories, to be a valid path (provided '${1-<missing>}')."
+    [[ ! -v 2 || -z $2 ]] || is_path "$2"                                                       || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 2, the path to a directory inside the vm2 repository working tree, to be a valid path (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the root of the Git repository that contains the found directory (provided '${3-<missing>}')."
+    [[ ! -v 4 ]] || is_mutable "$4"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 4 to name a writable variable for the absolute path of the found directory (provided '${4-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
-    [[ ! -v 1 || -d $1 ]]                                                       || with_error _rc "$err_not_directory" "Invalid path to the parent of all vm2 repositories '${1-<missing>}'."
-    ((_rc==success))                                                            || return "$_rc"
+    [[ ! -v 1 || -d $1 ]]                                                                       || with_error _rc "$err_not_directory" "Invalid path to the parent of all vm2 repositories '${1-<missing>}'."
+    ((_rc==success))                                                                            || return "$_rc"
 
     local _repos=$1
     local _dir_path="${2:-"$(pwd)"}"
@@ -491,18 +491,18 @@ function resolve_repo_root()
         "$success" )
             # we found repo directory, find the root of the repository and check if it has CI configuration
             _in_repo_dir=$_found_dir
-            root_working_tree "$_in_repo_dir" _repo_root                        || with_error _rc "$err_invalid_repo" "Failed to get the root of the repository working tree for '$_in_repo_dir'."
+            root_working_tree "$_in_repo_dir" _repo_root                                        || with_error _rc "$err_invalid_repo" "Failed to get the root of the repository working tree for '$_in_repo_dir'."
 
             # check if the root is under _repos (VM2_REPOS) as it should be
             local _repo_root_parent
             ((_rc!=success)) || {
                                         _repo_root_parent=$(realpath "$(dirname "$_repo_root")")
                                         [[ $_repo_root_parent == "$_repos" ]]
-                                    }                                           || with_error _rc "$err_repo_not_in_vm2_repos" "The repository root '$_repo_root' is not under the expected VM2 repositories directory '$_repos'."
-            ((_rc==success))                                                    || return "$_rc"
+                                    }                                                           || with_error _rc "$err_repo_not_in_vm2_repos" "The repository root '$_repo_root' is not under the expected VM2 repositories directory '$_repos'."
+            ((_rc==success))                                                                    || return "$_rc"
 
             # check if the repository has CI configuration (is it initialized with setup-repo.sh)?
-            [[ -d "$_repo_root/.github/workflows" ]]                            || _rc="$err_repo_with_no_ci"
+            [[ -d "$_repo_root/.github/workflows" ]]                                            || _rc="$err_repo_with_no_ci"
             ;;
 
         "$err_not_git_directory" )
@@ -585,26 +585,26 @@ declare _get_vm2_sot_path_invalid_arg1="get_vm2_sot_path() requires argument 1, 
 #-----------------------------------------------------------------------------------------------
 function get_vm2_sot_path()
 {
-    (( $# == 2 || $# == 3 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 or 3 arguments (provided $#):" \
-                                                                                                                "  - the path to the parent directory of all vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
-                                                                                                                "  - the name of a variable to store the absolute path of the path to the source of truth (SoT)" \
-                                                                                                                "  - the SoT directory name (optional, defaults to '$default_sot')"
-    [[ ! -v 1 ]] || is_path "$1"                                                || bug "$err_invalid_path" "$_get_vm2_sot_path_invalid_arg1"
-    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the path to the SoT shared content directory (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_filename "$3"                                            || bug "$err_invalid_path" "${FUNCNAME[0]}() requires optional argument 3 to be the name of a source-of-truth (SoT) directory (provided '${3-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 || $# == 3 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 or 3 arguments (provided $#):" \
+                                                                                                                                "  - the path to the parent directory of all vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
+                                                                                                                                "  - the name of a variable to store the absolute path of the path to the source of truth (SoT)" \
+                                                                                                                                "  - the SoT directory name (optional, defaults to '$default_sot')"
+    [[ ! -v 1 ]] || is_path "$1"                                                                || bug "$err_invalid_path" "$_get_vm2_sot_path_invalid_arg1"
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the path to the SoT shared content directory (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_filename "$3"                                                            || bug "$err_invalid_path" "${FUNCNAME[0]}() requires optional argument 3 to be the name of a source-of-truth (SoT) directory (provided '${3-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
 
-    [[ -d $1 ]]                                                                 || with_error _rc "$err_not_directory" "$_get_vm2_sot_path_invalid_arg1"
-    ((_rc==success))                                                            || return "$_rc"
+    [[ -d $1 ]]                                                                                 || with_error _rc "$err_not_directory" "$_get_vm2_sot_path_invalid_arg1"
+    ((_rc==success))                                                                            || return "$_rc"
 
     local _vm2_repos="$1"
     local -n __vm2_sot="$2"
     local _source="${3:-$default_sot}"
     local _sot_dir="$_vm2_repos/$vm2_sot_repo_name/templates/$_source/content"
 
-    [[ -d "$_sot_dir" ]]                                                        || with_error _rc "$err_not_directory" "The SoT shared content directory is not found at the expected conventional location '$_sot_dir'. Make sure it exists or correct the parameter/environment variable."
+    [[ -d "$_sot_dir" ]]                                                                        || with_error _rc "$err_not_directory" "The SoT shared content directory is not found at the expected conventional location '$_sot_dir'. Make sure it exists or correct the parameter/environment variable."
     ((_rc!=success)) || __vm2_sot=$_sot_dir
 
     return "$_rc"

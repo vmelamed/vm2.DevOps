@@ -99,8 +99,8 @@ function set_case_sensitive()
 #-----------------------------------------------------------------------------------------------
 function is_variable_name()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
+                                                                                                exit_if_has_bugs
 
     [[ $1 =~ $varNameRegex ]]
 }
@@ -121,8 +121,8 @@ function is_variable_name()
 #-----------------------------------------------------------------------------------------------
 function is_variable()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
+                                                                                                exit_if_has_bugs
 
     is_variable_name "$1" && declare -p "$1" &> "$noise_sink" && [[ ! -R $1 ]]
 }
@@ -140,8 +140,8 @@ function is_variable()
 #-----------------------------------------------------------------------------------------------
 function is_nameref()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
+                                                                                                exit_if_has_bugs
 
     is_variable_name "$1" && [[ -R $1 ]]
 }
@@ -160,21 +160,21 @@ function is_nameref()
 #-----------------------------------------------------------------------------------------------
 function is_mutable()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the variable to test."
+                                                                                                exit_if_has_bugs
 
     local _decl
 
     is_variable_name "$1"   &&
     [[ ! -R $1 ]]           &&
-    _decl=$(declare -p "$1" 2>"$noise_sink")                                    || return "$negative"
+    _decl=$(declare -p "$1" 2>"$noise_sink")                                                    || return "$negative"
 
     local -i _rc=$positive
 
     begin_scope
     set_case_sensitive
 
-    [[ $_decl =~ ^declare\ -[-aAiltux]+\ .*$ ]]                                 || _rc="$negative"
+    [[ $_decl =~ ^declare\ -[-aAiltux]+\ .*$ ]]                                                 || _rc="$negative"
 
     end_scope
 
@@ -196,21 +196,21 @@ function is_mutable()
 #-----------------------------------------------------------------------------------------------
 function is_indexed_array()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the indexed array variable to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the indexed array variable to test."
+                                                                                                exit_if_has_bugs
 
     local _decl
 
     is_variable_name "$1"   &&
     [[ ! -R $1 ]]           &&
-    _decl=$(declare -p "$1" 2>"$noise_sink")                                    || return "$negative"
+    _decl=$(declare -p "$1" 2>"$noise_sink")                                                    || return "$negative"
 
     local -i _rc="$positive"
 
     begin_scope
     set_case_sensitive
 
-    [[ $_decl =~ ^declare\ -[-Ailrtux]*a[-Ailrtux]*\ .*$ ]]                     || _rc="$negative"
+    [[ $_decl =~ ^declare\ -[-Ailrtux]*a[-Ailrtux]*\ .*$ ]]                                     || _rc="$negative"
 
     end_scope
 
@@ -232,21 +232,21 @@ function is_indexed_array()
 #-----------------------------------------------------------------------------------------------
 function is_associative_array()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the associative array variable to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the associative array variable to test."
+                                                                                                exit_if_has_bugs
 
     local _decl
 
     is_variable_name "$1"   &&
     [[ ! -R $1 ]]           &&
-    _decl=$(declare -p "$1" 2>"$noise_sink")                                    || return "$negative"
+    _decl=$(declare -p "$1" 2>"$noise_sink")                                                    || return "$negative"
 
     local -i _rc="$positive"
 
     begin_scope
     set_case_sensitive
 
-    [[ $_decl =~ ^declare\ -[-ailrtux]*A[-ailrtux]*\ .*$ ]]                     || _rc="$negative"
+    [[ $_decl =~ ^declare\ -[-ailrtux]*A[-ailrtux]*\ .*$ ]]                                     || _rc="$negative"
 
     end_scope
 
@@ -270,19 +270,19 @@ function is_associative_array()
 #-----------------------------------------------------------------------------------------------
 function is_array()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the array variable to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the array variable to test."
+                                                                                                exit_if_has_bugs
 
     local _decl
 
     is_variable_name "$1"   &&
     [[ ! -R $1 ]]           &&
-    _decl=$(declare -p "$1" 2>"$noise_sink")                                    || return "$negative"
+    _decl=$(declare -p "$1" 2>"$noise_sink")                                                    || return "$negative"
 
     local -i _rc="$positive"
 
     # -a or -A
-    [[ $_decl =~ ^declare\ -[-ilrtux]*(A|a)[-ilrtux]*\ .*$ ]]                   || _rc="$negative"
+    [[ $_decl =~ ^declare\ -[-ilrtux]*(A|a)[-ilrtux]*\ .*$ ]]                                   || _rc="$negative"
 
     return "$_rc"
 }
@@ -301,9 +301,9 @@ function is_array()
 function is_empty_array()
 {
 
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the array variable to test."
-    [[ ! -v 1 ]] || is_array "$1"                                               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an indexed or an associative array (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the array variable to test."
+    [[ ! -v 1 ]] || is_array "$1"                                                               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an indexed or an associative array (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __array="$1"
 
@@ -323,8 +323,8 @@ function is_empty_array()
 #-----------------------------------------------------------------------------------------------
 function is_function()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name to test."
+                                                                                                exit_if_has_bugs
 
     is_variable_name "$1" || return "$negative"
 
@@ -343,8 +343,8 @@ function is_function()
 #-----------------------------------------------------------------------------------------------
 function __test_with_regex()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[1]}() requires 1 argument (provided $(($#-1))): the value to test."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[1]}() requires 1 argument (provided $(($#-1))): the value to test."
+                                                                                                exit_if_has_bugs
 
     [[  $1 =~ $2 ]]
 }
@@ -534,10 +534,10 @@ function is_base64()
 #-----------------------------------------------------------------------------------------------
 function is_in()
 {
-    (( $# >= 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 2 arguments (provided $#):" \
-                                                                                                                "  - the value to test" \
-                                                                                                                "  - options to compare against"
-                                                                                exit_if_has_bugs
+    (( $# >= 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 2 arguments (provided $#):" \
+                                                                                                                                "  - the value to test" \
+                                                                                                                                "  - options to compare against"
+                                                                                                exit_if_has_bugs
 
     local _sought="$1"; shift
     local _v
@@ -563,10 +563,10 @@ function is_in()
 #-----------------------------------------------------------------------------------------------
 function is_in_i()
 {
-    (( $# >= 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
-                                                                                                                "  - the value to test" \
-                                                                                                                "  - options to compare against"
-                                                                                exit_if_has_bugs
+    (( $# >= 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 1 argument (provided $#):" \
+                                                                                                                                "  - the value to test" \
+                                                                                                                                "  - options to compare against"
+                                                                                                exit_if_has_bugs
 
     local _sought="$1"; shift
     local -i _rc=$negative
@@ -602,8 +602,8 @@ declare -x __is_windows=''
 #-----------------------------------------------------------------------------------------------
 function is_windows()
 {
-    (( $# == 0 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
-                                                                                exit_if_has_bugs
+    (( $# == 0 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
+                                                                                                exit_if_has_bugs
 
     if [[ -z $__is_windows ]]; then
         __os_name="$(uname -s)"
@@ -631,8 +631,8 @@ function is_windows()
 #-----------------------------------------------------------------------------------------------
 function is_filename()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to test."
+                                                                                                exit_if_has_bugs
 
     [[ -n $1 && $1 != */* && $1 != . && $1 != .. ]]
 }
@@ -650,8 +650,8 @@ function is_filename()
 #-----------------------------------------------------------------------------------------------
 function is_path()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the value to test."
+                                                                                                exit_if_has_bugs
 
     pathchk -- "$1" &> "$noise_sink"
 }
@@ -667,8 +667,8 @@ function is_path()
 #-----------------------------------------------------------------------------------------------
 function is_secret()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the secret value to validate."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the secret value to validate."
+                                                                                                exit_if_has_bugs
 
     [[ -n $1 && ! $1 =~ [[:cntrl:]] ]]
 }
@@ -689,8 +689,8 @@ function is_secret()
 #-----------------------------------------------------------------------------------------------
 function is_percentage()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the percentage to test."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the percentage to test."
+                                                                                                exit_if_has_bugs
 
     is_non_negative "$1" && (( $1 <= 100 ))
 }

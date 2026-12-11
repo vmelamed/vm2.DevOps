@@ -61,25 +61,25 @@ declare -x noise_sink
 #-----------------------------------------------------------------------------------------------
 function get_xml_value()
 {
-    (( $# == 3 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
-                                                                                                                "  - path to an XML file" \
-                                                                                                                "  - a yq path expression (query)" \
-                                                                                                                "  - nameref to a variable to receive the value"
-    [[ ! -v 2 || -n $2 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the yq path expression, to be non-empty (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_mutable "$3"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the value (provided '${3-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 3 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
+                                                                                                                                "  - path to an XML file" \
+                                                                                                                                "  - a yq path expression (query)" \
+                                                                                                                                "  - nameref to a variable to receive the value"
+    [[ ! -v 2 || -n $2 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the yq path expression, to be non-empty (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the value (provided '${3-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _xml_file=$1
     local _query=$2
     local -n __value=$3
     local -i _rc=$success
 
-    [[ -s $_xml_file ]]                                                         || with_error _rc "$err_not_found" "File '$_xml_file' does not exist or is empty."
+    [[ -s $_xml_file ]]                                                                         || with_error _rc "$err_not_found" "File '$_xml_file' does not exist or is empty."
 
     local _result
 
     ((_rc!=success)) || _result=$(yq -p=xml -oy -r "$_query" "$_xml_file" 2>"$noise_sink") \
-                                                                                || with_error _rc "$err_tool_error" "Failed to query the XML file '$_xml_file' with '$_query'."
+                                                                                                || with_error _rc "$err_tool_error" "Failed to query the XML file '$_xml_file' with '$_query'."
 
     # A multi-match query yields one line per match, in document order; keep only the last.
     ((_rc!=success)) || _result=${_result##*$'\n'}

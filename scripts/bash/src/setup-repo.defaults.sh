@@ -248,25 +248,25 @@ declare -xA agents_vars_validators=()
 #-----------------------------------------------------------------------------------------------
 function assert_app_default_vars()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the application (e.g., actions)"
-    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_vars[@]}"                        || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be one of $gh_apps_with_vars_str (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the application (e.g., actions)"
+    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_vars[@]}"                                        || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be one of $gh_apps_with_vars_str (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _app=$1
     local _vars_defaults_name="${_app,,}_vars_defaults"
     local _vars_order_name="${_app,,}_vars_order"
     local _vars_validators_name="${_app,,}_vars_validators"
 
-    is_associative_array "$_vars_defaults_name"                                 || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires the associative array '$_vars_defaults_name' to be defined."
-    is_indexed_array "$_vars_order_name"                                        || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires the indexed array '$_vars_order_name' to be defined."
-    is_associative_array "$_vars_validators_name"                               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires the associative array '$_vars_validators_name' to be defined."
-                                                                                exit_if_has_bugs
+    is_associative_array "$_vars_defaults_name"                                                 || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires the associative array '$_vars_defaults_name' to be defined."
+    is_indexed_array "$_vars_order_name"                                                        || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires the indexed array '$_vars_order_name' to be defined."
+    is_associative_array "$_vars_validators_name"                                               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires the associative array '$_vars_validators_name' to be defined."
+                                                                                                exit_if_has_bugs
 
     local -n __app_vars_defaults=$_vars_defaults_name
     local -n __app_vars_order=$_vars_order_name
     local -n __app_vars_validators=$_vars_validators_name
 
-    ! is_empty_array "$_vars_defaults_name"                                     || return "$success"
+    ! is_empty_array "$_vars_defaults_name"                                                     || return "$success"
 
     # make sure that default values, and display order are consistent: there is an entry for each default variable in the display order.
     if (( "${#__app_vars_order[@]}" < ${#__app_vars_defaults[@]} )); then
@@ -288,15 +288,15 @@ function assert_app_default_vars()
         [[ -v __app_vars_validators[$_var] ]] && {
             _validator=${__app_vars_validators[$_var]}
             _default_value=${__app_vars_defaults[$_var]}
-            is_function "$_validator" || [[ $_validator == "true" ]]            ||  {
+            is_function "$_validator" || [[ $_validator == "true" ]]                            ||  {
                                                                                         bug "$err_invalid_item" "${FUNCNAME[0]}() requires the validator '$_validator' to be a defined function."
                                                                                         continue
                                                                                     }
-            $_validator "$_default_value"                                       || bug "$err_invalid_item" "${FUNCNAME[0]}() requires the default value '$_default_value' of the variable '$_var' to pass the validator '$_validator'."
+            $_validator "$_default_value"                                                       || bug "$err_invalid_item" "${FUNCNAME[0]}() requires the default value '$_default_value' of the variable '$_var' to pass the validator '$_validator'."
         } \
-                                                                                || bug "$err_invalid_item" "There is no validator set for the variable '$_var'."
+                                                                                                || bug "$err_invalid_item" "There is no validator set for the variable '$_var'."
     done
-                                                                                exit_if_has_bugs
+                                                                                                exit_if_has_bugs
 
     readonly -A "$_vars_defaults_name"
     readonly -a "$_vars_order_name"
@@ -327,16 +327,16 @@ function assert_app_default_vars()
 # shellcheck disable=SC2004 # $/${} is unnecessary on arithmetic variables.
 function get_vars_defaults()
 {
-    (( $# == 3 || $# == 4 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 or 4 arguments (provided $#):" \
-                                                                                                                "  - the name of the application (e.g., actions)" \
-                                                                                                                "  - the name of the associative array that will receive the variables names and their default values" \
-                                                                                                                "  - the name of the indexed array that will receive the variables display order" \
-                                                                                                                "  - the name of the associative array that will receive the names of the variables' validation functions (optional)"
-    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_vars[@]}"                        || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid application name - one of $gh_apps_with_vars_str (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || { is_associative_array "$2" && is_mutable "$2"; }           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable associative array for the default values of the variables (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || { is_indexed_array "$3" && is_mutable "$3"; }               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable indexed array for the display order of the variables (provided '${3-<missing>}')."
-    [[ ! -v 4 ]] || { is_associative_array "$4" && is_mutable "$4"; }           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 4 to name a writable associative array for the names of the variables' validation functions (provided '${4-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 3 || $# == 4 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 or 4 arguments (provided $#):" \
+                                                                                                                                "  - the name of the application (e.g., actions)" \
+                                                                                                                                "  - the name of the associative array that will receive the variables names and their default values" \
+                                                                                                                                "  - the name of the indexed array that will receive the variables display order" \
+                                                                                                                                "  - the name of the associative array that will receive the names of the variables' validation functions (optional)"
+    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_vars[@]}"                                        || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid application name - one of $gh_apps_with_vars_str (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || { is_associative_array "$2" && is_mutable "$2"; }                           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable associative array for the default values of the variables (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || { is_indexed_array "$3" && is_mutable "$3"; }                               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable indexed array for the display order of the variables (provided '${3-<missing>}')."
+    [[ ! -v 4 ]] || { is_associative_array "$4" && is_mutable "$4"; }                           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 4 to name a writable associative array for the names of the variables' validation functions (provided '${4-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -r _app=$1
     local -n __vars=$2
@@ -348,7 +348,7 @@ function get_vars_defaults()
 
     local _vars_defaults_name="${_app,,}_vars_defaults"
 
-    ! is_empty_array "$_vars_defaults_name"                                     || return "$success"
+    ! is_empty_array "$_vars_defaults_name"                                                     || return "$success"
 
     local -n __app_vars_defaults=$_vars_defaults_name
 
@@ -462,13 +462,13 @@ declare -xra codespaces_secrets_order=()
 #-----------------------------------------------------------------------------------------------
 function assert_app_default_secrets()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the application (e.g., actions)."
-    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_secrets[@]}"                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be one of (${gh_apps_with_secrets[*]}) (provided '${1-<missing>}')."
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the application (e.g., actions)."
+    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_secrets[@]}"                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be one of (${gh_apps_with_secrets[*]}) (provided '${1-<missing>}')."
     local _app=$1
     local _app_secrets_order_name="${_app,,}_secrets_order"
 
-    is_indexed_array "$_app_secrets_order_name"                                 || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires the indexed array '$_app_secrets_order_name' to be defined."
-                                                                                exit_if_has_bugs
+    is_indexed_array "$_app_secrets_order_name"                                                 || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires the indexed array '$_app_secrets_order_name' to be defined."
+                                                                                                exit_if_has_bugs
 }
 
 #-----------------------------------------------------------------------------------------------
@@ -494,16 +494,16 @@ function assert_app_default_secrets()
 # shellcheck disable=SC2004 # $/${} is unnecessary on arithmetic variables.
 function get_secrets_defaults()
 {
-    (( $# == 3 || $# == 4 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 or 4 arguments (provided $#):" \
-                                                                                                                "  - the name of the application (e.g., actions)" \
-                                                                                                                "  - the name of the associative array that will receive the secrets names and their default values" \
-                                                                                                                "  - the name of the indexed array that will receive the secrets display order" \
-                                                                                                                "  - the name of the associative array that will receive the names of the secrets' validation functions (optional)"
-    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_secrets[@]}"                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid application name as the first argument (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || { is_associative_array "$2" && is_mutable "$2"; }           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable associative array for the default values of the secrets (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || { is_indexed_array "$3" && is_mutable "$3"; }               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable indexed array for the display order of the secrets (provided '${3-<missing>}')."
-    [[ ! -v 4 ]] || { is_associative_array "$4" && is_mutable "$4"; }           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 4 to name a writable associative array for the names of the secrets' validation functions (provided '${4-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 3 || $# == 4 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 or 4 arguments (provided $#):" \
+                                                                                                                                "  - the name of the application (e.g., actions)" \
+                                                                                                                                "  - the name of the associative array that will receive the secrets names and their default values" \
+                                                                                                                                "  - the name of the indexed array that will receive the secrets display order" \
+                                                                                                                                "  - the name of the associative array that will receive the names of the secrets' validation functions (optional)"
+    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_secrets[@]}"                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid application name as the first argument (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || { is_associative_array "$2" && is_mutable "$2"; }                           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable associative array for the default values of the secrets (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || { is_indexed_array "$3" && is_mutable "$3"; }                               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable indexed array for the display order of the secrets (provided '${3-<missing>}')."
+    [[ ! -v 4 ]] || { is_associative_array "$4" && is_mutable "$4"; }                           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 4 to name a writable associative array for the names of the secrets' validation functions (provided '${4-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -r _app=$1
     local -n __secrets=$2
@@ -514,7 +514,7 @@ function get_secrets_defaults()
 
     local _app_secrets_order_name="${_app,,}_secrets_order"
 
-    ! is_empty_array "$_app_secrets_order_name"                                 || return "$success"
+    ! is_empty_array "$_app_secrets_order_name"                                                 || return "$success"
 
     local -n __app_secrets_order=$_app_secrets_order_name
 
@@ -523,14 +523,14 @@ function get_secrets_defaults()
 
         # NUGET_API_KEY is used for non-NuGet and non-GitHub Packages
         [[ $_app == "actions" && $_secret == "NUGET_API_KEY" ]] &&
-        [[ $nuget_server == nuget || $nuget_server == github ]] && continue     || true
+        [[ $nuget_server == nuget || $nuget_server == github ]] && continue                     || true
 
         # BENCH_DISPATCH_PAT dispatches RebuildBenchHistory-AllRepos.yaml, which exists only in vm2.DevOps -- no
         # other repo ever needs it. Skipping it here (rather than just dropping it from actions_secrets_order) also
         # means it stays a *known* secret for vm2.DevOps itself, so --purge-secrets there never treats it as
         # "unknown or obsolete" and deletes it.
         [[ $_app == "actions" && $_secret == "BENCH_DISPATCH_PAT" ]] &&
-        [[ $repo_name != "$vm2_devops_repo_name" ]] && continue                 || true
+        [[ $repo_name != "$vm2_devops_repo_name" ]] && continue                                 || true
 
         __secrets[$_secret]=$secret_placeholder
     done

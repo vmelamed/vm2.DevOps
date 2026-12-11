@@ -44,7 +44,7 @@ function parse_arguments()
 
         case ${_option,,} in
             -l|--license)
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for $_option"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 license="$1"
                 shift
                 ;;
@@ -52,13 +52,13 @@ function parse_arguments()
             # reserved: the options get_common_arg consumes before this case. This arm never runs: it lets ShellCheck
             # (SC2221/SC2222) flag any script-specific arm that reuses one of them, and it bugs out if the lists drift apart.
             -h|-\?|-v|-q|-x|-y|-gr|-md|--help|--verbose|--quiet|--trace|--dry-run|--graphical|--markdown )
-                                                                                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
+                                                                                                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
                 ;;
 
-            -*)                                                                 usage "$err_unknown_argument" "Unknown argument: $_option"
+            -*)                                                                                 usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
-            *)  ! $_positional_arg_set                                          || usage "$err_too_many_arguments" "Multiple directories specified - $_option"
+            *)  ! $_positional_arg_set                                                          || usage "$err_too_many_arguments" "Multiple directories specified - $_option"
                 dir="$_option"
                 _positional_arg_set=true
                 ;;
@@ -70,15 +70,15 @@ function parse_arguments()
 
 function verify_environment
 {
-    verify_git                                                                  || true
+    verify_git                                                                                  || true
 
     return "$success"
 }
 
 function resolve_arguments()
 {
-    [[ -n $dir && -d $dir ]]                                                    || error "$err_not_directory" "Invalid directory '$dir': it does not exist."
-    [[ -n $license ]]                                                           || error "$err_argument_value" "The license (--license) must not be empty."
+    [[ -n $dir && -d $dir ]]                                                                    || error "$err_not_directory" "Invalid directory '$dir': it does not exist."
+    [[ -n $license ]]                                                                           || error "$err_argument_value" "The license (--license) must not be empty."
 
     readonly dir
     readonly license

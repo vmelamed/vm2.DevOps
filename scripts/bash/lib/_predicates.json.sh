@@ -33,8 +33,8 @@ declare -x noise_sink
 #-----------------------------------------------------------------------------------------------
 function is_json()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the JSON string to validate."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the JSON string to validate."
+                                                                                                exit_if_has_bugs
 
     jq empty <<< "$1" &> "$noise_sink" && return "$positive" || return "$negative"
 }
@@ -49,9 +49,9 @@ function is_json()
 #-----------------------------------------------------------------------------------------------
 function is_json_file()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the JSON file to validate."
-    [[ ! -v 1 ]] || is_path "$1"                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1 to be a valid path (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the JSON file to validate."
+    [[ ! -v 1 ]] || is_path "$1"                                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1 to be a valid path (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     jq empty "$1" &> "$noise_sink" && return "$positive" || return "$negative"
 }
@@ -77,10 +77,10 @@ function is_json_file()
 #-----------------------------------------------------------------------------------------------
 function is_valid_json_with_schema()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - the JSON file to validate" \
-                                                                                                                "  - the JSON Schema file to validate against"
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the JSON file to validate" \
+                                                                                                                                "  - the JSON Schema file to validate against"
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
     local _json_file="$1"
@@ -88,13 +88,13 @@ function is_valid_json_with_schema()
 
     local -i _rc1="$_rc"
 
-    [[ -s $_json_file ]]                                                        || with_error _rc "$err_not_file" "Invalid JSON file '$_json_file': it does not exist or is empty."
-    ((_rc!=success)) || is_json_file "$_json_file"                              || with_error _rc "$err_invalid_json" "Invalid JSON file '$_json_file': it is not well-formed."
+    [[ -s $_json_file ]]                                                                        || with_error _rc "$err_not_file" "Invalid JSON file '$_json_file': it does not exist or is empty."
+    ((_rc!=success)) || is_json_file "$_json_file"                                              || with_error _rc "$err_invalid_json" "Invalid JSON file '$_json_file': it is not well-formed."
     ((_rc==success)) || _rc1=$_rc
 
     _rc=$success
-    [[ -s $_schema_file ]]                                                      || with_error _rc "$err_not_file" "Invalid JSON Schema file '$_schema_file': it does not exist or is empty."
-    ((_rc!=success)) || is_json_file "$_schema_file"                            || with_error _rc "$err_invalid_json" "Invalid JSON Schema file '$_schema_file': it is not well-formed."
+    [[ -s $_schema_file ]]                                                                      || with_error _rc "$err_not_file" "Invalid JSON Schema file '$_schema_file': it does not exist or is empty."
+    ((_rc!=success)) || is_json_file "$_schema_file"                                            || with_error _rc "$err_invalid_json" "Invalid JSON Schema file '$_schema_file': it is not well-formed."
     ((_rc==success)) || _rc1=$_rc
 
     local _output
@@ -102,7 +102,7 @@ function is_valid_json_with_schema()
     if verify_check_jsonschema; then
         # validate against the schema only if both files passed their own checks: _rc holds only the schema file's result
         (( _rc1 != success || _rc != success )) || _output=$(check-jsonschema --schemafile "$_schema_file" "$_json_file" 2>&1) \
-                                                                                || with_error _rc "$err_invalid_json" "'$_json_file' failed validation against the schema in '$_schema_file':" "$_output"
+                                                                                                || with_error _rc "$err_invalid_json" "'$_json_file' failed validation against the schema in '$_schema_file':" "$_output"
         ((_rc==success)) || _rc1=$_rc
     fi
 
@@ -134,13 +134,13 @@ function is_valid_json_with_schema()
 #-----------------------------------------------------------------------------------------------
 function validate_json_array()
 {
-    (( $# > 0 && $# <= 3 ))                                                     || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 to 3 arguments (provided $#):" \
-                                                                                                                "  - the name of a variable containing the JSON array" \
-                                                                                                                "  - the default value to use if the variable is unbound or empty, optional" \
-                                                                                                                "  - the name of the function to validate each item in the array, optional"
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable that holds the JSON input (provided '${1-<missing>}')."
-    [[ ! -v 3 ]] || is_function "$3"                                            || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a function that validates each item (provided '${3-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# > 0 && $# <= 3 ))                                                                     || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 to 3 arguments (provided $#):" \
+                                                                                                                                "  - the name of a variable containing the JSON array" \
+                                                                                                                                "  - the default value to use if the variable is unbound or empty, optional" \
+                                                                                                                                "  - the name of the function to validate each item in the array, optional"
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable that holds the JSON input (provided '${1-<missing>}')."
+    [[ ! -v 3 ]] || is_function "$3"                                                            || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a function that validates each item (provided '${3-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __input=$1
 
@@ -149,8 +149,8 @@ function validate_json_array()
     local -i _rc="$success"
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
-    [[ -n "$__input" ]] && is_safe_input "$__input" true                        || with_error _rc "$err_unsafe_argument" "Invalid JSON input '$__input': use a JSON array of strings (possibly empty), a JSON string (possibly empty), or null."
-    ((_rc==success))                                                            || return "$_rc"
+    [[ -n "$__input" ]] && is_safe_input "$__input" true                                        || with_error _rc "$err_unsafe_argument" "Invalid JSON input '$__input': use a JSON array of strings (possibly empty), a JSON string (possibly empty), or null."
+    ((_rc==success))                                                                            || return "$_rc"
 
     local _output
     local -i _length
@@ -173,15 +173,15 @@ function validate_json_array()
                 error("The input must be a JSON array of strings, or an empty array; or a JSON string (possibly empty); or null.")
             end
         ' <<< "$__input"
-    )                                                                           || with_error _rc "$err_invalid_json_array" "The input must be a JSON array of strings, or an empty array; or a JSON string (possibly empty); or null (provided '${__input-<missing>}')."
-    ((_rc==success))                                                            || return "$_rc"
+    )                                                                                           || with_error _rc "$err_invalid_json_array" "The input must be a JSON array of strings, or an empty array; or a JSON string (possibly empty); or null (provided '${__input-<missing>}')."
+    ((_rc==success))                                                                            || return "$_rc"
 
     local _is_safe_item_fn=${3:-}
 
     if (( _length > 0 )) && [[ -n $_is_safe_item_fn && $_is_safe_item_fn != true ]]; then
         # validate each item in the array
         while read -r _item; do
-            $_is_safe_item_fn "$_item"                                          || with_error _rc "$err_unsafe_argument" "Invalid item '$_item' in the JSON array."
+            $_is_safe_item_fn "$_item"                                                          || with_error _rc "$err_unsafe_argument" "Invalid item '$_item' in the JSON array."
         done < <(jq -r '.[]' <<< "$_output")
     fi
     ((_rc!=positive)) || __input=$_output

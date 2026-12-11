@@ -49,17 +49,17 @@ function parse_arguments()
 
         case "${_option,,}" in
             --minver-tag-prefix|-mp )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 minver_tag_prefix="$1"; shift
                 ;;
 
             --minver-prerelease-id|-mi )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 minver_prerelease_id="$1"; shift
                 ;;
 
             --reason|-r )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 reason="$1"; shift
                 ;;
 
@@ -79,15 +79,15 @@ function parse_arguments()
 
 function verify_environment()
 {
-    verify_git                                                                  || true
+    verify_git                                                                                  || true
 
     return "$success"
 }
 
 function resolve_arguments()
 {
-    is_valid_minver_settings "$minver_tag_prefix" "$minver_prerelease_id"       || true
-    is_safe_gh_reason "$reason"                                                 || true
+    is_valid_minver_settings "$minver_tag_prefix" "$minver_prerelease_id"                       || true
+    is_safe_gh_reason "$reason"                                                                 || true
 
     readonly minver_tag_prefix
     readonly minver_prerelease_id

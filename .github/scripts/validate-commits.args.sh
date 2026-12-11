@@ -50,13 +50,13 @@ function parse_arguments()
 
         case "${_option,,}" in
             -r|--repo-dir )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for '$_option'"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for '$_option'"
                 repo_path="$1"
                 shift
                 ;;
 
             -b|--base-ref )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for '$_option'"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for '$_option'"
                 base_ref="$1"
                 shift
                 ;;
@@ -77,7 +77,7 @@ function parse_arguments()
 
 function verify_environment
 {
-    verify_git                                                                  || true
+    verify_git                                                                                  || true
 
     return "$success"
 }
@@ -86,9 +86,9 @@ function resolve_arguments()
 {
     local -i _rc=$success
 
-    [[ -d $repo_path ]]                                                         || with_error _rc "$err_not_directory" "Invalid directory '$repo_path': it does not exist."
-    ((_rc!=success)) || is_inside_work_tree "$repo_path"                        || with_error _rc "$err_not_git_directory" "Invalid directory '$repo_path': it is not in a Git working tree."
-    ((_rc==success))                                                            || return "$success"
+    [[ -d $repo_path ]]                                                                         || with_error _rc "$err_not_directory" "Invalid directory '$repo_path': it does not exist."
+    ((_rc!=success)) || is_inside_work_tree "$repo_path"                                        || with_error _rc "$err_not_git_directory" "Invalid directory '$repo_path': it is not in a Git working tree."
+    ((_rc==success))                                                                            || return "$success"
 
     # Determine the commit range. CI always passes an explicit base ref (the PR's base branch)
     if [[ -z "$base_ref" ]]; then
@@ -106,13 +106,13 @@ function resolve_arguments()
             # HEAD itself, which would silently validate almost nothing. @{upstream} is only used as a
             # last-resort fallback, for a repo with no discoverable default branch at all.
             _default_ref=$(git -C "$repo_path" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>"$noise_sink") \
-                                                                                || true
+                                                                                                || true
 
-        [[ -n $_default_ref ]]                                                  || with_error _rc "$err_argument_value" "No base ref provided, there is no origin/HEAD default branch, and this branch has no" \
-                                                                                                                        "upstream tracking branch either. Pass a base ref explicitly, or set \$BASE_REF."
-        ((_rc==success))                                                        || return "$success"
+        [[ -n $_default_ref ]]                                                                  || with_error _rc "$err_argument_value" "No base ref provided, there is no origin/HEAD default branch, and this branch has no" \
+                                                                                                                                        "upstream tracking branch either. Pass a base ref explicitly, or set \$BASE_REF."
+        ((_rc==success))                                                                        || return "$success"
 
-        base_ref=$(git -C "$repo_path" merge-base HEAD "$_default_ref")         || error "$err_argument_value" "Failed to compute the merge-base with '$_default_ref'."
+        base_ref=$(git -C "$repo_path" merge-base HEAD "$_default_ref")                         || error "$err_argument_value" "Failed to compute the merge-base with '$_default_ref'."
 
         trace "No base ref given -- defaulting to the merge-base with '$_default_ref' (${base_ref:0:8})," \
               "i.e. commits since this branch diverged. Pass a base ref explicitly to check a different range."

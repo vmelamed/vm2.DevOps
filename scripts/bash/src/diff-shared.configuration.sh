@@ -161,12 +161,12 @@ declare -xA selectors_actions
 #-----------------------------------------------------------------------------------------------
 function get_tools()
 {
-    (( $# >= 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - the configuration or customization file." \
-                                                                                                                "  - a flag to proceed with the defaults (optional, default is true)."
-    [[ ! -v 1 || -s $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be an existing, non-empty configuration or customization file (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_boolean "$2"                                             || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be a boolean value (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# >= 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the configuration or customization file." \
+                                                                                                                                "  - a flag to proceed with the defaults (optional, default is true)."
+    [[ ! -v 1 || -s $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be an existing, non-empty configuration or customization file (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be a boolean value (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _file="$1"
     local _use_defaults="${2:-true}"
@@ -276,9 +276,9 @@ function get_tools()
 #-------------------------------------------------------------------------------
 function validate_sot_versions()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#) - the parent directory of all the vm2 repos."
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() the argument 1 must be the parent directory of all the vm2 repos (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#) - the parent directory of all the vm2 repos."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() the argument 1 must be the parent directory of all the vm2 repos (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _vm2_repos=$1
     local -i _rc=$success
@@ -287,31 +287,31 @@ function validate_sot_versions()
     local _sot_chn_ver
     local _sot_sdk_ver
 
-    ((_rc!=success)) || get_sot_sdk_version "$_vm2_repos" _sot_sdk_ver          || _rc=$?
-    ((_rc!=success)) || get_sot_tfm "$_vm2_repos" _sot_tfm                      || _rc=$?
-    ((_rc!=success)) || tfm_to_channel_version "$_sot_tfm" _sot_chn_ver         || _rc=$?
+    ((_rc!=success)) || get_sot_sdk_version "$_vm2_repos" _sot_sdk_ver                          || _rc=$?
+    ((_rc!=success)) || get_sot_tfm "$_vm2_repos" _sot_tfm                                      || _rc=$?
+    ((_rc!=success)) || tfm_to_channel_version "$_sot_tfm" _sot_chn_ver                         || _rc=$?
 
     local _tfm_maj _tfm_min
     local _sdk_maj _sdk_min
 
-    ((_rc!=success)) || [[ $_sot_chn_ver =~ $channelVerRegex ]]                 || bug "$err_unexpected_error" "tfm_to_channel_version() did not convert '$_sot_tfm' to a proper channel version '$_sot_chn_ver'"
+    ((_rc!=success)) || [[ $_sot_chn_ver =~ $channelVerRegex ]]                                 || bug "$err_unexpected_error" "tfm_to_channel_version() did not convert '$_sot_tfm' to a proper channel version '$_sot_chn_ver'"
     ((_rc!=success)) || _tfm_maj=${BASH_REMATCH[$channel_major]}
     ((_rc!=success)) || _tfm_min=${BASH_REMATCH[$channel_minor]}
 
-    ((_rc!=success)) || [[ $_sot_sdk_ver =~ $sdkVerRegex ]]                     || bug "$err_unexpected_error" "get_sot_sdk_version() did not get a proper SDK version '$_sot_sdk_ver'"
+    ((_rc!=success)) || [[ $_sot_sdk_ver =~ $sdkVerRegex ]]                                     || bug "$err_unexpected_error" "get_sot_sdk_version() did not get a proper SDK version '$_sot_sdk_ver'"
     ((_rc!=success)) || _sdk_maj=${BASH_REMATCH[$sdk_ver_major]}
     ((_rc!=success)) || _sdk_min=${BASH_REMATCH[$sdk_ver_minor]}
 
     # the <major>.<minor> of the TFM and the SDK ver. should be the same
     ((_rc!=success)) || [[ $_sdk_maj == "$_tfm_maj" &&
-                           $_sdk_min == "$_tfm_min" ]]                          || with_error _rc "$err_logic_error" "The major and minor components of the SDK version and the TFM must match (SDK ver: $_sot_sdk_ver, TFM: $_sot_tfm)."
+                           $_sdk_min == "$_tfm_min" ]]                                          || with_error _rc "$err_logic_error" "The major and minor components of the SDK version and the TFM must match (SDK ver: $_sot_sdk_ver, TFM: $_sot_tfm)."
 
     # make sure the SoT SDK is installed
     local -a _installed_sdks=()
 
-    ((_rc!=success)) || get_dotnet_installed 'sdk' _installed_sdks              || _rc=$?
-    ((_rc!=success)) || is_in "$_sot_sdk_ver" "${_installed_sdks[@]}"           || with_error _rc "$err_dotnet_version" "The SoT specified SDK version '$_sot_sdk_ver' is not installed."
-                                                                                exit_if_has_errors # if we cannot read local installations, local files, the files are broken, or the versions are mixed, stop here - this MUST be fixed
+    ((_rc!=success)) || get_dotnet_installed 'sdk' _installed_sdks                              || _rc=$?
+    ((_rc!=success)) || is_in "$_sot_sdk_ver" "${_installed_sdks[@]}"                           || with_error _rc "$err_dotnet_version" "The SoT specified SDK version '$_sot_sdk_ver' is not installed."
+                                                                                                exit_if_has_errors # if we cannot read local installations, local files, the files are broken, or the versions are mixed, stop here - this MUST be fixed
 
     #------------------
     # Compare the SoT TFM with the .NET active channels:
@@ -320,8 +320,8 @@ function validate_sot_versions()
     local -i _i0=0
     local -i _iN=0
 
-    ((_rc!=success)) || get_active_channels_field 'channel-version' _channels   || _rc=$?
-    ((_rc!=success)) || (( ${#_channels[@]} != 0 ))                             || with_error _rc "$err_dotnet_version" "The .NET release index lists no active channels. Something is broken."
+    ((_rc!=success)) || get_active_channels_field 'channel-version' _channels                   || _rc=$?
+    ((_rc!=success)) || (( ${#_channels[@]} != 0 ))                                             || with_error _rc "$err_dotnet_version" "The .NET release index lists no active channels. Something is broken."
     ((_rc!=success)) || _iN=$(( ${#_channels[@]} - 1 ))
     ((_rc!=success)) || _msg_sot_tfm_channel="SoT TFM: $_sot_tfm, latest active .NET channel: ${_channels[_i0]}"
 
@@ -360,14 +360,14 @@ function validate_sot_versions()
                                 warning "${clr_red}SoT TFM is too old - it is not on an active .NET channel ($_msg_sot_tfm_channel).${clr_reset}"
                                 ;;
 
-                            * )                                                 bug "$err_unexpected_error" "Comparing SoT TFM and the oldest active channel returned unexpected result - '$_tfm_cmpN' (SoT TFM: '$_sot_tfm', oldest channel: '${_channels[_iN]}')."
-                                                                                ;;
+                            * )                                                                 bug "$err_unexpected_error" "Comparing SoT TFM and the oldest active channel returned unexpected result - '$_tfm_cmpN' (SoT TFM: '$_sot_tfm', oldest channel: '${_channels[_iN]}')."
+                                                                                                ;;
                         esac
                         ;;
-                    * )                                                         bug "$err_unexpected_error" "Comparing SoT TFM and the latest active channel returned unexpected result - '$_tfm_cmp0' ($_msg_sot_tfm_channel)."
-                                                                                ;;
+                    * )                                                                         bug "$err_unexpected_error" "Comparing SoT TFM and the latest active channel returned unexpected result - '$_tfm_cmp0' ($_msg_sot_tfm_channel)."
+                                                                                                ;;
                 esac
-                                                                                exit_if_has_bugs
+                                                                                                exit_if_has_bugs
 
     #------------------
     # Compare the SoT SDK version with the .NET active SDK versions from the same channel (release)
@@ -375,8 +375,8 @@ function validate_sot_versions()
     local -a _sdks=()
     local _msg_sot_sdk_sdk=''
     ((_rc!=success)) || get_active_channels_field 'latest-sdk' _sdks 'channel-version' "$_sot_chn_ver" \
-                                                                                || _rc=$?
-    ((_rc!=success)) || (( ${#_sdks[@]} != 0 ))                                 || return "$success"     # the SoT channel is not active: already reported above
+                                                                                                || _rc=$?
+    ((_rc!=success)) || (( ${#_sdks[@]} != 0 ))                                                 || return "$success"     # the SoT channel is not active: already reported above
     ((_rc!=success)) || _msg_sot_sdk_sdk="SoT SDK: $_sot_sdk_ver, latest active .NET SDK: ${_sdks[_i0]}"
 
     # compare the SoT SDK to the latest active sdk
@@ -396,17 +396,17 @@ function validate_sot_versions()
                             ;;
 
                         * )
-                                                                                bug "$err_unexpected_error" "Comparing SoT SDK and the latest active sdk returned unexpected result - '$_sdk_cmp0' ($_msg_sot_sdk_sdk)."
-                                                                                ;;
+                                                                                                bug "$err_unexpected_error" "Comparing SoT SDK and the latest active sdk returned unexpected result - '$_sdk_cmp0' ($_msg_sot_sdk_sdk)."
+                                                                                                ;;
                     esac
-                                                                                exit_if_has_bugs
+                                                                                                exit_if_has_bugs
 
     ((_rc==success)) || {
                             warning "It appears that there were problems while obtaining the .NET releases index:" -ec "$_rc"
                             confirm "Would you like to proceed?" &&
                             set_errors 0
                         }
-                                                                                exit_if_has_errors
+                                                                                                exit_if_has_errors
 
     return "$success"
 }
@@ -430,9 +430,9 @@ function validate_sot_versions()
 #-----------------------------------------------------------------------------------------------
 function configure()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the SoT directory."
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the SoT directory, to be an existing directory (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the SoT directory."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the SoT directory, to be an existing directory (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
     local _sot_path=$1
@@ -443,14 +443,14 @@ function configure()
     local _schema_config="$_sot_path/diff-shared.config.schema.json"
 
     # validate the config file and load the diff and merge tools from it:
-                            [[ -s "$_config_file" ]]                            || with_error _rc "$err_argument_value" "The configuration file '$_config_file' was not found or is empty."
-    ((_rc!=success)) || jq empty "$_config_file" 2>"$noise_sink"                         || with_error _rc "$err_argument_value" "The configuration file '$_config_file' contains invalid JSON."
-    ((_rc!=success)) || is_valid_json_with_schema "$_config_file" "$_schema_config"      || with_error _rc "$err_argument_value" "The configuration file '$_config_file' does not conform to the schema '$_schema_config'."
-                                                                                exit_if_has_errors
+                            [[ -s "$_config_file" ]]                                            || with_error _rc "$err_argument_value" "The configuration file '$_config_file' was not found or is empty."
+    ((_rc!=success)) || jq empty "$_config_file" 2>"$noise_sink"                                || with_error _rc "$err_argument_value" "The configuration file '$_config_file' contains invalid JSON."
+    ((_rc!=success)) || is_valid_json_with_schema "$_config_file" "$_schema_config"             || with_error _rc "$err_argument_value" "The configuration file '$_config_file' does not conform to the schema '$_schema_config'."
+                                                                                                exit_if_has_errors
 
     trace "Configuration file '$_config_file' is valid."
     local _result
-    _result=$(get_tools "$_config_file" true)                                   || {
+    _result=$(get_tools "$_config_file" true)                                                   || {
                                                                                         with_error _rc "$err_tool_error" "Getting diff and merge tools failed."
                                                                                         return "$_rc"
                                                                                    }
@@ -477,23 +477,23 @@ function configure()
     local _source_file _target_file _file_action
     local _result
     _result=$(jq -r '.files[] | (.sourceFile // "") + "=" + (.targetFile // "") + "=" + (.action // "")' "$_config_file") \
-                                                                                || {
+                                                                                                || {
                                                                                         with_error _rc "$err_tool_error" "Parsing configuration file $_config_file failed."
                                                                                         return "$_rc"
                                                                                    }
 
     [[ -z $_result ]] ||                                                        # ignore empty results
     while IFS='=' read -r _source_file _target_file _file_action; do
-        [[ -n "$_source_file" ]]                                                || with_error _rc "$err_argument_value" "Empty source file path found in '$_config_file'."
-        [[ -n "$_target_file" ]]                                                || with_error _rc "$err_argument_value" "Empty target file path found in '$_config_file'."
-        [[ -n "$_file_action" ]]                                                || with_error _rc "$err_argument_value" "Empty action found in '$_config_file'."
-        is_in "$_file_action" "${valid_actions[@]}"                             || with_error _rc "$err_argument_value" "'$_file_action' is not a valid action. Must be one of: $valid_actions_str."
+        [[ -n "$_source_file" ]]                                                                || with_error _rc "$err_argument_value" "Empty source file path found in '$_config_file'."
+        [[ -n "$_target_file" ]]                                                                || with_error _rc "$err_argument_value" "Empty target file path found in '$_config_file'."
+        [[ -n "$_file_action" ]]                                                                || with_error _rc "$err_argument_value" "Empty action found in '$_config_file'."
+        is_in "$_file_action" "${valid_actions[@]}"                                             || with_error _rc "$err_argument_value" "'$_file_action' is not a valid action. Must be one of: $valid_actions_str."
 
         # EXPAND THE MACRO-VARIABLES "vm2_repos" AND "vm2_sot_shared" IN THE SOURCE FILE PATHS
         # but do not expand the target file path here, it will be expanded later when iterating the targets.
         # Thus config_target_files stores the target file paths as templates for later expansion.
         ((_rc!=success)) || eval "_source_file=\"$_source_file\""
-        ((_rc!=success)) || [[ -s "$_source_file" ]]                            || with_error _rc "$err_argument_value" "Source file '$_source_file' does not exist or is empty."
+        ((_rc!=success)) || [[ -s "$_source_file" ]]                                            || with_error _rc "$err_argument_value" "Source file '$_source_file' does not exist or is empty."
         ((_rc==success)) || continue
 
         # and assign into the model arrays by index:
@@ -515,7 +515,7 @@ function configure()
 
     # validate the configuration
     (( ${#config_source_files[@]} == ${#config_target_files[@]} && ${#config_source_files[@]} == ${#config_file_actions[@]} )) \
-                                                                                || exit_with_error "$err_logic_error" "The data in the config tables does not match."
+                                                                                                || exit_with_error "$err_logic_error" "The data in the config tables does not match."
 
     trace "$script_name was configured successfully with ${#config_source_files[@]} files and actions."
 }
@@ -523,12 +523,12 @@ function configure()
 # shellcheck disable=SC2034 # Variable was used as an array but is now assigned a string.
 function configure_target_files()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - the path to the target repository's working tree root directory" \
-                                                                                                                "  - the name of an indexed array that will store the expanded target file paths"
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the target repository's working tree root directory, to be an existing directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || { is_indexed_array "$2" && is_mutable "$2"; }               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable indexed array for the expanded target file paths (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the path to the target repository's working tree root directory" \
+                                                                                                                                "  - the name of an indexed array that will store the expanded target file paths"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the target repository's working tree root directory, to be an existing directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || { is_indexed_array "$2" && is_mutable "$2"; }                               || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable indexed array for the expanded target file paths (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     # the name "target_repo_path" is used as a macro variable in the target file paths in the json configuration - do not rename!
     local target_repo_path=$1
@@ -569,12 +569,12 @@ function configure_target_files()
 #-----------------------------------------------------------------------------------------------
 function customize()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - path to the SoT directory" \
-                                                                                                                "  - path to the target repository directory"
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the SoT directory, to be an existing directory (provided '${1-<missing>}')."
-    [[ ! -v 2 || -d $2 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the target repository path, to be an existing directory (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - path to the SoT directory" \
+                                                                                                                                "  - path to the target repository directory"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the SoT directory, to be an existing directory (provided '${1-<missing>}')."
+    [[ ! -v 2 || -d $2 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the target repository path, to be an existing directory (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _sot_path=$1
     local _target_root=$2
@@ -592,7 +592,7 @@ function customize()
 
     trace "Configuration file '$_custom_config' is valid."
     local _result
-    _result=$(get_tools "$_custom_config" false)                                || {
+    _result=$(get_tools "$_custom_config" false)                                                || {
                                                                                         with_error _rc "$err_tool_error" "Getting diff and merge tools failed."
                                                                                         return "$_rc"
                                                                                    }
@@ -620,7 +620,7 @@ function customize()
     if [[ -s "$_custom_config" ]]; then
         # Read each key-value pair from JSON
         _result=$(jq -r '(.action_overrides // {}) | del(.["$comment"]) | to_entries | .[] | .key+"="+.value' "$_custom_config" 2>"$noise_sink") \
-                                                                                ||  {
+                                                                                                ||  {
                                                                                         with_error _rc "$err_tool_error" "Getting file and action customization failed."
                                                                                         return "$_rc"
                                                                                     }
@@ -630,9 +630,9 @@ function customize()
         local -i _index
         while IFS='=' read -r _file_name _action; do
             # Validate the path
-            [[ -n "$_file_name" ]]                                              || continue
+            [[ -n "$_file_name" ]]                                                              || continue
             # Validate action
-            is_in "$_action" "${valid_actions[@]}"                              ||  {
+            is_in "$_action" "${valid_actions[@]}"                                              ||  {
                                                                                         warning "Invalid action '$_action' for '$_file_name' in $_custom_config - must be one of: $valid_actions_str."
                                                                                         continue
                                                                                     }
@@ -650,7 +650,7 @@ function customize()
                 fi
             done
 
-            [[ "$_found" == true ]]                                             ||  {
+            [[ "$_found" == true ]]                                                             ||  {
                                                                                         [[ $_action != "ignore" ]] && trace "Path '$_file_name' from $_custom_config ${clr_bold}does not match${clr_reset} any known target relative path."
                                                                                         continue
                                                                                     }
@@ -675,7 +675,7 @@ function customize()
 #-----------------------------------------------------------------------------------------------
 function parameterize()
 {
-    ((${#selectors_actions[@]} > 0 ))                                           || return "$success"
+    ((${#selectors_actions[@]} > 0 ))                                                           || return "$success"
 
     local _selector _action
     local -i _index
