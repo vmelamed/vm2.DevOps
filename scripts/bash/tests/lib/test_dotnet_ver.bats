@@ -31,7 +31,7 @@ declare -gx err_not_found
 declare -gx err_not_file
 declare -gx err_tool_error
 declare -gx err_invalid_semver
-declare -gx err_invalid_framework
+declare -gx err_invalid_tfm
 
 setup() {
     T=$BATS_TEST_TMPDIR
@@ -118,31 +118,31 @@ _failing_dotnet() {
     chmod +x "$T/bin/dotnet"
 }
 
-# --- get_current_dotnet_sdk_version ------------------------------------------------------------------------------------------
+# --- get_repo_sdk_version ------------------------------------------------------------------------------------------
 
-@test "get_current_dotnet_sdk_version: bug-exits with the wrong argument count" {
-    _lib 'get_current_dotnet_sdk_version "$T/repo"'
+@test "get_repo_sdk_version: bug-exits with the wrong argument count" {
+    _lib 'get_repo_sdk_version "$T/repo"'
     assert_failure "$err_invalid_arguments"
 }
 
-@test "get_current_dotnet_sdk_version: bug-exits on an empty repository path" {
-    _lib 'v=""; get_current_dotnet_sdk_version "" v'
+@test "get_repo_sdk_version: bug-exits on an empty repository path" {
+    _lib 'v=""; get_repo_sdk_version "" v'
     assert_failure "$err_argument_value"
 }
 
-@test "get_current_dotnet_sdk_version: bug-exits when argument 2 is not the name of a writable variable" {
-    _lib 'get_current_dotnet_sdk_version "$T/repo" "not a name"'
+@test "get_repo_sdk_version: bug-exits when argument 2 is not the name of a writable variable" {
+    _lib 'get_repo_sdk_version "$T/repo" "not a name"'
     assert_failure "$err_invalid_nameref"
 }
 
-@test "get_current_dotnet_sdk_version: reads the SDK version from global.json" {
+@test "get_repo_sdk_version: reads the SDK version from global.json" {
     _global_json "$T/repo" 10.0.404
-    _lib 'v=""; get_current_dotnet_sdk_version "$T/repo" v; echo "$v"'
+    _lib 'v=""; get_repo_sdk_version "$T/repo" v; echo "$v"'
     assert_success
     assert_output "10.0.404"
 }
 
-@test "get_current_dotnet_sdk_version: fails with a clear error on a global.json with comments (strict JSON only)" {
+@test "get_repo_sdk_version: fails with a clear error on a global.json with comments (strict JSON only)" {
     cat > "$T/repo/global.json" <<'EOF'
 {
     "sdk": {
@@ -151,12 +151,12 @@ _failing_dotnet() {
     }
 }
 EOF
-    _lib 'v=""; get_current_dotnet_sdk_version "$T/repo" v'
+    _lib 'v=""; get_repo_sdk_version "$T/repo" v'
     assert_failure "$err_invalid_json"
     assert_output --partial "strict JSON"
 }
 
-@test "get_current_dotnet_sdk_version: fails with a clear error on a global.json with a trailing comma (strict JSON only)" {
+@test "get_repo_sdk_version: fails with a clear error on a global.json with a trailing comma (strict JSON only)" {
     cat > "$T/repo/global.json" <<'EOF'
 {
     "sdk": {
@@ -165,169 +165,175 @@ EOF
     }
 }
 EOF
-    _lib 'v=""; get_current_dotnet_sdk_version "$T/repo" v'
+    _lib 'v=""; get_repo_sdk_version "$T/repo" v'
     assert_failure "$err_invalid_json"
     assert_output --partial "strict JSON"
 }
 
-@test "get_current_dotnet_sdk_version: fails when global.json is missing" {
-    _lib 'v=""; get_current_dotnet_sdk_version "$T/repo" v'
+@test "get_repo_sdk_version: fails when global.json is missing" {
+    _lib 'v=""; get_repo_sdk_version "$T/repo" v'
     assert_failure "$err_not_file"
 }
 
-@test "get_current_dotnet_sdk_version: fails with 'not found' when global.json has no sdk.version" {
+@test "get_repo_sdk_version: fails with 'not found' when global.json has no sdk.version" {
     echo '{ "test": { "runner": "Microsoft.Testing.Platform" } }' > "$T/repo/global.json"
-    _lib 'v=""; get_current_dotnet_sdk_version "$T/repo" v'
+    _lib 'v=""; get_repo_sdk_version "$T/repo" v'
     assert_failure "$err_invalid_semver"
 }
 
-@test "get_current_dotnet_sdk_version: fails when the version is not a SemVer release" {
+@test "get_repo_sdk_version: fails when the version is not a SemVer release" {
     _global_json "$T/repo" 10.0
-    _lib 'v=""; get_current_dotnet_sdk_version "$T/repo" v'
+    _lib 'v=""; get_repo_sdk_version "$T/repo" v'
     assert_failure "$err_invalid_semver"
 }
 
-# --- get_current_dotnet_channel ----------------------------------------------------------------------------------------------
+# --- get_repo_tfm ----------------------------------------------------------------------------------------------
 
-@test "get_current_dotnet_channel: bug-exits with the wrong argument count" {
-    _lib 'get_current_dotnet_channel "$T/repo"'
+@test "get_repo_tfm: bug-exits with the wrong argument count" {
+    _lib 'get_repo_tfm "$T/repo"'
     assert_failure "$err_invalid_arguments"
 }
 
-@test "get_current_dotnet_channel: bug-exits when argument 2 is not the name of a writable variable" {
-    _lib 'get_current_dotnet_channel "$T/repo" "not a name"'
+@test "get_repo_tfm: bug-exits when argument 2 is not the name of a writable variable" {
+    _lib 'get_repo_tfm "$T/repo" "not a name"'
     assert_failure "$err_invalid_nameref"
 }
 
-@test "get_current_dotnet_channel: reads the channel from the TFM in Directory.Build.props, in any PropertyGroup" {
+@test "get_repo_tfm: reads the channel from the TFM in Directory.Build.props, in any PropertyGroup" {
     _build_props "$T/repo" net10.0
-    _lib 'v=""; get_current_dotnet_channel "$T/repo" v; echo "$v"'
+    _lib 'v=""; get_repo_tfm "$T/repo" v; echo "$v"'
     assert_success
-    assert_output "10.0"
+    assert_output "net10.0"
 }
 
-@test "get_current_dotnet_channel: fails when Directory.Build.props is missing" {
-    _lib 'v=""; get_current_dotnet_channel "$T/repo" v'
+@test "get_repo_tfm: fails when Directory.Build.props is missing" {
+    _lib 'v=""; get_repo_tfm "$T/repo" v'
     assert_failure "$err_not_file"
 }
 
-@test "get_current_dotnet_channel: fails with 'not found' when Directory.Build.props has no TargetFramework" {
+@test "get_repo_tfm: fails with 'not found' when Directory.Build.props has no TargetFramework" {
     echo '<Project><PropertyGroup><LangVersion>latest</LangVersion></PropertyGroup></Project>' > "$T/repo/Directory.Build.props"
-    _lib 'v=""; get_current_dotnet_channel "$T/repo" v'
+    _lib 'v=""; get_repo_tfm "$T/repo" v'
     assert_failure "$err_not_found"
 }
 
-@test "get_current_dotnet_channel: fails when the TFM is not one in use" {
+@test "get_repo_tfm: fails when the TFM is not one in use" {
     _build_props "$T/repo" net8.0
-    _lib 'v=""; get_current_dotnet_channel "$T/repo" v'
-    assert_failure "$err_invalid_framework"
+    _lib 'v=""; get_repo_tfm "$T/repo" v'
+    assert_failure "$err_invalid_tfm"
 }
 
-# --- get_sot_dotnet_sdk_version / get_sot_dotnet_channel ---------------------------------------------------------------------
+# --- get_sot_sdk_version / get_sot_tfm ---------------------------------------------------------------------
 
-@test "get_sot_dotnet_sdk_version: bug-exits when argument 1 is not a valid path" {
-    _lib 'v=""; get_sot_dotnet_sdk_version "" v'
+@test "get_sot_sdk_version: bug-exits when argument 1 is not a valid path" {
+    _lib 'v=""; get_sot_sdk_version "" v'
     assert_failure "$err_invalid_path"
 }
 
-@test "get_sot_dotnet_sdk_version: reads the SDK version of the SoT" {
+@test "get_sot_sdk_version: reads the SDK version of the SoT" {
     _global_json "$T/vm2/vm2.Templates/templates/AddNewPackage/content" 10.0.404
-    _lib 'v=""; get_sot_dotnet_sdk_version "$T/vm2" v; echo "$v"'
+    _lib 'v=""; get_sot_sdk_version "$T/vm2" v; echo "$v"'
     assert_success
     assert_output "10.0.404"
 }
 
-@test "get_sot_dotnet_sdk_version: caches the version: a second call does not read global.json again" {
+@test "get_sot_sdk_version: caches the version: a second call does not read global.json again" {
     _global_json "$T/vm2/vm2.Templates/templates/AddNewPackage/content" 10.0.404
-    _lib 'v=""; get_sot_dotnet_sdk_version "$T/vm2" v; echo "$v"
+    _lib 'v=""; get_sot_sdk_version "$T/vm2" v; echo "$v"
           rm "$T/vm2/vm2.Templates/templates/AddNewPackage/content/global.json"
-          v=""; get_sot_dotnet_sdk_version "$T/vm2" v; echo "$v"'
+          v=""; get_sot_sdk_version "$T/vm2" v; echo "$v"'
     assert_success
     assert_output $'10.0.404\n10.0.404'
 }
 
-@test "get_sot_dotnet_channel: reads the channel of the SoT" {
+@test "get_sot_tfm: reads the channel of the SoT" {
     _build_props "$T/vm2/vm2.Templates/templates/AddNewPackage/content" net10.0
-    _lib 'v=""; get_sot_dotnet_channel "$T/vm2" v; echo "$v"'
+    _lib 'v=""; get_sot_tfm "$T/vm2" v; echo "$v"'
     assert_success
-    assert_output "10.0"
+    assert_output "net10.0"
 }
 
-@test "get_sot_dotnet_channel: caches the channel: a second call does not read Directory.Build.props again" {
+@test "get_sot_tfm: caches the channel: a second call does not read Directory.Build.props again" {
     _build_props "$T/vm2/vm2.Templates/templates/AddNewPackage/content" net10.0
-    _lib 'v=""; get_sot_dotnet_channel "$T/vm2" v; echo "$v"
+    _lib 'v=""; get_sot_tfm "$T/vm2" v; echo "$v"
           rm "$T/vm2/vm2.Templates/templates/AddNewPackage/content/Directory.Build.props"
-          v=""; get_sot_dotnet_channel "$T/vm2" v; echo "$v"'
+          v=""; get_sot_tfm "$T/vm2" v; echo "$v"'
     assert_success
-    assert_output $'10.0\n10.0'
+    assert_output $'net10.0\nnet10.0'
 }
 
-# --- get_dotnet_latest_active ------------------------------------------------------------------------------------------------
+# --- get_active_channels_field ------------------------------------------------------------------------------------------------
 
-@test "get_dotnet_latest_active: bug-exits with the wrong argument count" {
+@test "get_active_channels_field: bug-exits with the wrong argument count" {
     _fake_curl
-    _lib 'get_dotnet_latest_active sdk'
-    assert_failure "$err_invalid_arguments"
-}
-
-@test "get_dotnet_latest_active: bug-exits on an unknown field name" {
-    _fake_curl
-    _lib 'a=(); get_dotnet_latest_active support-phase a'
+    _lib 'get_active_channels_field sdk'
     assert_failure "$err_argument_value"
 }
 
-@test "get_dotnet_latest_active: bug-exits when argument 2 is not an indexed array" {
+@test "get_active_channels_field: succeeds on a known field name" {
     _fake_curl
-    _lib 's=""; get_dotnet_latest_active sdk s'
+    _lib 'a=(); get_active_channels_field support-phase a'
+    assert_success
+}
+
+@test "get_active_channels_field: bug-exits on an unknown field name" {
+    _fake_curl
+    _lib 'a=(); get_active_channels_field supporting-phase a'
+    assert_failure "$err_argument_value"
+}
+
+@test "get_active_channels_field: bug-exits when argument 2 is not an indexed array" {
+    _fake_curl
+    _lib 's=""; get_active_channels_field sdk s'
     assert_failure "$err_invalid_nameref"
 }
 
-@test "get_dotnet_latest_active: lists the active channels only, newest first" {
+@test "get_active_channels_field: lists the active channels only, newest first" {
     _fake_curl
-    _lib 'a=(); get_dotnet_latest_active channel a; printf "%s\n" "${a[@]}"'
+    _lib 'a=(); get_active_channels_field channel-version a; printf "%s\n" "${a[@]}"'
     assert_success
     assert_output $'11.0\n10.0'
 }
 
-@test "get_dotnet_latest_active: lists the latest SDK of each active channel" {
+@test "get_active_channels_field: lists the latest SDK of each active channel" {
     _fake_curl
-    _lib 'a=(); get_dotnet_latest_active sdk a; printf "%s\n" "${a[@]}"'
+    _lib 'a=(); get_active_channels_field latest-sdk a; printf "%s\n" "${a[@]}"'
     assert_success
     assert_output $'11.0.100\n10.0.404'
 }
 
-@test "get_dotnet_latest_active: lists the latest runtime of each active channel" {
+@test "get_active_channels_field: lists the latest runtime of each active channel" {
     _fake_curl
-    _lib 'a=(); get_dotnet_latest_active runtime a; printf "%s\n" "${a[@]}"'
+    _lib 'a=(); get_active_channels_field latest-runtime a; printf "%s\n" "${a[@]}"'
     assert_success
     assert_output $'11.0.0\n10.0.4'
 }
 
-@test "get_dotnet_latest_active: downloads the release index once per process" {
+@test "get_active_channels_field: downloads the release index once per process" {
     _fake_curl
-    _lib 'a=(); get_dotnet_latest_active channel a; get_dotnet_latest_active sdk a; get_dotnet_latest_active sdk a'
+    _lib 'a=(); get_active_channels_field channel-version a; get_active_channels_field latest-sdk a; get_active_channels_field latest-sdk a'
     assert_success
     [[ $(wc -l < "$T/curl.calls") -eq 1 ]]
 }
 
-@test "get_dotnet_latest_active: caches each field separately: a cached field does not answer for another one" {
+@test "get_active_channels_field: caches each field separately: a cached field does not answer for another one" {
     _fake_curl
-    _lib 'c=(); s=(); r=(); get_dotnet_latest_active channel c; get_dotnet_latest_active sdk s; get_dotnet_latest_active runtime r
+    _lib 'c=(); s=(); r=(); get_active_channels_field channel-version c; get_active_channels_field latest-sdk s; get_active_channels_field latest-runtime r
           echo "${c[*]} | ${s[*]} | ${r[*]}"'
     assert_success
     assert_output "11.0 10.0 | 11.0.100 10.0.404 | 11.0.0 10.0.4"
 }
 
-@test "get_dotnet_latest_active: returns the same values from the cache on a repeated call" {
+@test "get_active_channels_field: returns the same values from the cache on a repeated call" {
     _fake_curl
-    _lib 'a=(); b=(); get_dotnet_latest_active sdk a; get_dotnet_latest_active sdk b; echo "${a[*]} | ${b[*]}"'
+    _lib 'a=(); b=(); get_active_channels_field latest-sdk a; get_active_channels_field latest-sdk b; echo "${a[*]} | ${b[*]}"'
     assert_success
     assert_output "11.0.100 10.0.404 | 11.0.100 10.0.404"
 }
 
-@test "get_dotnet_latest_active: fails when the release index cannot be downloaded" {
+@test "get_active_channels_field: fails when the release index cannot be downloaded" {
     _failing_curl
-    _lib 'a=(); get_dotnet_latest_active sdk a'
+    _lib 'a=(); get_active_channels_field latest-sdk a'
     assert_failure "$err_tool_error"
 }
 
@@ -359,18 +365,18 @@ EOF
     assert_output $'10.0.15\n10.0.7'
 }
 
-@test "get_dotnet_installed: does not return the latest active SDKs cached by get_dotnet_latest_active" {
+@test "get_dotnet_installed: does not return the latest active SDKs cached by get_active_channels_field" {
     _fake_curl
     _fake_dotnet
-    _lib 'a=(); get_dotnet_latest_active sdk a; get_dotnet_installed sdk a; printf "%s\n" "${a[@]}"'
+    _lib 'a=(); get_active_channels_field latest-sdk a; get_dotnet_installed sdk a; printf "%s\n" "${a[@]}"'
     assert_success
     assert_output $'10.0.404\n10.0.402\n10.0.203'
 }
 
-@test "get_dotnet_latest_active: does not return the installed SDKs cached by get_dotnet_installed" {
+@test "get_active_channels_field: does not return the installed SDKs cached by get_dotnet_installed" {
     _fake_curl
     _fake_dotnet
-    _lib 'a=(); get_dotnet_installed sdk a; get_dotnet_latest_active sdk a; printf "%s\n" "${a[@]}"'
+    _lib 'a=(); get_dotnet_installed sdk a; get_active_channels_field latest-sdk a; printf "%s\n" "${a[@]}"'
     assert_success
     assert_output $'11.0.100\n10.0.404'
 }

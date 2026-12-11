@@ -199,8 +199,8 @@ function sanitize_common_dotnet_args()
 
     # the following 3 arguments should be coming from Directory.Build.props but just in case:
     [[ -z $configuration ]] || is_valid_build_configuration "$configuration"    || true
-    [[ -z $framework ]] || is_valid_framework "$framework"                      || true
-    [[ -z $runtime ]] || is_valid_runtime "$runtime"                            || true
+    [[ -z $framework ]] || is_valid_tfm "$framework"                            || true
+    [[ -z $runtime ]] || is_valid_rid "$runtime"                                || true
     # $artifacts is always resolved to a concrete, absolute path here -- this is a documented contract (see --artifacts-path's
     # own help text above: "...or the default 'artifacts'"), and build.sh/pack.sh/run-tests.sh/run-benchmarks.sh genuinely need
     # a concrete, resolved path for their own filesystem bookkeeping (locating coverage files, archiving output, etc.),

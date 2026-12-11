@@ -47,24 +47,26 @@ declare -x digits_set
 declare -xr numericIdRex="[${nz_digits_set}][${digits_set}]*|0"
 declare -xr alphanumericIdRex="[-${digits_set}${letters_set}]*[-${letters_set}][-${digits_set}${letters_set}]*"
 declare -xr digitsRex="[${digits_set}]+"
-declare -xr buildIdRex="((${alphanumericIdRex})|(${digitsRex}))"
-declare -xr majorLabelRex="(${numericIdRex})"
-declare -xr minorLabelRex="(${numericIdRex})"
-declare -xr patchLabelRex="(${numericIdRex})"
-declare -xr buildLabelRex="(${buildIdRex}(\\.${buildIdRex})*)"
-declare -xr prereleaseIdRex="(${alphanumericIdRex}|${numericIdRex})"
-declare -xr prereleaseLabelRex="(${prereleaseIdRex}(\\.${prereleaseIdRex})*)"
+declare -xr prereleaseIdRex="(${alphanumericIdRex})|(${numericIdRex})"
+declare -xr buildIdRex="(${alphanumericIdRex})|(${digitsRex})"
 
-declare -xr semverReleaseRex="${majorLabelRex}\\.${minorLabelRex}\\.${patchLabelRex}(\\+${buildLabelRex})?"
-declare -xr semverPrereleaseRex="${majorLabelRex}\\.${minorLabelRex}\\.${patchLabelRex}(-${prereleaseLabelRex})(\\+${buildLabelRex})?"
-declare -xr semverRex="${majorLabelRex}\\.${minorLabelRex}\\.${patchLabelRex}(-${prereleaseLabelRex})?(\\+${buildLabelRex})?"
+# SemVer 2.0.0 components
+declare -xr majorLabelRex="${numericIdRex}"
+declare -xr minorLabelRex="${numericIdRex}"
+declare -xr patchLabelRex="${numericIdRex}"
+declare -xr prereleaseLabelRex="(${prereleaseIdRex})(\\.(${prereleaseIdRex}))*"
+declare -xr buildLabelRex="(${buildIdRex})(\\.(${buildIdRex}))*"
+
+declare -xr semverReleaseRex="(${majorLabelRex})\\.(${minorLabelRex})\\.(${patchLabelRex})(\\+(${buildLabelRex}))?"
+declare -xr semverPrereleaseRex="(${majorLabelRex})\\.(${minorLabelRex})\\.(${patchLabelRex})(-(${prereleaseLabelRex}))(\\+(${buildLabelRex}))?"
+declare -xr semverRex="(${majorLabelRex})\\.(${minorLabelRex})\\.(${patchLabelRex})(-(${prereleaseLabelRex}))?(\\+(${buildLabelRex}))?"
 
 # semverRex components indexes in BASH_REMATCH
 declare -xri semver_major=1
 declare -xri semver_minor=2
 declare -xri semver_patch=3
 declare -xri semver_prerelease=5
-declare -xri semver_build=10
+declare -xri semver_build=14
 
 # Regular expressions that test if a string is exactly a semantic version:
 declare -xr semverRegex="^${semverRex}$"
@@ -80,9 +82,9 @@ declare -xr semverTagPrereleaseRex="${minverTagPrefixRex}${semverPrereleaseRex}"
 declare -xr semverTagReleaseRex="${minverTagPrefixRex}${semverReleaseRex}"
 
 # Regular expressions that test if a string is a git tag with semantic version (e.g. v1.2.3-alpha.3)
-declare -xr semverTagRegex="^${minverTagPrefixRex}${semverRex}$"
-declare -xr semverTagPrereleaseRegex="^${minverTagPrefixRex}${semverPrereleaseRex}$"
-declare -xr semverTagReleaseRegex="^${minverTagPrefixRex}${semverReleaseRex}$"
+declare -xr semverTagRegex="^${semverTagRex}$"
+declare -xr semverTagPrereleaseRegex="^${semverTagPrereleaseRex}$"
+declare -xr semverTagReleaseRegex="^${semverTagReleaseRex}$"
 
 #-----------------------------------------------------------------------------------------------
 # @description Dumps the SemVer/MinVer regular expression constants to stdout, grouped by
@@ -296,7 +298,6 @@ function get_semver_build()
 # @exitcode rc_equal=0: version1 == version2.
 # @exitcode rc_greater_than=1: version1 > version2.
 # @exitcode rc_less_than=255: version1 < version2.
-# @exitcode err_argument_value=4: one of the provided arguments is not a valid Semantic Versioning 2.0.0 string.
 #
 # @example
 #   compare_semver "1.2.3" "1.2.4"

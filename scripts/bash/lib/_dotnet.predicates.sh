@@ -18,17 +18,25 @@ declare -x err_invalid_nameref
 declare -x err_logic_error
 
 # vm2 core lib constants
+declare -x nz_digits_set
+declare -x digits_set
+
 declare -x preprocessorSymbolRegex
 declare -x minverTagPrefixRegex
 declare -x minverPrereleaseIdRegex
 declare -x nugetServersRegex
+declare -x semverReleaseRegex
+declare -x channelRegex
+declare -x tfmRegex
 
 declare -x configurations_in_use
 declare -x configurations_in_use_str
-declare -x frameworks_in_use
-declare -x frameworks_in_use_str
-declare -x runtimes_in_use
-declare -x runtimes_in_use_str
+
+declare -x tfms_in_use
+declare -x tfms_in_use_str
+
+declare -x rids_in_use
+declare -x rids_in_use_str
 
 declare -x u_letters_set
 declare -x l_letters_set
@@ -37,8 +45,224 @@ declare -x nz_digits_set
 declare -x digits_set
 declare -x hex_digits_set
 
+declare -x majorLabelRex
+declare -x minorLabelRex
+declare -x patchLabelRex
+
+# Channel: a product line; one per year, every November
+# Regular expressions that test channel (10.0)
+declare -xr channelVerRex="(${majorLabelRex})\\.(${minorLabelRex})"
+declare -xr channelVerRegex="^${channelVerRex}$"
+
+declare -xri channel_major=1
+declare -xri channel_minor=2
+
+# Target Framework Moniker (TFM) follows the channel, prepended with 'net' (e.g. 'net10.0')
+# Regular expressions that test TFMs (net10.0)
+declare -xr tfmRex="net${channelVerRex}"
+declare -xr tfmRegex="^${tfmRex}$"
+
+declare -xri tfm_ver_major=1
+declare -xri tfm_ver_minor=2
+
+# Release is a monthly servicing bundle (runtime + SDKs), usually on Patch Tuesday
+# Regular expressions that test release version
+declare -xr releaseVerRex="(${majorLabelRex})\\.(${minorLabelRex})\\.(${patchLabelRex})"
+declare -xr releaseVerRegex="^${releaseVerRex}$"
+
+declare -xri release_ver_major=1
+declare -xri release_ver_minor=2
+declare -xri release_ver_patch=3
+
+# The runtime in a release; nearly always equal to the release version
+# Regular expressions that test runtime version
+declare -xr runtimeVerRex="(${majorLabelRex})\\.(${minorLabelRex})\\.(${patchLabelRex})"
+declare -xr runtimeVerRegex="^${runtimeVerRex}$"
+
+declare -xri runtime_ver_major=1
+declare -xri runtime_ver_minor=2
+declare -xri runtime_ver_patch=3
+
+# SDK version (e.g. 10.0.404) starts with a channel followed by the feature band F (4xx) and patch pp (04) within the band
+declare -xr sdkVerRex="(${majorLabelRex})\\.(${minorLabelRex})\\.(([${nz_digits_set}])([${digits_set}][${digits_set}]))"
+declare -xr sdkVerRegex="^${sdkVerRex}$"
+
+# A release can ship several SDKs, one per maintained band. Release 10.0.15 shipped
+# 10.0.404 and 10.0.115; release 10.0.11 shipped 10.0.400, 10.0.303, and 10.0.111.
+# In the 10.0 data so far, a new band ends the previous one (3xx stopped at 10.0.303),
+# while 1xx keeps getting patches (it is the band source-built distributions use).
+declare -xri sdk_ver_major=1
+declare -xri sdk_ver_minor=2
+declare -xri sdk_ver_patch=3
+declare -xri sdk_ver_feature_band=4         # A new band starts with a quarterly feature release (100 in November, then 200, 300, 400)
+declare -xri sdk_ver_feature_band_patch=5   # Within a band, a patch (401 → 402) only fixes bugs and security issues.
+
+declare -xr releaseTypeRex="lts|sts"
+declare -xr supportPhaseRex="preview|go-live|active|maintenance|eol"
+
 #-----------------------------------------------------------------------------------------------
-# @description Validates a build configuration name.
+# @description Dumps the .NET regular expression constants to stdout
+#
+# @noargs
+#
+# @stdout Formatted table of the regex constants (see `dump_vars`).
+#
+# @example
+#   print_semver_regexes
+#-----------------------------------------------------------------------------------------------
+function print_dotnet_regexes()
+{
+    local -a dump_regexes=(
+        --quiet
+        --force
+        --header "Dotnet Versions"
+        channelVerRegex
+        tfmRegex
+        releaseVerRegex
+        runtimeVerRegex
+        sdkVerRegex
+    )
+
+    dump_vars "${dump_regexes[@]}"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Tests if a string is a release channel version, e.g. '10.0'.
+#
+# @arg $1 string The string to test.
+#
+# @exitcode positive=0: The string is a release channel version.
+# @exitcode negative=1: The string is not a release channel version.
+#
+# @example
+#   if is_channel_version "11.0"; then echo "Valid release channel version"; fi
+#-----------------------------------------------------------------------------------------------
+function is_channel_version()
+{
+    __test_with_regex "$@" "$channelVerRegex"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Tests if a string is a Target Framework Moniker (TFM), e.g. 'net10.0'.
+#
+# @arg $1 string The string to test.
+#
+# @exitcode positive=0: The string is a TFM.
+# @exitcode negative=1: The string is not a TFM.
+#
+# @example
+#   if is_tfm "net11.0"; then echo "Valid TFM"; fi
+#-----------------------------------------------------------------------------------------------
+function is_tfm()
+{
+    __test_with_regex "$@" "$tfmRegex"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Tests if a string is a release version, e.g. '10.0.15'.
+#
+# @arg $1 string The string to test.
+#
+# @exitcode positive=0: The string is a release version.
+# @exitcode negative=1: The string is not a release version.
+#
+# @example
+#   if is_release_version "11.0.1"; then echo "Valid release version"; fi
+#-----------------------------------------------------------------------------------------------
+function is_release_version()
+{
+    __test_with_regex "$@" "$releaseVerRegex"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Tests if a string is a runtime version, e.g. '10.0.15'.
+#
+# @arg $1 string The string to test.
+#
+# @exitcode positive=0: The string is a runtime version.
+# @exitcode negative=1: The string is not a runtime version.
+#
+# @example
+#   if is_runtime_version "11.0.1"; then echo "Valid runtime version"; fi
+#-----------------------------------------------------------------------------------------------
+function is_runtime_version()
+{
+    __test_with_regex "$@" "$runtimeVerRegex"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Tests if a string is a .NET SDK version, e.g. '10.0.404'.
+#
+# @arg $1 string The string to test.
+#
+# @exitcode positive=0: The string is an SDK version.
+# @exitcode negative=1: The string is not an SDK version.
+#
+# @example
+#   if is_sdk_version "11.0.101"; then echo "Valid .NET SDK version"; fi
+#-----------------------------------------------------------------------------------------------
+function is_sdk_version()
+{
+    __test_with_regex "$@" "$sdkVerRegex"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Validates that a Target Framework Moniker (TFM) is valid and in use by vm2.
+#
+# Notes:
+#   - Must be one of `$tfms_in_use` (case-sensitive); empty means "as defined in the project".
+#
+# @arg $1 string The TFM to validate.
+#
+# @exitcode positive=0: If the TFM is valid.
+# @exitcode err_argument_value=4: If the TFM is invalid.
+#
+# @example
+#   if is_valid_tfm "$framework"; then echo "Valid TFM"; fi
+#-----------------------------------------------------------------------------------------------
+function is_valid_tfm()
+{
+    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the Target Framework Moniker (TFM) value to test."
+                                                                                exit_if_has_bugs
+
+    local -i _rc=$success
+    local _tfm=$1
+
+                            [[ -z $_tfm ]]                                      && return "$_rc"
+                            is_tfm "$_tfm"                                      || with_error _rc "$err_argument_value" "'$_tfm' is not a valid .NET TFM string."
+    (( _rc != success )) || is_in "$_tfm" "${tfms_in_use[@]}"                   || with_error _rc "$err_argument_value" "TFM '$_tfm' is not in use by vm2."
+    return "$_rc"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Validates a Runtime Identifier (RID).
+#
+# Notes:
+#   - Must be one of `$rids_in_use` (case-sensitive); empty means "portable, no RID".
+#
+# @arg $1 string The Runtime Identifier (RID) to validate.
+#
+# @exitcode positive=0: If the RID is valid.
+# @exitcode err_argument_value=4: If the RID is invalid.
+#
+# @example
+#   if is_valid_rid "$runtime"; then echo "Valid RID"; fi
+#-----------------------------------------------------------------------------------------------
+function is_valid_rid()
+{
+    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the Runtime Identifier (RID) value to test."
+                                                                                exit_if_has_bugs
+
+    local -i _rc=$success
+    local _rt=$1
+
+                            [[ -z $_rt ]]                                       && return "$success"
+    (( _rc != success )) || is_in "$_rt" "${rids_in_use[@]}"                    || with_error _rc "$err_argument_value" "The runtime version '$_rt' is not in use by vm2."
+    return "$_rc"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Validates if a build configuration name is in use by vm2.
 #
 # Notes:
 #   - Must be one of `$configurations_in_use` (case-sensitive).
@@ -59,59 +283,6 @@ function is_valid_build_configuration()
     local -i _rc=$success
 
     is_in "$1" "${configurations_in_use[@]}"                                    || with_error _rc "$err_argument_value" "Invalid build configuration '$1': use one of $configurations_in_use_str."
-
-    return "$_rc"
-}
-
-#-----------------------------------------------------------------------------------------------
-# @description Validates a Target Framework Moniker (TFM).
-#
-# Notes:
-#   - Must be one of `$frameworks_in_use` (case-sensitive); empty means "from the project".
-#
-# @arg $1 string The TFM to validate.
-#
-# @exitcode positive=0: If the TFM is valid.
-# @exitcode err_argument_value=4: If the TFM is invalid.
-#
-# @example
-#   if is_valid_framework "$framework"; then echo "Valid TFM"; fi
-#-----------------------------------------------------------------------------------------------
-function is_valid_framework()
-{
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the Target Framework Moniker (TFM) value to test."
-                                                                                exit_if_has_bugs
-
-    local -i _rc=$success
-
-    is_in "$1" "${frameworks_in_use[@]}"                                        || with_error _rc "$err_argument_value" "Invalid Target Framework Moniker (TFM) '$1': use one of $frameworks_in_use_str."
-
-    return "$_rc"
-}
-
-#-----------------------------------------------------------------------------------------------
-# @description Validates a Runtime Identifier (RID).
-#
-# Notes:
-#   - Must be one of `$runtimes_in_use` (case-sensitive); empty means "portable, no RID".
-#
-# @arg $1 string The Runtime Identifier (RID) to validate.
-#
-# @exitcode positive=0: If the RID is valid.
-# @exitcode err_argument_value=4: If the RID is invalid.
-#
-# @example
-#   if is_valid_runtime "$runtime"; then echo "Valid RID"; fi
-#-----------------------------------------------------------------------------------------------
-function is_valid_runtime()
-{
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the Runtime Identifier (RID) value to test."
-                                                                                exit_if_has_bugs
-
-    local -i _rc=$success
-
-    is_in "$1" "${runtimes_in_use[@]}"                                          || with_error _rc "$err_argument_value" "Invalid Runtime Identifier (RID) '$1': use one of $runtimes_in_use_str."
-
     return "$_rc"
 }
 

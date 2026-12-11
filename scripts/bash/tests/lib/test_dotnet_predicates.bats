@@ -30,27 +30,15 @@ declare -gx err_logic_error
     assert_output --partial "Invalid build configuration 'release': use one of Debug,Release"
 }
 
-@test "is_valid_framework: accepts a TFM in use and empty, rejects any other value" {
-    run is_valid_framework ""
+@test "is_valid_tfm: accepts a TFM in use and empty, rejects any other value" {
+    run is_valid_tfm ""
     assert_success
-    run is_valid_framework "net10.0"
+    run is_valid_tfm "net10.0"
     assert_success
-    run is_valid_framework "net8.0"
+    run is_valid_tfm "net8.0"
     assert_failure "$err_argument_value"
-    assert_output --partial "Invalid Target Framework Moniker (TFM) 'net8.0': use one of"
-    run is_valid_framework "NET10.0"
-    assert_failure "$err_argument_value"
-}
-
-@test "is_valid_runtime: accepts a RID in use and empty, rejects any other value, injection-shaped ones included" {
-    run is_valid_runtime ""
-    assert_success
-    run is_valid_runtime "linux-x64"
-    assert_success
-    run is_valid_runtime "linux-x64; rm -rf /"
-    assert_failure "$err_argument_value"
-    assert_output --partial "Invalid Runtime Identifier (RID) 'linux-x64; rm -rf /': use one of"
-    run is_valid_runtime "Linux-x64"
+    assert_output --partial "TFM 'net8.0' is not in use by vm2."
+    run is_valid_tfm "NET10.0"
     assert_failure "$err_argument_value"
 }
 

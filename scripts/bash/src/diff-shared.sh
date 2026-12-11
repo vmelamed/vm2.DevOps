@@ -56,7 +56,8 @@ declare -x action_ignore
 declare -x action_merge_or_copy
 declare -x action_ask_to_merge
 declare -x action_ask_to_copy
-declare -xr action_merge action_copy
+declare -x action_merge
+declare -x action_copy
 declare -x action_copy_shared
 declare -x action_ask_to_copy_shared
 
@@ -115,6 +116,7 @@ info "The Source of Truth '$sot' folder is in '$sot_path'"
     echo -e "## Source of truth: **$sot** (\`$sot_path\`)\n"
 } >> "$summary_file"
 
+    validate_sot_versions "$vm2_repos"
     configure "$sot_path"                                                       || exit_with_error "$err_logic_error" "Failed to load configuration from the SoT directory '$sot_path'."
     trace "Configured from SoT '$sot_path'."
 
