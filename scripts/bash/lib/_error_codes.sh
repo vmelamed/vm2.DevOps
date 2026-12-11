@@ -255,7 +255,7 @@ function error_message()
         printf "%s ${FUNCNAME[0]}() requires argument 1 to be an error code (0..255) (provided '${1-<missing>}')." "$bug_prefix"
         show_stack 2 4
     }
-    (( _rc == success )) || exit "$_rc";
+    ((_rc==success)) || exit "$_rc";
 
     [[ -v __error_messages[$1] ]] && _rc=$1 || _rc=$err_unknown
 
@@ -303,7 +303,7 @@ function error_name()
         printf "%s ${FUNCNAME[0]}() requires argument 1 to be an error code (0..255) (provided '${1-<missing>}')." "$bug_prefix"
         show_stack 2 4
     }
-    (( _rc == success )) || exit "$_rc"
+    ((_rc==success)) || exit "$_rc"
 
     [[ -v __error_names[$1] ]] && _rc=$1 || _rc=$err_unknown
     printf "%s" "${__error_names[$_rc]}"

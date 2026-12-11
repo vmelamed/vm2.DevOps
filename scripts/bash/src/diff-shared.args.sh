@@ -173,7 +173,7 @@ function resolve_arguments()
     for _target in "${target_repos[@]}"; do
         _rc=$success
         resolve_target "$vm2_repos" "$_target" _target_root _target_path        || with_error _rc $? "Failed to resolve the Git working tree root of the target '$_target'." "Make sure that it exists and is a directory."
-        (( _rc == success )) || continue
+        ((_rc==success)) || continue
 
         target_roots+=("$_target_root")
         target_paths+=("$_target_path")
@@ -191,7 +191,7 @@ function resolve_arguments()
 
         _temp_file_template="diff-shared-log-$(date +%Y%m%d-%H%M%S)-XXXXXX.md"
         summary_file=$(mktemp -p /tmp "$_temp_file_template")                   || with_error _rc "$err_io_failure"  "Failed to create a temporary file."
-        (( _rc != success )) || add_trap "rm -f ${summary_file@Q}" EXIT
+        ((_rc!=success)) || add_trap "rm -f ${summary_file@Q}" EXIT
     }
 
     readonly current_branch

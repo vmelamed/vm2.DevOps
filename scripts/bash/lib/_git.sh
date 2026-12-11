@@ -232,7 +232,7 @@ function root_working_tree()
 
     is_inside_work_tree "$_path"                                                || with_error _rc "$err_not_git_directory" "The directory '$_path' is not in a Git working tree."
 
-    (( _rc != success )) || __repo_root_ref=$(git -C "$_path" rev-parse --show-toplevel 2> "$noise_sink")
+    ((_rc!=success)) || __repo_root_ref=$(git -C "$_path" rev-parse --show-toplevel 2> "$noise_sink")
     return "$_rc"
 }
 
@@ -388,8 +388,8 @@ function get_latest_stable_tag_hash()
     local -i _rc=$success
 
     is_inside_work_tree "$_dir"                                                 || with_error _rc "$err_not_git_directory" "The directory '$_dir' is not in a Git working tree."
-    (( _rc != success )) || ! $_should_fetch || ensure_fresh_git_state "$_dir"  || with_error _rc $? "Failed to ensure fresh Git state for '$_dir': $?"
-    (( _rc == success )) ||                                                     return "$_rc"
+    ((_rc!=success)) || ! $_should_fetch || ensure_fresh_git_state "$_dir"      || with_error _rc $? "Failed to ensure fresh Git state for '$_dir': $?"
+    ((_rc==success)) ||                                                     return "$_rc"
 
     local _latest_stable_tag
 
@@ -404,7 +404,7 @@ function get_latest_stable_tag_hash()
                                                                                         return "$err_tool_error"
                                                                                     }
     [[ -n $_latest_stable_tag ]]                                                || with_error _rc "$err_no_stable_tag" "The repository in '$_dir' has no tag that marks a stable release."
-    (( _rc == success )) ||                                                     return "$_rc"
+    ((_rc==success)) ||                                                     return "$_rc"
 
     # get the hash of the commit of the latest stable tag
     __latest_stable_hash=$(git -C "$_dir" rev-parse "$_latest_stable_tag^{commit}" 2>"$noise_sink") \

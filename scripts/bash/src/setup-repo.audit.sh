@@ -272,11 +272,11 @@ function audit_branch_ruleset()
     _ruleset_id=$(execute_with_retry --query --classify gh_failure \
                     gh api --paginate "$path_rulesets" --jq "$jq_ruleset_id" 2>"$noise_sink") \
                                                                                 || with_error _rc "$failure" "Failed to get the rulesets."
-    (( _rc != success )) || [[ -n "$_ruleset_id" ]]                             || with_error _rc "$failure" "Ruleset '$branch_protection_rs_name' for branch '$default_branch' does not exist."
-    (( _rc != success )) || echo "  $info_em  Ruleset '$branch_protection_rs_name' for branch '$default_branch' (id: $_ruleset_id):"
-    (( _rc != success )) || compare_settings "$path_rulesets/$_ruleset_id" "$jq_ruleset_rules" true false default_ruleset _results default_ruleset_order \
+    ((_rc!=success)) || [[ -n "$_ruleset_id" ]]                                 || with_error _rc "$failure" "Ruleset '$branch_protection_rs_name' for branch '$default_branch' does not exist."
+    ((_rc!=success)) || echo "  $info_em  Ruleset '$branch_protection_rs_name' for branch '$default_branch' (id: $_ruleset_id):"
+    ((_rc!=success)) || compare_settings "$path_rulesets/$_ruleset_id" "$jq_ruleset_rules" true false default_ruleset _results default_ruleset_order \
                                                                                 || with_error _rc $? "Failed to compare branch protection ruleset settings."
-    (( _rc == success ))                                                        || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 }
 
 function audit_required_status_checks()

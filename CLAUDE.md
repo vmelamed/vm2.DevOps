@@ -344,13 +344,13 @@ declare results_text=''
 declare -a results=()
 
 results_text=$(get_results)                                   || with_error rc "$err_tool_error" "Failed to get the results."
-(( rc != success )) || [[ -z $results_text ]] || readarray -t results <<< "$results_text"
-(( rc != success )) || some_tool --input "$input_file"        || with_error rc "$err_tool_error" "some_tool failed."
-(( rc != success )) || chmod --reference="$file" "$new_file"  || with_error rc "$err_io_failure" "Failed to set the mode."
-(( rc == success ))                                           || return "$rc"   # top-level script: exit_if_has_errors
+((rc!=success)) || [[ -z $results_text ]] || readarray -t results <<< "$results_text"
+((rc!=success)) || some_tool --input "$input_file"            || with_error rc "$err_tool_error" "some_tool failed."
+((rc!=success)) || chmod --reference="$file" "$new_file"      || with_error rc "$err_io_failure" "Failed to set the mode."
+((rc==success))                                               || return "$rc"   # top-level script: exit_if_has_errors
 ```
 
-- **Every step after the first starts with the guard `(( rc != success )) ||`.** That is the ROP `Bind` short-circuit,
+- **Every step after the first starts with the guard `((rc!=success)) ||`.** That is the ROP `Bind` short-circuit,
   inlined by hand. In C#, the short-circuit lives once in the combinators (see CONVENTIONS.md); bash cannot do that: a
   combinator would take the step as `"$@"`, and an assignment (`x=$(…)`) or a redirection (`> file`, `< file`) cannot be
   passed as arguments. The inlined guard is the only form that works for every kind of step, so do not "fix" it.
@@ -513,7 +513,7 @@ code of the failure, so the caller writes `is_valid_xyz "$x" || _rc=$?` instead 
 | `assert_xyz`   | a caller's contract only: reports `bug`s and exits, never returns an error      | `assert_classifier_args`        |
 
 - Report every independent failure, then return the code of the last one (`with_error` does that). Skip a check whose
-  input an earlier check has already rejected, with the guard `(( _rc != success )) ||`: a missing file is reported
+  input an earlier check has already rejected, with the guard `((_rc!=success)) ||`: a missing file is reported
   once, as missing, not again as "not a file" or "not valid JSON".
 - A validator that only answers yes or no is an `is_valid_xyz` or an `is_safe_xyz`, not a `validate_xyz`.
 - A pure presence check stays a predicate: `is_tool_present`, not `verify_tool`.
@@ -632,7 +632,7 @@ function example()
     [[ ! -v 2 || $2 =~ ^(true|false)$ ]] ||
         with_error _rc "$err_argument_type" "${FUNCNAME[0]}() requires optional argument 2 to be 'true' or 'false' (provided '${2-<missing>}')."
 
-    (( _rc == success )) || return "$err_invalid_arguments"
+    ((_rc==success)) || return "$err_invalid_arguments"
 
     local _input=$1
     local _flag=${2:-false}

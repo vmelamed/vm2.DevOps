@@ -55,14 +55,14 @@ for repo in "${vm2_repositories[@]}"; do
 
     declare _temp
     _temp=$(mktemp)                                                             || with_error rc "$err_io_failure" "Failed to create a temporary file."
-    (( rc == success ))                                                         || continue
+    ((rc==success))                                                             || continue
 
     execute_with_retry --query --classify gh_failure \
         gh api --paginate "repos/$repo_owner/$repo/$app/secrets" -q '.secrets[] | .name' > "$_temp" \
                                                                                 || with_error rc $? "  Failed to retrieve the list of secrets. Moving on to the next repository."
-    (( rc != success ))  || readarray -t repo_secrets < "$_temp"                || with_error rc "$err_tool_error" "  Failed to convert the GitHub response to a list of secrets. Moving on to the next repository."
+    ((rc!=success))      || readarray -t repo_secrets < "$_temp"                || with_error rc "$err_tool_error" "  Failed to convert the GitHub response to a list of secrets. Moving on to the next repository."
     rm -f "$_temp" || true
-    (( rc == success ))                                                         || continue
+    ((rc==success))                                                             || continue
 
     is_in_i "$secret_name" "${repo_secrets[@]}" && secret_exists=true || secret_exists=false
     $secret_exists || confirm "  Secret '$secret_name' is not present in repository '$repo_owner/$repo'. Do you want to create it?" \
@@ -113,7 +113,7 @@ for repo in "${vm2_repositories[@]}"; do
     restore_state core_state
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
-    (( rc == success )) &&
+    ((rc==success)) &&
         trace "  Secret '$secret_name' was set successfully."                   || error "$rc" "  Failed to set secret $secret_name for ${app^}. Run the script with '--verbose' to see more details and troubleshoot."
 done
 

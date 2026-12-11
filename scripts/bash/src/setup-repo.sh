@@ -93,7 +93,7 @@ trace "The path  of repository '$repo_name': '$repo_path'"
 declare -A repo_state=()
 
 get_repo_state "$repo_path" repo_state                                          || rc=$?
-(( rc == success ))                                                             || usage "$rc" "Failed to get the repository state for '$repo_path'."
+((rc==success))                                                                 || usage "$rc" "Failed to get the repository state for '$repo_path'."
 dump_vars --quiet --header "Repository State 'repo_state':" repo_state
 
 declare -x suggested_repo_name=''
@@ -243,16 +243,16 @@ if ! has_local_repo repo_state; then
     info "Initialize local git repository in '$repo_path' with initial branch '$default_branch':"
 
     execute --quiet git -C "$repo_path" init --initial-branch="$default_branch" || with_error rc "$err_tool_error" "Failed to initialize a new Git repository in '$repo_path' and to create an initial branch '$default_branch'."
-    (( rc != success )) || undos+=("rm -rf '$repo_path/.git'")
+    ((rc!=success)) || undos+=("rm -rf '$repo_path/.git'")
 
-    (( rc != success )) || info "  - Stage the existing files in '$repo_path'"
-    (( rc != success )) || execute --quiet git -C "$repo_path" add .            || with_error rc "$err_tool_error" "Failed to stage the files in '$repo_path'."
-    (( rc != success )) || trace "    Staged all existing files in '$repo_path' for commit."
+    ((rc!=success)) || info "  - Stage the existing files in '$repo_path'"
+    ((rc!=success)) || execute --quiet git -C "$repo_path" add .                || with_error rc "$err_tool_error" "Failed to stage the files in '$repo_path'."
+    ((rc!=success)) || trace "    Staged all existing files in '$repo_path' for commit."
 
-    if (( rc == success )) && ! git -C "$repo_path" diff --cached --quiet; then
+    if ((rc==success)) && ! git -C "$repo_path" diff --cached --quiet; then
         info "  - Commit the existing files in '$repo_path'"
         execute --quiet git -C "$repo_path" commit -m "chore: initial scaffold" || with_error rc "$err_tool_error" "Failed to commit the staged files in '$repo_path' to branch '$default_branch'."
-        (( rc != success )) || trace "    Committed staged files to '$repo_path'."
+        ((rc!=success)) || trace "    Committed staged files to '$repo_path'."
     fi
                                                                                 exit_if_has_errors
 
@@ -296,30 +296,30 @@ if ! has_remote_repo repo_state; then
     info "  - Create the GitHub repository '$repo' with '$visibility' visibility, default branch '$default_branch', and description: '$description'"
     execute_with_retry --quiet --classify gh_failure \
         gh repo create "${create_repo_params[@]}"                               || with_error rc $? "Failed to create a GitHub repository '$repo'"
-    (( rc != success )) || undos+=("gh repo delete '$repo' --yes")
+    ((rc!=success)) || undos+=("gh repo delete '$repo' --yes")
 
-    (( rc != success )) || info "  - Set the remote origin URL to '$repo_url'"
-    (( rc != success )) || execute --quiet git -C "$repo_path" remote set-url origin "$repo_url" \
+    ((rc!=success)) || info "  - Set the remote origin URL to '$repo_url'"
+    ((rc!=success)) || execute --quiet git -C "$repo_path" remote set-url origin "$repo_url" \
                                                                                 || with_error rc "$err_tool_error" "Failed to set the remote origin URL to '$repo_url'"
-    (( rc != success )) || undos+=("git -C '$repo_path' remote remove origin")
+    ((rc!=success)) || undos+=("git -C '$repo_path' remote remove origin")
 
-    (( rc != success )) || info "  - Push the default branch '$default_branch' to GitHub"
-    (( rc != success )) || execute_with_retry --quiet \
+    ((rc!=success)) || info "  - Push the default branch '$default_branch' to GitHub"
+    ((rc!=success)) || execute_with_retry --quiet \
                                 git -C "$repo_path" push -u origin "$default_branch" \
                                                                                 || with_error rc $? "Failed to push the default branch '$default_branch' to GitHub"
-    (( rc != success )) || undos+=("git -C '$repo_path' push -u origin --delete '$default_branch'")
+    ((rc!=success)) || undos+=("git -C '$repo_path' push -u origin --delete '$default_branch'")
 
     # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
-    (( rc != success )) || { is_dry_run &&
+    ((rc!=success)) || { is_dry_run &&
                                 info "Would have created and linked GitHub repository '$repo' to the local repository in '$repo_path'." ||
                                 info "GitHub repository '$repo' was created and linked to the local repository in '$repo_path'."; }
 
     # Checks: get the repo state again that will have more real git and github information in it.
-    (( rc != success )) || get_repo_state "$repo_path" repo_state               || with_error rc $? "Failed to get repository state after creation. " \
+    ((rc!=success)) || get_repo_state "$repo_path" repo_state                   || with_error rc $? "Failed to get repository state after creation. " \
                                                                                                     "The repository may have been created successfully, but the script cannot continue with configuration." \
                                                                                                     "Check the repository at $repo_path."
-    (( rc != success )) || dump_vars --quiet --header "Repository State 'repo_state':" repo_state
-    (( rc == success ))                                                         || show_undos warning
+    ((rc!=success)) || dump_vars --quiet --header "Repository State 'repo_state':" repo_state
+    ((rc==success))                                                             || show_undos warning
                                                                                 exit_if_has_errors
 
     repo_url="${repo_state[$key_git_url]}"
@@ -343,11 +343,11 @@ if $configure_local; then
     for _key in "${default_local_git_settings_order[@]}"; do
         value="${default_local_git_settings[$_key]}"
         execute git -C "$repo_path" config --local "$_key" "$value"             || with_error rc $? "Failed to configure the local Git repository with '$_key' => '$value'"
-        (( rc != success )) || trace "  $_key => '$value'."
+        ((rc!=success)) || trace "  $_key => '$value'."
     done
 
     # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
-    if (( rc == success )); then
+    if ((rc==success)); then
         is_dry_run &&
             info "Would have configured the local Git settings." ||
             info "The local Git settings were configured."
@@ -362,7 +362,7 @@ if $configure_local; then
         info "Initialize Git submodules."
         execute git -C "$repo_path" submodule update --init --recursive         || with_error rc $? "Failed to initialize the Git submodules"
         # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
-        (( rc != success )) || { is_dry_run &&
+        ((rc!=success)) || { is_dry_run &&
                                     info "Would have initialized the Git submodules." ||
                                     info "The Git submodules were initialized."; }
     fi

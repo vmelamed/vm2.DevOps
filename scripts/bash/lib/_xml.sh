@@ -78,14 +78,14 @@ function get_xml_value()
 
     local _result
 
-    (( _rc != success )) || _result=$(yq -p=xml -oy -r "$_query" "$_xml_file" 2>"$noise_sink") \
+    ((_rc!=success)) || _result=$(yq -p=xml -oy -r "$_query" "$_xml_file" 2>"$noise_sink") \
                                                                                 || with_error _rc "$err_tool_error" "Failed to query the XML file '$_xml_file' with '$_query'."
 
     # A multi-match query yields one line per match, in document order; keep only the last.
-    (( _rc != success )) || _result=${_result##*$'\n'}
+    ((_rc!=success)) || _result=${_result##*$'\n'}
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
-    (( _rc != success )) || { [[ $_result != "null" ]] && __value="$_result" || __value=""; }
+    ((_rc!=success)) || { [[ $_result != "null" ]] && __value="$_result" || __value=""; }
 
     return "$_rc"
 }

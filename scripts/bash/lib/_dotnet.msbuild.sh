@@ -376,7 +376,7 @@ function convert_dotnet_args_to_msbuild_args()
         if [[ $_replacement == *%s* ]]; then
             # this option needs an argument - the next argument is used as its value
             (( $# != 0 ))                                                       || with_error _rc "$err_missing_argument" "Missing value for the option '$_dot_option'."
-            (( _rc == success ))                                                || return "$_rc"
+            ((_rc==success))                                                    || return "$_rc"
             # consume the next argument as the value for the current MSBuild property
             _arg=$1
             shift

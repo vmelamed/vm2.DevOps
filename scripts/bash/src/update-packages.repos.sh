@@ -270,7 +270,7 @@ function refresh_lock_files()
     local -a _projects=()
 
     find_files_by_precedence "$_repo" _projects '*.csproj' || _rc=$?
-    (( _rc == success )) || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     local _project _t0 _t1
 

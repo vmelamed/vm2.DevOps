@@ -150,7 +150,7 @@ runs_text=$(execute_with_retry --query --classify gh_failure \
                 --json databaseId \
                 --jq '.[].databaseId')                                          || with_error rc "$err_tool_error" "Failed to list the successful runs of the workflow '$workflow_id'."
 [[ $rc -ne $success || -z $runs_text ]] || readarray -t runs <<< "$runs_text"   || with_error rc "$err_io_failure" "Failed to read the list of runs."
-(( rc == success ))                                                             || exit_with_error "$rc" "Failed to retrieve the list of successful runs of the workflow '$workflow_id' in the repository '$repository'."
+((rc==success))                                                                 || exit_with_error "$rc" "Failed to retrieve the list of successful runs of the workflow '$workflow_id' in the repository '$repository'."
 (( ${#runs[@]} > 0 ))                                                           || exit_with_error "$err_not_found" "No successful runs found for the workflow '$workflow_id' in the repository '$repository'."
 
 # iterate over the runs and try to find and download the specified artifact
@@ -163,8 +163,8 @@ for run in "${runs[@]}"; do
     artifact_present=false
     artifacts_list=$(execute_with_retry --query --classify gh_failure \
                         gh api "repos/$repository/actions/runs/$run/artifacts") || with_error rc "$err_tool_error" "Failed to list the artifacts of the run '$run'."
-    (( rc != success )) || artifact_present=$(jq -r --arg n "$artifact_name" 'any (.artifacts[]; .name==$n)' <<< "$artifacts_list")
-    (( rc == success ))                                                         || continue
+    ((rc!=success)) || artifact_present=$(jq -r --arg n "$artifact_name" 'any (.artifacts[]; .name==$n)' <<< "$artifacts_list")
+    ((rc==success))                                                             || continue
     if ! $artifact_present; then
         trace "The artifact '$artifact_name' not found in run $run."
         continue

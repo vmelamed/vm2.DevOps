@@ -492,9 +492,9 @@ function configure()
         # EXPAND THE MACRO-VARIABLES "vm2_repos" AND "vm2_sot_shared" IN THE SOURCE FILE PATHS
         # but do not expand the target file path here, it will be expanded later when iterating the targets.
         # Thus config_target_files stores the target file paths as templates for later expansion.
-        (( _rc )) || eval "_source_file=\"$_source_file\""
-        (( _rc )) || [[ -s "$_source_file" ]]                                   || with_error _rc "$err_argument_value" "Source file '$_source_file' does not exist or is empty."
-        ((!_rc )) || continue
+        ((_rc!=success)) || eval "_source_file=\"$_source_file\""
+        ((_rc!=success)) || [[ -s "$_source_file" ]]                            || with_error _rc "$err_argument_value" "Source file '$_source_file' does not exist or is empty."
+        ((_rc==success)) || continue
 
         # and assign into the model arrays by index:
         config_source_files[_index]="$_source_file"

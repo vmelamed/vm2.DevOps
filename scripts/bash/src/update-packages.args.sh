@@ -149,28 +149,28 @@ function resolve_arguments()
 
         # resolve the repo of the current directory:
         resolve_repo_root "$vm2_repos" '' _repo_path void                       || with_error _rc $? "The current directory is not a vm2 repository. No other repositories specified."
-        (( _rc != success )) || {
+        ((_rc!=success)) || {
                                     _repo=$(basename "$_repo_path")
                                     is_in "$_repo" "${vm2_repositories[@]}"
-                                }                                               || with_error _rc "$err_repo_not_in_vm2_repos" "The repository of the current directory '$_repo' is not in the vm2 repositories list. No other repositories specified."
-        (( _rc != success )) || [[ -s $_repo_path/$dpp_file_name ]]             || with_error _rc "$err_invalid_file" "Missing '$dpp_file_name' in '$_repo'. No other repositories specified."
-        (( _rc != success )) || is_valid_packages_file "$_repo_path/$dpp_file_name" \
+                            }                                                   || with_error _rc "$err_repo_not_in_vm2_repos" "The repository of the current directory '$_repo' is not in the vm2 repositories list. No other repositories specified."
+        ((_rc!=success)) || [[ -s $_repo_path/$dpp_file_name ]]                 || with_error _rc "$err_invalid_file" "Missing '$dpp_file_name' in '$_repo'. No other repositories specified."
+        ((_rc!=success)) || is_valid_packages_file "$_repo_path/$dpp_file_name" \
                                                                                 || with_error _rc $? "Invalid package lines in $_repo_path/$dpp_file_name."
-        (( _rc != success )) || target_repos[$_repo]=$_repo_path
+        ((_rc!=success)) || target_repos[$_repo]=$_repo_path
     else
         for _repo in "${!target_repos[@]}"; do
             _rc=$success
             is_in "$_repo" "${vm2_repositories[@]}"                             || with_error _rc "$err_repo_not_in_vm2_repos" "The specified repository '$_repo' is not in the vm2 repositories list."
-            (( _rc != success )) || resolve_repo_root "$vm2_repos" "$_repo" _repo_path void \
+            ((_rc!=success)) || resolve_repo_root "$vm2_repos" "$_repo" _repo_path void \
                                                                                 || with_error _rc $? "Failed to resolve the repository '$_repo'."
-            (( _rc != success )) || [[ -s "$_repo_path/$dpp_file_name" ]]       ||  {
+            ((_rc!=success)) || [[ -s "$_repo_path/$dpp_file_name" ]]           ||  {
                                                                                         warning "Missing '$dpp_file_name' in '$_repo'. Skipping the repo.";
                                                                                         unset "target_repos[$_repo]"
                                                                                         _rc=$err_not_file
                                                                                     }
-            (( _rc != success )) || is_valid_packages_file "$_repo_path/$dpp_file_name" \
+            ((_rc!=success)) || is_valid_packages_file "$_repo_path/$dpp_file_name" \
                                                                                 || with_error _rc $? "Invalid package lines in $_repo_path/$dpp_file_name."
-            (( _rc != success )) || target_repos[$_repo]=$_repo_path
+            ((_rc!=success)) || target_repos[$_repo]=$_repo_path
         done
     fi
 

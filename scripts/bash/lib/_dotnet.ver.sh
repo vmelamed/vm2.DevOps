@@ -137,12 +137,12 @@ function get_repo_sdk_version()
     local _global_json=$_repo_root/global.json
     local -i _rc=$success
 
-                            [[ -s $_global_json ]]                              || with_error _rc "$err_not_file" "Could not find a non-empty file 'global.json' in the provided directory '${1-<missing>}'."
-    (( _rc != success )) || jq '.' "$_global_json" &>"$noise_sink"              || with_error _rc "$err_invalid_json" "Invalid global.json '$_global_json'. Note: it must be strict JSON (no comments, no trailing commas) despite the fact that Microsoft allows them in 'global.json'."
-    (( _rc != success )) || __dotnet_sdk=$(jq -r '.sdk.version' "$_global_json" 2>"$noise_sink") \
+                        [[ -s $_global_json ]]                                  || with_error _rc "$err_not_file" "Could not find a non-empty file 'global.json' in the provided directory '${1-<missing>}'."
+    ((_rc!=success)) || jq '.' "$_global_json" &>"$noise_sink"                  || with_error _rc "$err_invalid_json" "Invalid global.json '$_global_json'. Note: it must be strict JSON (no comments, no trailing commas) despite the fact that Microsoft allows them in 'global.json'."
+    ((_rc!=success)) || __dotnet_sdk=$(jq -r '.sdk.version' "$_global_json" 2>"$noise_sink") \
                                                                                 || with_error _rc "$err_not_found" "Failed to query the file 'global.json' for the .NET SDK version that the projects in the repository in '${1-<missing>}' are built with."
-    (( _rc != success )) || is_sdk_version "$__dotnet_sdk"                      || with_error _rc "$err_invalid_semver" "Failed to get a valid .NET SDK release version that the projects in the repository '${1-<missing>}' are built with (got '$__dotnet_sdk')."
-    (( _rc != success )) || _repos_sdk_vers[$_repo_name]=$__dotnet_sdk  # cache it
+    ((_rc!=success)) || is_sdk_version "$__dotnet_sdk"                          || with_error _rc "$err_invalid_semver" "Failed to get a valid .NET SDK release version that the projects in the repository '${1-<missing>}' are built with (got '$__dotnet_sdk')."
+    ((_rc!=success)) || _repos_sdk_vers[$_repo_name]=$__dotnet_sdk  # cache it
     return "$_rc"
 }
 
@@ -191,12 +191,12 @@ function get_repo_tfm()
     local _dir_build_props=$_repo_root/Directory.Build.props
     local -i _rc=$success
 
-                            [[ -s $_dir_build_props ]]                          || with_error _rc "$err_not_file" "Could not find a non-empty file 'Directory.Build.props' in the provided directory '$1'."
-    (( _rc != success )) || get_xml_value "$_dir_build_props" '.. | select(has("TargetFramework")) | .TargetFramework' "${!__tfm}" \
+                        [[ -s $_dir_build_props ]]                              || with_error _rc "$err_not_file" "Could not find a non-empty file 'Directory.Build.props' in the provided directory '$1'."
+    ((_rc!=success)) || get_xml_value "$_dir_build_props" '.. | select(has("TargetFramework")) | .TargetFramework' "${!__tfm}" \
                                                                                 || with_error _rc "$err_tool_error" "Could not obtain the Target Framework Moniker from the file 'Directory.Build.props'."
-    (( _rc != success )) || [[ -n $__tfm ]]                                     || with_error _rc "$err_not_found"
-    (( _rc != success )) || is_valid_tfm "$__tfm"                               || with_error _rc "$err_invalid_tfm"
-    (( _rc != success )) || _repos_tfms[$_repo_name]=$__tfm     # cache it
+    ((_rc!=success)) || [[ -n $__tfm ]]                                         || with_error _rc "$err_not_found"
+    ((_rc!=success)) || is_valid_tfm "$__tfm"                                   || with_error _rc "$err_invalid_tfm"
+    ((_rc!=success)) || _repos_tfms[$_repo_name]=$__tfm     # cache it
 
     return "$_rc"
 }
@@ -290,9 +290,9 @@ function __get_dotnet_releases_index()
 
     local _resp
     _resp=$(curl -fsSL "$dotnet_releases_index_url")                            || with_error _rc "$err_tool_error" "Failed to download the .NET release index '$dotnet_releases_index_url'."
-    (( _rc != success )) || _releases_index=$(jq '."releases-index"' 2>"$noise_sink" <<< "$_resp") \
+    ((_rc!=success)) || _releases_index=$(jq '."releases-index"' 2>"$noise_sink" <<< "$_resp") \
                                                                                 || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index_url'."
-    (( _rc != success )) || __releases_index=$_releases_index
+    ((_rc!=success)) || __releases_index=$_releases_index
     return "$_rc"
 }
 
@@ -411,11 +411,11 @@ function get_dotnet_installed()
                             # run 'dotnet --list-${_field_name}.
                             _text=$(dotnet "$_option" 2>"$noise_sink")          || with_error _rc "$err_tool_error" "Failed to run 'dotnet $_option'."
 
-                            # filter out the ASP.NET entries and prereleases:
-    (( _rc != success )) || _text=$(sed -nE "s/^(Microsoft\.NETCore\.App )?($semverReleaseRex) \[.*$/\2/p" <<< "$_text" | sort -Vr) \
+                        # filter out the ASP.NET entries and prereleases:
+    ((_rc!=success)) || _text=$(sed -nE "s/^(Microsoft\.NETCore\.App )?($semverReleaseRex) \[.*$/\2/p" <<< "$_text" | sort -Vr) \
                                                                                 || with_error _rc "$err_tool_error" "Failed to extract release ${_field_name} versions."
-    (( _rc != success )) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text" \
+    ((_rc!=success)) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text" \
                                                                                 || with_error _rc "$err_io_error" "Failed to read the array of latest release ${_field_name} versions."
-    (( _rc != success )) || __cached=("${__array[@]}")
+    ((_rc!=success)) || __cached=("${__array[@]}")
     return "$_rc"
 }

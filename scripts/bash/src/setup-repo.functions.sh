@@ -318,7 +318,7 @@ function get_current_nuget_server()
                                                                                         with_error _rc "$_rc" "Failed to read the variable 'NUGET_SERVER' of the repository '$_repo_owner/$repo_name'."
                                                                                         return "$_rc"
                                                                                     }
-    (( _rc == success )) && nuget_server=$_result || nuget_server=$default_nuget_server
+    ((_rc==success)) && nuget_server=$_result || nuget_server=$default_nuget_server
     return "$success"
 }
 
@@ -355,7 +355,7 @@ function get_var()
                                                                                         _rc=$?
                                                                                         warning "Failed to get the value of the variable $_name. Run the script with '--verbose' to see more details and troubleshoot."
                                                                                     }
-    (( _rc != success )) || [[ -n $__value ]]                                   ||  {
+    ((_rc!=success)) || [[ -n $__value ]]                                       ||  {
                                                                                         _rc=$err_not_found
                                                                                         warning "The variable $_name is not set."
                                                                                     }
@@ -478,7 +478,7 @@ function set_secret()
     restore_state _core_state
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
-    (( _rc == success )) &&
+    ((_rc==success)) &&
         trace "Secret '$_name' was set successfully." ||
         warning "Failed to set secret $_name for ${_app^}. Run the script with '--verbose' to see more details and troubleshoot." -ec "$_rc"
 

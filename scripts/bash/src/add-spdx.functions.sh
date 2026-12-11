@@ -185,11 +185,11 @@ function process_file()
             exit_with_bug "${FUNCNAME[0]}() requires argument 1, the file to add an SPDX header to, to be an existing writable file with one of the suffixes: .cs, .sh, .bats, .yaml, or .yml (provided '$_file')." "${FUNCNAME[0]}() requires argument 1, the file to add an SPDX header to, to be an existing writable file with one of the suffixes: .cs, .sh, .bats, .yaml, or .yml (provided '$_file')."
             ;;
     esac
-    (( _rc == success ))                                                        || with_error _rc "$err_io_failure" "Failed to write the new contents of '$_rel'.";
-    (( _rc != success )) || chmod --reference="$_file" "$_temp_file"            || with_error _rc "$err_io_failure" "Failed to set the mode of the temporary file '$_temp_file'.";
-    (( _rc != success )) || execute mv "$_temp_file" "$_file"                   || with_error _rc "$err_io_failure" "Failed to move the temporary file over '$_file'.";
+    ((_rc==success))                                                            || with_error _rc "$err_io_failure" "Failed to write the new contents of '$_rel'.";
+    ((_rc!=success)) || chmod --reference="$_file" "$_temp_file"                || with_error _rc "$err_io_failure" "Failed to set the mode of the temporary file '$_temp_file'.";
+    ((_rc!=success)) || execute mv "$_temp_file" "$_file"                       || with_error _rc "$err_io_failure" "Failed to move the temporary file over '$_file'.";
     rm -f "$_temp_file"
-    (( _rc == success ))                                                        ||  {
+    ((_rc==success))                                                            ||  {
                                                                                         (( ++failed ))
                                                                                         return "$_rc"
                                                                                     }
