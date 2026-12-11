@@ -62,7 +62,8 @@ declare -xri err_logic_error=68                     # The script reached an inva
 declare -xri err_tool_version=69                    # An external tool's version is not supported.
 declare -xri err_access_denied=70                   # Access to a resource was denied.
 declare -xri err_invalid_semver=71                  # A value does not represent a valid SemVer 2.0.0 string
-declare -xri err_invalid_framework=72               # A value does not represent a valid Target Framework Moniker (TFM)
+declare -xri err_invalid_tfm=72                     # A value does not represent a valid Target Framework Moniker (TFM)
+declare -xri err_dotnet_version=73                  # A .NET version is invalid, unsupported, or not installed.
 
 declare -xri err_not_git_directory=80               # The directory is not in a Git working tree.
 declare -xri err_not_git_root=81                    # The directory is not the root of a Git working tree.
@@ -125,7 +126,8 @@ declare -rA __error_messages=(
     [$err_tool_version]="An external tool's version is not supported."
     [$err_access_denied]="Access to a resource was denied."
     [$err_invalid_semver]="A value does not represent a valid SemVer 2.0.0 string."
-    [$err_invalid_framework]="A value does not represent a valid Target Framework Moniker (TFM)."
+    [$err_invalid_tfm]="A value does not represent a valid Target Framework Moniker (TFM)."
+    [$err_dotnet_version]="A .NET version is invalid, unsupported, or not installed."
 
     [$err_not_git_directory]="The directory is not in a Git working tree."
     [$err_not_git_root]="The directory is not the root of a Git working tree."
@@ -185,7 +187,8 @@ declare -rA __error_names=(
     [$err_tool_version]="\$err_tool_version"
     [$err_access_denied]="\$err_access_denied"
     [$err_invalid_semver]="\$err_invalid_semver"
-    [$err_invalid_framework]="\$err_invalid_framework"
+    [$err_invalid_tfm]="\$err_invalid_tfm"
+    [$err_dotnet_version]="\$err_dotnet_version"
 
     [$err_not_git_directory]="\$err_not_git_directory"
     [$err_not_git_root]="\$err_not_git_root"

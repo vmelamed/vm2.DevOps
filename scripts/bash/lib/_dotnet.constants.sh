@@ -349,8 +349,8 @@ declare -xr preprocessorSymbolRegex="^[${letters_set}_][${digits_set}${letters_s
 # @description dotnet build configurations
 #-----------------------------------------------------------------------------------------------
 declare -xra configurations_in_use=(
-    "Debug"
-    "Release"
+    Debug
+    Release
 )
 
 declare -x configurations_in_use_str
@@ -360,30 +360,30 @@ readonly configurations_in_use_str
 #-----------------------------------------------------------------------------------------------
 # @description dotnet target framework monikers
 #-----------------------------------------------------------------------------------------------
-declare -xr frameworks_in_use=(
-    ""
+declare -xr tfms_in_use=(
+    ''
     net9.0
     net10.0
     net11.0
 )
 
-declare -x frameworks_in_use_str
-frameworks_in_use_str=$(IFS=,; echo "${frameworks_in_use[*]}")
-readonly frameworks_in_use_str
+declare -x tfms_in_use_str
+tfms_in_use_str=$(IFS=,; echo "${tfms_in_use[*]}")
+readonly tfms_in_use_str
 
 #-----------------------------------------------------------------------------------------------
 # @description dotnet runtime identifiers
 #-----------------------------------------------------------------------------------------------
-declare -xr runtimes_in_use=(
-    ""
+declare -xr rids_in_use=(
+    ''
     linux-x64
     win-x64
     osx-x64
 )
 
-declare -x runtimes_in_use_str
-runtimes_in_use_str=$(IFS=,; echo "${runtimes_in_use[*]}")
-readonly runtimes_in_use_str
+declare -x rids_in_use_str
+rids_in_use_str=$(IFS=,; echo "${rids_in_use[*]}")
+readonly rids_in_use_str
 
 #-----------------------------------------------------------------------------------------------
 # @description Regular expression for validating NuGet server names or URLs.
