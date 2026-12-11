@@ -123,32 +123,32 @@ function parse_arguments()
 
         case "${_option,,}" in
             --vm2-repos )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing path after '$_option'."
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing path after '$_option'."
                 vm2_repos="$1"; shift
                 ;;
 
             --owner|-o )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing owner after '$_option'."
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing owner after '$_option'."
                 repo_owner="$1"; shift
                 ;;
 
             --branch|-b )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing branch name after '$_option'."
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing branch name after '$_option'."
                 default_branch="$1"; shift
                 ;;
 
             --visibility )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing visibility after '$_option'."
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing visibility after '$_option'."
                 visibility="$1"; shift
                 ;;
 
             --ruleset-name|-rs )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing the name of the ruleset for protecting the default branch after '$_option'."
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing the name of the ruleset for protecting the default branch after '$_option'."
                 branch_protection_rs_name="$1"; shift
                 ;;
 
             --description )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing description after '$_option'."
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing description after '$_option'."
                 description="$1"; shift
                 ;;
 
@@ -209,7 +209,7 @@ function parse_arguments()
             -*)                                                                    usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
-            * ) ! $_option_set                                                  || usage "$err_too_many_arguments" "Too many positional arguments (project directory or repository name): $_option"
+            * ) ! $_option_set                                                                  || usage "$err_too_many_arguments" "Too many positional arguments (project directory or repository name): $_option"
                 repo_path="$_option"
                 _option_set=true
                 ;;
@@ -228,10 +228,10 @@ function parse_arguments()
 #-----------------------------------------------------------------------------------------------
 function verify_environment()
 {
-    verify_git                                                                  || true
-    verify_gh                                                                   || true
-    verify_jq                                                                   || true
-    verify_yq                                                                   || true
+    verify_git                                                                                  || true
+    verify_gh                                                                                   || true
+    verify_jq                                                                                   || true
+    verify_yq                                                                                   || true
 
     return "$success"
 }
@@ -261,12 +261,12 @@ function resolve_arguments()
 {
     local -i _rc=$success
 
-    is_valid_gh_repo_owner "$repo_owner"                                        || true
+    is_valid_gh_repo_owner "$repo_owner"                                                        || true
 
-    resolve_vm2_repos vm2_repos "$branches" "$branches"                         || exit_with_error $? "Failed to resolve the parent directory of all vm2 repositories (usually \$VM2_REPOS)."
+    resolve_vm2_repos vm2_repos "$branches" "$branches"                                         || exit_with_error $? "Failed to resolve the parent directory of all vm2 repositories (usually \$VM2_REPOS)."
 
     local _resolved
-    resolve_repo_root "$vm2_repos" "$repo_path" _resolved void                  || _rc=$?
+    resolve_repo_root "$vm2_repos" "$repo_path" _resolved void                                  || _rc=$?
     case "$_rc" in
         "$success" )
             ;; # all good!
@@ -277,34 +277,34 @@ function resolve_arguments()
                  "A new Git repository will be initialized in '$_resolved'."
             ;;
 
-        * )                                                                     exit_with_error "$_rc" "Failed to resolve the path of the target repository '$repo_path'."
+        * )                                                                                     exit_with_error "$_rc" "Failed to resolve the path of the target repository '$repo_path'."
             ;;
     esac
 
     repo_path=$_resolved
     repo_name=$(basename "$repo_path")
-    is_valid_gh_repo_name "$repo_name"                                          || true
+    is_valid_gh_repo_name "$repo_name"                                                          || true
 
     repo="$repo_owner/$repo_name"
 
     ci_yaml="$repo_path/.github/workflows/CI.yaml"
     trace "ci_yaml='$ci_yaml' from \$repo_path"
-    [[ -s "$ci_yaml" ]]                                                         || with_error _rc "$err_logic_error" "The specified path '$repo_path' is not a valid project/repository root (missing .github/workflows/CI.yaml)." \
-                                                                                                                     "Specify a valid path to the root of the project/repository as a positional parameter or use 'dotnet new vm2pkg <name>' to create a valid directory."
+    [[ -s "$ci_yaml" ]]                                                                         || with_error _rc "$err_logic_error" "The specified path '$repo_path' is not a valid project/repository root (missing .github/workflows/CI.yaml)." \
+                                                                                                                                     "Specify a valid path to the root of the project/repository as a positional parameter or use 'dotnet new vm2pkg <name>' to create a valid directory."
 
-    [[ -z $description ]] || is_valid_gh_repo_description "$description"        || true
+    [[ -z $description ]] || is_valid_gh_repo_description "$description"                        || true
 
-    is_valid_branch_name "$default_branch"                                      || true
+    is_valid_branch_name "$default_branch"                                                      || true
 
     visibility="${visibility,,}"
-    is_valid_gh_visibility "$visibility"                                        || true
+    is_valid_gh_visibility "$visibility"                                                        || true
 
     # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
     if $audit; then
-        ! $interactive_secrets && ! $interactive_vars                           || error "$err_logic_error" "Secrets and variables cannot be interactively set during audit." \
-                                                                                                            "Remove the '--interactive-secrets' and '--interactive-vars' options when running the script with '--audit'."
-        ! $purge_secrets && ! $purge_vars                                       || error "$err_logic_error" "Secrets and variables cannot be purged during audit." \
-                                                                                                            "Remove the '--purge-secrets' and '--purge-vars' options when running the script with '--audit'."
+        ! $interactive_secrets && ! $interactive_vars                                           || error "$err_logic_error" "Secrets and variables cannot be interactively set during audit." \
+                                                                                                                            "Remove the '--interactive-secrets' and '--interactive-vars' options when running the script with '--audit'."
+        ! $purge_secrets && ! $purge_vars                                                       || error "$err_logic_error" "Secrets and variables cannot be purged during audit." \
+                                                                                                                            "Remove the '--purge-secrets' and '--purge-vars' options when running the script with '--audit'."
     fi
 
     readonly vm2_repos

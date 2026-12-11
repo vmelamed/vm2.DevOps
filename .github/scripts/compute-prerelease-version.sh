@@ -51,7 +51,7 @@ git fetch --tags --force
 
 # detect if the head is already tagged
 head_tag=$(git tag --points-at HEAD)
-[[ -z $head_tag ]]                                                              || error "$err_tool_error" "The HEAD is already tagged with '$head_tag'. A prerelease requires at least one new commit on main."
+[[ -z $head_tag ]]                                                                              || error "$err_tool_error" "The HEAD is already tagged with '$head_tag'. A prerelease requires at least one new commit on main."
 
 latest_stable_tag=$(
     git tag --list "$minver_tag_prefix*" |

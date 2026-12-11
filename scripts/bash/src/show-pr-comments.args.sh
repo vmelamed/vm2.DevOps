@@ -62,7 +62,7 @@ function parse_arguments()
 
         case "${_option,,}" in
             -r|--repo )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for $_option"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 repo="$1"; shift
                 ;;
 
@@ -71,12 +71,12 @@ function parse_arguments()
                 ;;
 
             -i|--interval )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for $_option"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 interval="$1"; shift
                 ;;
 
             -t|--timeout )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for $_option"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 timeout="$1"; shift
                 ;;
 
@@ -90,7 +90,7 @@ function parse_arguments()
             -* ) usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
-            * ) ! $_option_set                                                  || usage "$err_too_many_arguments" "Too many positional arguments: $_option"
+            * ) ! $_option_set                                                                  || usage "$err_too_many_arguments" "Too many positional arguments: $_option"
                 pr_number="$_option"
                 _option_set=true
                 ;;
@@ -102,8 +102,8 @@ function parse_arguments()
 
 function verify_environment()
 {
-    verify_git                                                                  || true
-    verify_gh                                                                   || true
+    verify_git                                                                                  || true
+    verify_gh                                                                                   || true
     return "$success"
 }
 
@@ -117,23 +117,23 @@ declare -r __owner_repo_regex="^[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu
 #-----------------------------------------------------------------------------------------------
 function resolve_arguments()
 {
-    [[ -z $pr_number ]] || is_natural "$pr_number"                              || error "$err_argument_value" "The pull request number must be a positive integer (provided '$pr_number')."
-    [[ -z $repo || $repo =~ $__owner_repo_regex ]]                              || error "$err_argument_value" "The repository must be given as 'owner/repo' (provided '$repo')."
-    [[ -z $repo || -n $pr_number ]]                                             || error "$err_missing_argument" "With '--repo', the pull request number is required: the current branch belongs to the current directory's repository."
-    is_natural "$interval"                                                      || error "$err_argument_value" "The interval must be a positive number of seconds (provided '$interval')."
-    is_natural "$timeout"                                                       || error "$err_argument_value" "The timeout must be a positive number of seconds (provided '$timeout')."
-                                                                                exit_if_has_errors # circuit breaker: resolving the values below needs valid environment and arguments above
+    [[ -z $pr_number ]] || is_natural "$pr_number"                                              || error "$err_argument_value" "The pull request number must be a positive integer (provided '$pr_number')."
+    [[ -z $repo || $repo =~ $__owner_repo_regex ]]                                              || error "$err_argument_value" "The repository must be given as 'owner/repo' (provided '$repo')."
+    [[ -z $repo || -n $pr_number ]]                                                             || error "$err_missing_argument" "With '--repo', the pull request number is required: the current branch belongs to the current directory's repository."
+    is_natural "$interval"                                                                      || error "$err_argument_value" "The interval must be a positive number of seconds (provided '$interval')."
+    is_natural "$timeout"                                                                       || error "$err_argument_value" "The timeout must be a positive number of seconds (provided '$timeout')."
+                                                                                                exit_if_has_errors # circuit breaker: resolving the values below needs valid environment and arguments above
 
     # resolve what was omitted: the current directory's repository, the current branch's pull request
     [[ -n $repo ]] || repo=$(execute_with_retry --query --classify gh_failure \
                                 gh repo view \
                                 --json nameWithOwner \
-                                --jq .nameWithOwner 2>"$noise_sink")            || error "$err_not_found" "The current directory is not in a GitHub repository; use '--repo <owner/repo>'."
+                                --jq .nameWithOwner 2>"$noise_sink")                            || error "$err_not_found" "The current directory is not in a GitHub repository; use '--repo <owner/repo>'."
     [[ -n $pr_number || -z $repo ]] || pr_number=$(execute_with_retry --query --classify gh_failure \
                                                         gh pr view \
                                                             --json number \
                                                             --jq .number 2>"$noise_sink") \
-                                                                                || error "$err_not_found" "The current branch has no pull request; give the pull request number."
+                                                                                                || error "$err_not_found" "The current branch has no pull request; give the pull request number."
 
     readonly pr_number
     readonly repo

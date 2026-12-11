@@ -84,7 +84,7 @@ function configure_default_repo_settings()
 
     local _result
     _result=$(execute_with_retry --query --classify gh_failure \
-                  gh api "$path_repo" -q "$jq_entries" 2>"$noise_sink")         || {
+                  gh api "$path_repo" -q "$jq_entries" 2>"$noise_sink")                         || {
                                                                                         with_error _rc "$err_tool_error" "Retrieving the current repo settings failed."
                                                                                         return "$_rc"
                                                                                    }
@@ -117,7 +117,7 @@ function configure_default_repo_settings()
         # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
         execute_with_retry --quiet --classify gh_failure \
             gh api -X PATCH "$path_repo" "${_rs[@]}" 2>"$noise_sink" &&
-            info "...repository settings configured." ||                        warning "Failed to configure the repository settings." "Run the script with '--verbose' for the details."
+            info "...repository settings configured." ||                                        warning "Failed to configure the repository settings." "Run the script with '--verbose' for the details."
     else
         info "...repository settings configured."
     fi
@@ -145,7 +145,7 @@ function configure_actions_permissions()
     local _result
     local -i _rc=$success
     _result=$(execute_with_retry --query --classify gh_failure \
-                  gh api "$path_permissions" -q "$jq_entries" 2>"$noise_sink")  || {
+                  gh api "$path_permissions" -q "$jq_entries" 2>"$noise_sink")                  || {
                                                                                         with_error _rc "$err_tool_error" "Retrieving the current repo permissions failed."
                                                                                         return "$_rc"
                                                                                     }
@@ -175,8 +175,8 @@ function configure_actions_permissions()
         # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
         execute_with_retry --quiet --classify gh_failure \
             gh api -X PUT "$path_permissions" -H "Accept: application/vnd.github+json" "${_rs[@]}" 2>"$noise_sink" &&
-            info "...actions workflow permissions configured."                  || warning "Failed to configure the Actions workflow permissions." \
-                                                                                           "Run the script with '--verbose' for the details."
+            info "...actions workflow permissions configured."                                  || warning "Failed to configure the Actions workflow permissions." \
+                                                                                                           "Run the script with '--verbose' for the details."
     else
         info "...actions workflow permissions configured."
     fi
@@ -213,9 +213,9 @@ function configure_actions_permissions()
 # shellcheck disable=SC2178 # Variable was used as an array but is now assigned a string.
 function configure_variables()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the GitHub application being configured, e.g. actions."
-    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_vars[@]}"                        || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the application name, to be one of: $gh_apps_with_vars_str (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the GitHub application being configured, e.g. actions."
+    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_vars[@]}"                                        || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the application name, to be one of: $gh_apps_with_vars_str (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _app=${1,,}
     local -i _rc=$success
@@ -229,7 +229,7 @@ function configure_variables()
 
     # Nothing to reconcile and nothing to purge -- skip the API call entirely rather than fetch
     # the app's current variables just to discover there's nothing to do with them.
-    (( ${#_vars_defaults[@]} > 0 )) || $purge_vars                              || return "$success"
+    (( ${#_vars_defaults[@]} > 0 )) || $purge_vars                                              || return "$success"
 
     info "Configuring GitHub ${_app^} variables..."
 
@@ -239,7 +239,7 @@ function configure_variables()
     local _result
     _result=$(execute_with_retry --query --classify gh_failure \
                   gh api --paginate "$path_repo/$_app/variables" -q "$jq_vars" 2>"$noise_sink") \
-                                                                                ||  {
+                                                                                                ||  {
                                                                                         with_error _rc "$err_tool_error" "Retrieving the current repo variables failed."
                                                                                         return "$_rc"
                                                                                     }
@@ -404,9 +404,9 @@ function configure_variables()
 #-----------------------------------------------------------------------------------------------
 function configure_secrets()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the application name."
-    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_secrets[@]}"                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the application name, to be one of: ${gh_apps_with_secrets[*]} (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the application name."
+    [[ ! -v 1 ]] || is_in "$1" "${gh_apps_with_secrets[@]}"                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the application name, to be one of: ${gh_apps_with_secrets[*]} (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _app=${1,,}
 
@@ -419,24 +419,24 @@ function configure_secrets()
 
     # Nothing to reconcile and nothing to purge -- skip the API call entirely rather than fetch
     # the app's current secrets just to discover there's nothing to do with them.
-    (( ${#_secrets_defaults[@]} > 0 )) || $purge_secrets                        || return "$success"
+    (( ${#_secrets_defaults[@]} > 0 )) || $purge_secrets                                        || return "$success"
 
     info "Configuring ${_app^} secrets..."
 
     local -i _rc=$success
     local _temp
-    _temp=$(mktemp)                                                             || with_error _rc "$err_io_failure" "  Failed to create a temporary file."
+    _temp=$(mktemp)                                                                             || with_error _rc "$err_io_failure" "  Failed to create a temporary file."
 
     ((_rc!=success))      || execute_with_retry --query --classify gh_failure \
                                 gh api --paginate "$path_repo/$_app/secrets" -q "$jq_secret_names" > "$_temp" \
-                                                                                || with_error _rc $? "  Failed to retrieve the list of secrets for the GitHub application '$_app' in repository '$repo'."
+                                                                                                || with_error _rc $? "  Failed to retrieve the list of secrets for the GitHub application '$_app' in repository '$repo'."
 
     local -a _current
 
-    ((_rc!=success))      || readarray -t _current < "$_temp"                   || with_error _rc "$err_tool_error" "  Failed to read the list of secrets for the GitHub application '$_app' in repository '$repo'."
+    ((_rc!=success))      || readarray -t _current < "$_temp"                                   || with_error _rc "$err_tool_error" "  Failed to read the list of secrets for the GitHub application '$_app' in repository '$repo'."
     rm -f "$_temp"
 
-    ((_rc==success))                                                            || return "$_rc"
+    ((_rc==success))                                                                            || return "$_rc"
 
     local _secret _value _exists _default # about the current secret
     local -i _skipped=0 _set_new=0 _need_new=0 _ignored=0 _deleted=0 # summary variables
@@ -655,17 +655,17 @@ JSON
 #-----------------------------------------------------------------------------------------------
 function initialize_branch_protection_rs_id()
 {
-    [[ -n $branch_protection_rs_name ]]                                         || bug "$err_logic_error" "${FUNCNAME[0]}() requires the variable 'branch_protection_rs_name' to be set."
-    [[ -n $path_rulesets ]]                                                     || bug "$err_logic_error" "${FUNCNAME[0]}() requires the variable 'path_rulesets' to be set: call initialize_gh_paths() first."
-                                                                                exit_if_has_bugs
+    [[ -n $branch_protection_rs_name ]]                                                         || bug "$err_logic_error" "${FUNCNAME[0]}() requires the variable 'branch_protection_rs_name' to be set."
+    [[ -n $path_rulesets ]]                                                                     || bug "$err_logic_error" "${FUNCNAME[0]}() requires the variable 'path_rulesets' to be set: call initialize_gh_paths() first."
+                                                                                                exit_if_has_bugs
 
     # branch_protection_rs_id is not 0 - already initialized
-    (( branch_protection_rs_id <= 0 ))                                          || return "$success"
+    (( branch_protection_rs_id <= 0 ))                                                          || return "$success"
 
     # try to get the branch_protection_rs_id
     branch_protection_rs_id=$(execute_with_retry --query --classify gh_failure \
                                 gh api --paginate "$path_rulesets" -q "$jq_ruleset_id" 2>"$noise_sink") \
-                                                                                || return "$?"
+                                                                                                || return "$?"
 
     if (( branch_protection_rs_id > 0 )); then
         trace "Initialized main protection ruleset ID: $branch_protection_rs_id"

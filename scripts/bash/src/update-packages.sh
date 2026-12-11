@@ -99,7 +99,7 @@ fi
 {
     echo "# Update Packages Summary"
     echo
-} > "$summary_file"                                                             || exit_with_error "$err_invalid_file" "Failed to write to the summary file '$summary_file'."
+} > "$summary_file"                                                                             || exit_with_error "$err_invalid_file" "Failed to write to the summary file '$summary_file'."
 
 declare new_branch
 new_branch="deps/update-packages-$(date +%Y-%m-%d-%H-%M-%S)"
@@ -155,7 +155,7 @@ if $include_sot_repo; then
         info "Running: $diff_shared_script ${diff_shared_args[*]}"
 
         fanout_0=$(now_us)
-        "$diff_shared_script" "${diff_shared_args[@]}"                          || error "$err_tool_error" "diff-shared.sh failed while copying the shared block to the repositories."
+        "$diff_shared_script" "${diff_shared_args[@]}"                                          || error "$err_tool_error" "diff-shared.sh failed while copying the shared block to the repositories."
         fanout_1=$(now_us)
         fanout_us=$(( fanout_1 - fanout_0 ))
     fi
@@ -179,11 +179,11 @@ lock_0=$(now_us)
 for repo in "${!target_repos[@]}"; do
     [[ ${modes[$repo]} == skip ]] && continue
     info "  $repo: running dotnet restore --force-evaluate..."
-    refresh_lock_files "${target_repos[$repo]}"                                 || error "$err_tool_error" "Failed to regenerate packages.lock.json in '$repo'."
+    refresh_lock_files "${target_repos[$repo]}"                                                 || error "$err_tool_error" "Failed to regenerate packages.lock.json in '$repo'."
 done
 lock_1=$(now_us)
 lock_us=$(( lock_1 - lock_0 ))
-                                                                                exit_if_has_errors false
+                                                                                                exit_if_has_errors false
 
 # only 'publish' repositories are committed, pushed, and get a pull request
 (( publish_count > 0 )) && info "Committing, pushing, and opening pull requests for $publish_count repositor$([[ $publish_count == 1 ]] && echo y || echo ies)..."
@@ -212,7 +212,7 @@ for repo in "${!target_repos[@]}"; do
         continue
     fi
 
-    execute --quiet git -C "$repo_path" push --quiet -u origin "$new_branch"    ||  {
+    execute --quiet git -C "$repo_path" push --quiet -u origin "$new_branch"                    ||  {
                                                                                         error "$err_tool_error" "Failed to push '$new_branch' in '$repo'."
                                                                                         continue
                                                                                     }
@@ -228,7 +228,7 @@ for repo in "${!target_repos[@]}"; do
 done
 commit_1=$(now_us)
 commit_us=$(( commit_1 - commit_0 ))
-                                                                                exit_if_has_errors false
+                                                                                                exit_if_has_errors false
 
 for w in "${warnings[@]}"; do
     warning "$w"
@@ -309,4 +309,4 @@ trace "  lock refresh          $(ms "$lock_us")  (of which dotnet restore: $(ms 
 trace "  commit and push       $(ms "${commit_us:-0}")"
 trace "  package searches      $search_count calls, $(ms "$search_us") total"
 
-                                                                                exit_if_has_errors
+                                                                                                exit_if_has_errors

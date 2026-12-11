@@ -61,8 +61,8 @@ declare usage_requested=""
 #-----------------------------------------------------------------------------------------------
 function get_common_arg()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the command-line argument to process."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the command-line argument to process."
+                                                                                                exit_if_has_bugs
 
     # the calling scripts should not use any of the common arguments options:
     # -h|-\?|-v|-q|-x|-y|-gr|-md|--help|--verbose|--quiet|--trace|--dry-run|--graphical|--markdown
@@ -219,9 +219,9 @@ Common environment variables:
 #-----------------------------------------------------------------------------------------------
 function assert_usage_text_args()
 {
-    (( $# ==1 ))                                                                || bug "$err_invalid_arguments" "${FUNCNAME[1]}() requires 1 argument (provided $#): a boolean, whether to display the long or short usage text."
-    [[ ! -v 1 ]] || is_boolean "$1"                                             || bug "$err_argument_type" "${FUNCNAME[1]}() requires argument 1, whether to display the long or short usage text, to be 'true' or 'false' (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# ==1 ))                                                                                || bug "$err_invalid_arguments" "${FUNCNAME[1]}() requires 1 argument (provided $#): a boolean, whether to display the long or short usage text."
+    [[ ! -v 1 ]] || is_boolean "$1"                                                             || bug "$err_argument_type" "${FUNCNAME[1]}() requires argument 1, whether to display the long or short usage text, to be 'true' or 'false' (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 }
 
 #-----------------------------------------------------------------------------------------------

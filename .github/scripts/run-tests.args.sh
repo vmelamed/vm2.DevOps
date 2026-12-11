@@ -57,7 +57,7 @@ function parse_arguments()
         case "${_option,,}" in
             # get the arguments specific to this script
             --min-coverage-pct|-min )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 min_coverage_pct=$1
                 shift
                 ;;
@@ -76,7 +76,7 @@ function parse_arguments()
             -*) usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
-            * ) ! $_positional_arg_set                                          || usage "$err_too_many_arguments" "Multiple test projects specified: $_option"
+            * ) ! $_positional_arg_set                                                          || usage "$err_too_many_arguments" "Multiple test projects specified: $_option"
                 test_project="$_option"
                 _positional_arg_set=true
                 ;;
@@ -88,7 +88,7 @@ function parse_arguments()
 
 function verify_environment
 {
-    verify_dotnet                                                               || true
+    verify_dotnet                                                                               || true
 
     return "$success"
 }
@@ -97,8 +97,8 @@ function resolve_arguments()
 {
     # validate the values of the variables common for many vm2.DevOps scripts,
     # usually set from CLI arguments, environment variables, or defaults
-    is_safe_existing_file "$test_project"                                       || true
-    [[ $test_project == *.csproj ]]                                             || error "$err_argument_value" "The script '${script_name}' accepts only project files (*.csproj) - not solutions (*.sln or *.slnx)."
+    is_safe_existing_file "$test_project"                                                       || true
+    [[ $test_project == *.csproj ]]                                                             || error "$err_argument_value" "The script '${script_name}' accepts only project files (*.csproj) - not solutions (*.sln or *.slnx)."
     sanitize_common_dotnet_args "$test_project"
 
     # Unless MIN_BRANCH_COVERAGE_PCT or MIN_METHOD_COVERAGE_PCT is set, derive it from the line coverage. Derive only from a
@@ -108,8 +108,8 @@ function resolve_arguments()
         else
             min_branch_coverage_pct=${MIN_BRANCH_COVERAGE_PCT:-$((min_coverage_pct - 5))}
             min_method_coverage_pct=${MIN_METHOD_COVERAGE_PCT:-$min_coverage_pct}
-            is_valid_min_coverage_pct "$min_branch_coverage_pct"                || true
-            is_valid_min_coverage_pct "$min_method_coverage_pct"                || true
+            is_valid_min_coverage_pct "$min_branch_coverage_pct"                                || true
+            is_valid_min_coverage_pct "$min_method_coverage_pct"                                || true
         fi
     fi
 

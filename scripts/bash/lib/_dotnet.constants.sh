@@ -99,7 +99,7 @@ function dotnet_error_message()
     ((_rc==success)) || exit "$_rc";
 
     local -i _rc=$1
-    [[ -v dotnet_err_messages[$_rc] ]]                                          || _rc=$dotnet_err_unknown
+    [[ -v dotnet_err_messages[$_rc] ]]                                                          || _rc=$dotnet_err_unknown
 
     printf "Dotnet %s (%d): %s" "${dotnet_err_names[$_rc]}" "$1" "${dotnet_err_messages[$_rc]}"
 }

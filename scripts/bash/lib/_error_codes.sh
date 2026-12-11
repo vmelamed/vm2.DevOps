@@ -344,12 +344,12 @@ declare -rA __http_status_error_codes=(
 #-----------------------------------------------------------------------------------------------
 function http_status_to_error_code()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - the HTTP status code" \
-                                                                                                                "  - the name of the variable that receives the vm2 code"
-    [[ ! -v 1 || $1 =~ ^[1-5][0-9]{2}$ ]]                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be an HTTP status code [100, 599] (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the vm2 code (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the HTTP status code" \
+                                                                                                                                "  - the name of the variable that receives the vm2 code"
+    [[ ! -v 1 || $1 =~ ^[1-5][0-9]{2}$ ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be an HTTP status code [100, 599] (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the vm2 code (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __http_error_code=$2
     __http_error_code=${__http_status_error_codes[$1]:-$err_tool_error}

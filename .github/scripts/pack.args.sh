@@ -58,13 +58,13 @@ function parse_arguments()
         case "${_option,,}" in
             # get the arguments specific to this script
             --reason|-r )
-                (( $# > 0 ))                                                    || usage "$err_missing_argument" "Missing value for ${_option,,}"
+                (( $# > 0 ))                                                                    || usage "$err_missing_argument" "Missing value for ${_option,,}"
                 reason="$1"
                 shift
                 ;;
 
             --build|-b )
-                (( $# > 0 ))                                                    || usage "$err_missing_argument" "Missing boolean value for ${_option,,}"
+                (( $# > 0 ))                                                                    || usage "$err_missing_argument" "Missing boolean value for ${_option,,}"
                 build="$1"
                 shift
                 ;;
@@ -83,7 +83,7 @@ function parse_arguments()
             -*) usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
-            * ) ! $_positional_arg_set                                          || usage "$err_too_many_arguments" "Multiple package projects specified: $_option"
+            * ) ! $_positional_arg_set                                                          || usage "$err_too_many_arguments" "Multiple package projects specified: $_option"
                 package_project="$_option"
                 _positional_arg_set=true
                 ;;
@@ -95,7 +95,7 @@ function parse_arguments()
 
 function verify_environment
 {
-    verify_dotnet                                                               || true
+    verify_dotnet                                                                               || true
 
     return "$success"
 }
@@ -105,10 +105,10 @@ function resolve_arguments()
     package_project=${package_project:-}
     # validate the values of the variables common for many vm2.DevOps scripts,
     # usually set from CLI arguments, environment variables, or defaults
-    is_safe_existing_file "$package_project"                                    || true
-    [[ $package_project == *.csproj ]]                                          || error "$err_argument_value" "The script '${script_name}' accepts only project files (*.csproj) - not solutions (*.sln or *.slnx)."
-    is_valid_boolean "$build"                                                   || true
-    is_safe_gh_reason "$reason"                                                 || true
+    is_safe_existing_file "$package_project"                                                    || true
+    [[ $package_project == *.csproj ]]                                                          || error "$err_argument_value" "The script '${script_name}' accepts only project files (*.csproj) - not solutions (*.sln or *.slnx)."
+    is_valid_boolean "$build"                                                                   || true
+    is_safe_gh_reason "$reason"                                                                 || true
     sanitize_common_dotnet_args "$package_project"
 
     readonly package_project

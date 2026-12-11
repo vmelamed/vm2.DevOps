@@ -48,9 +48,9 @@ function parse_arguments()
             continue
         }
 
-        [[ "$_option" != -* ]]                                                  || usage "$err_unknown_argument" "Unknown argument: $_option"
+        [[ "$_option" != -* ]]                                                                  || usage "$err_unknown_argument" "Unknown argument: $_option"
 
-        ! $_positional_arg_set                                                  || usage "$err_too_many_arguments" "Multiple build projects specified: $_option"
+        ! $_positional_arg_set                                                                  || usage "$err_too_many_arguments" "Multiple build projects specified: $_option"
         build_project="$_option"
         _positional_arg_set=true
     done
@@ -60,7 +60,7 @@ function parse_arguments()
 
 function verify_environment
 {
-    verify_dotnet                                                               || true
+    verify_dotnet                                                                               || true
 
     return "$success"
 }
@@ -81,13 +81,13 @@ function resolve_arguments()
 
         end_scope
 
-        (( ${#_projects[@]} > 0 ))                                              || error "$err_not_found" "No build project (*.slnx, *.sln, *.csproj) was specified or found in the current directory."
+        (( ${#_projects[@]} > 0 ))                                                              || error "$err_not_found" "No build project (*.slnx, *.sln, *.csproj) was specified or found in the current directory."
         build_project=${_projects[0]:-}
-        (( ${#_projects[@]} == 1 ))                                             || warning "Multiple projects found: (${_projects[*]}), using the first one: '$build_project'."
+        (( ${#_projects[@]} == 1 ))                                                             || warning "Multiple projects found: (${_projects[*]}), using the first one: '$build_project'."
         trace "Auto-detected build project: $build_project"
     fi
 
-    is_safe_path "$build_project"                                               || true
+    is_safe_path "$build_project"                                                               || true
     sanitize_common_dotnet_args "$build_project"
 
     readonly build_project

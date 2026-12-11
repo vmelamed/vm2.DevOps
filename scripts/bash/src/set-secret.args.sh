@@ -47,17 +47,17 @@ function parse_arguments()
 
         case "${_option,,}" in
             -o|--repo-owner )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for $_option"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 repo_owner="$1"; shift
                 ;;
 
             -a|--app )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for $_option"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 app="$1"; shift
                 ;;
 
             -n|--secret-name )
-                (( $# >= 1 ))                                                   || usage "$err_missing_argument" "Missing value for $_option"
+                (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 secret_name="$1"; shift
                 ;;
 
@@ -70,7 +70,7 @@ function parse_arguments()
             -*)                                                                    usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
-            * ) ! $_option_set                                                  || usage "$err_too_many_arguments" "Too many positional arguments (secret name): $_option"
+            * ) ! $_option_set                                                                  || usage "$err_too_many_arguments" "Too many positional arguments (secret name): $_option"
                 secret_name="$_option"
                 _option_set=true
                 ;;
@@ -82,8 +82,8 @@ function parse_arguments()
 
 function verify_environment()
 {
-    verify_git                                                                  || true
-    verify_gh                                                                   || true
+    verify_git                                                                                  || true
+    verify_gh                                                                                   || true
 
     return "$success"
 }
@@ -93,9 +93,9 @@ function resolve_arguments()
     app=${app:-$default_app}
     repo_owner=${repo_owner:-$default_repo_owner}
 
-    is_valid_gh_repo_owner "$repo_owner"                                        || true
-    is_in_i "$app" "${gh_apps_with_secrets[@]}"                                 || error "$err_argument_value" "Invalid app '$app': use one of: ${gh_apps_with_secrets[*]}."
-    is_valid_gh_secret_name "$secret_name"                                      || true
+    is_valid_gh_repo_owner "$repo_owner"                                                        || true
+    is_in_i "$app" "${gh_apps_with_secrets[@]}"                                                 || error "$err_argument_value" "Invalid app '$app': use one of: ${gh_apps_with_secrets[*]}."
+    is_valid_gh_secret_name "$secret_name"                                                      || true
 
     readonly repo_owner
     readonly app

@@ -44,9 +44,9 @@ function parse_arguments()
             continue
         }
 
-        [[ "$_option" != -* ]]                                                  || usage "$err_unknown_argument" "Unknown argument: $_option"
+        [[ "$_option" != -* ]]                                                                  || usage "$err_unknown_argument" "Unknown argument: $_option"
 
-        ! $_positional_arg_set                                                  || usage "$err_too_many_arguments" "Multiple benchmark projects specified: $_option"
+        ! $_positional_arg_set                                                                  || usage "$err_too_many_arguments" "Multiple benchmark projects specified: $_option"
         benchmark_project="$_option"
         _positional_arg_set=true
     done
@@ -56,15 +56,15 @@ function parse_arguments()
 
 function verify_environment
 {
-    verify_dotnet                                                               || true
+    verify_dotnet                                                                               || true
 
     return "$success"
 }
 
 function resolve_arguments()
 {
-    is_safe_existing_path "$benchmark_project"                                  || true
-    [[ $benchmark_project == *.csproj ]]                                        || error "$err_argument_value" "The script '${script_name}' accepts only project files (*.csproj) - not solutions (*.sln or *.slnx)."
+    is_safe_existing_path "$benchmark_project"                                                  || true
+    [[ $benchmark_project == *.csproj ]]                                                        || error "$err_argument_value" "The script '${script_name}' accepts only project files (*.csproj) - not solutions (*.sln or *.slnx)."
     sanitize_common_dotnet_args "$benchmark_project"
 
     readonly benchmark_project

@@ -304,9 +304,9 @@ function has_errors()
 #-----------------------------------------------------------------------------------------------
 function get_last_error()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of a variable to receive the last error code."
-    [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the last error code (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of a variable to receive the last error code."
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the last error code (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __error=$1
 
@@ -343,9 +343,9 @@ function get_errors()
 #-----------------------------------------------------------------------------------------------
 function set_errors()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the new value for the global error counter."
-    [[ ! -v 1 ]] || is_non_negative "$1"                                        || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 1 to be provided as a non-negative integer: the new value for the global error counter (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the new value for the global error counter."
+    [[ ! -v 1 ]] || is_non_negative "$1"                                                        || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 1 to be provided as a non-negative integer: the new value for the global error counter (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     __errors=$1
     (( __errors == 0 || __last_error != 0 )) || __last_error=$failure # unspecified error
@@ -379,10 +379,10 @@ function reset_errors()
 #-----------------------------------------------------------------------------------------------
 function exit_if_has_errors()
 {
-    has_errors                                                                  || return "$success"
+    has_errors                                                                                  || return "$success"
 
     local -i _depth=${#FUNCNAME[@]}
-    (( __errors_min_depth >= _depth ))                                          || return "$success" # not mine to report -- defer to the ancestor whose validation block is still open
+    (( __errors_min_depth >= _depth ))                                                          || return "$success" # not mine to report -- defer to the ancestor whose validation block is still open
 
     local _display_usage=true
     [[ -v 1 ]] && is_boolean "$1" && _display_usage="$1"
@@ -398,7 +398,7 @@ function exit_if_has_errors()
     __errors_min_depth=0
 
     # exits with error message, code, and usage, if $_display_usage is true
-    ! $_display_usage                                                           || usage "$_ec" "$_errors error(s) encountered. Fix the above issues and try again." -ns
+    ! $_display_usage                                                                           || usage "$_ec" "$_errors error(s) encountered. Fix the above issues and try again." -ns
 
     # otherwise, report the error and exit immediately
     exit_with_error "$_ec" "$_errors error(s) encountered. Fix the above issues and try again. Exiting the script immediately..." -ns
@@ -477,10 +477,10 @@ function has_bugs()
 #-----------------------------------------------------------------------------------------------
 function exit_if_has_bugs()
 {
-    has_bugs                                                                    || return "$success"
+    has_bugs                                                                                    || return "$success"
 
     local -i _depth=${#FUNCNAME[@]}
-    (( __bugs_min_depth >= _depth ))                                            || return "$success" # not mine to report -- defer to the ancestor whose validation block is still open
+    (( __bugs_min_depth >= _depth ))                                                            || return "$success" # not mine to report -- defer to the ancestor whose validation block is still open
 
     local -i _bugs=$__bugs
     local -i _ec

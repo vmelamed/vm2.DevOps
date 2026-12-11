@@ -83,19 +83,19 @@ declare -xar repo_state_keys=(
 #-----------------------------------------------------------------------------------------------
 function is_repo_state_initialized()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): nameref: the name of an associative array variable - to receive the initialized GitHub repo state."
-    [[ ! -v 1 ]] || is_associative_array "$1"                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): nameref: the name of an associative array variable - to receive the initialized GitHub repo state."
+    [[ ! -v 1 ]] || is_associative_array "$1"                                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     # shellcheck disable=SC2178 # Warning: Variable was used as an array but is now assigned a string.
     local -n __state=$1
 
-    (( ${#__state[@]} >= "${#repo_state_keys[@]}" ))                            || return "$negative"
+    (( ${#__state[@]} >= "${#repo_state_keys[@]}" ))                                            || return "$negative"
 
     local _key
 
     for _key in "${repo_state_keys[@]}"; do
-        [[ -v __state[$_key] ]]                                                 || return "$negative"
+        [[ -v __state[$_key] ]]                                                                 || return "$negative"
     done
 
     return "$positive"
@@ -114,9 +114,9 @@ function is_repo_state_initialized()
 #-----------------------------------------------------------------------------------------------
 function initialize_repo_state()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): nameref: the name of an associative array variable - to receive the initialized GitHub repo state."
-    [[ ! -v 1 ]] || { is_associative_array "$1" && is_mutable "$1"; }           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable associative array for the repository state (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): nameref: the name of an associative array variable - to receive the initialized GitHub repo state."
+    [[ ! -v 1 ]] || { is_associative_array "$1" && is_mutable "$1"; }                           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable associative array for the repository state (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     # shellcheck disable=SC2178 # Warning: Variable was used as an array but is now assigned a string.
     local -n __state=$1
@@ -153,12 +153,12 @@ declare -r jq_gh_repo_state="{
 #-----------------------------------------------------------------------------------------------
 function get_gh_repo_state()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - repo: the full name of the repository (<repo owner>/<repo name>)" \
-                                                                                                                "  - nameref: the name of an associative array variable - to receive the GitHub repo state"
-    [[ ! -v 1 ]] || is_gh_repo_full_name "$1"                                   || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a full name (<repo owner>/<repo name>) of a GitHub repository (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || { is_repo_state_initialized "$2" && is_mutable "$2"; }      || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name an initialized, writable associative array for the repository state (provided '${2-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - repo: the full name of the repository (<repo owner>/<repo name>)" \
+                                                                                                                                "  - nameref: the name of an associative array variable - to receive the GitHub repo state"
+    [[ ! -v 1 ]] || is_gh_repo_full_name "$1"                                                   || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a full name (<repo owner>/<repo name>) of a GitHub repository (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || { is_repo_state_initialized "$2" && is_mutable "$2"; }                      || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name an initialized, writable associative array for the repository state (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local _repo_full_name=$1
     local -n __gh_state=$2
@@ -167,7 +167,7 @@ function get_gh_repo_state()
     local _query_result
     _query_result=$(execute_with_retry --query --classify gh_failure \
                         gh api --paginate "repos/$_repo_full_name" -q "$jq_gh_repo_state") \
-                                                                                || with_error _rc "$err_tool_error" "Failed to get the status of the repository '$_repo_full_name' from GitHub."
+                                                                                                || with_error _rc "$err_tool_error" "Failed to get the status of the repository '$_repo_full_name' from GitHub."
 
     ((_rc!=success)) || {
                                 local _k _v
@@ -216,14 +216,14 @@ declare -xri url_name=9
 #-----------------------------------------------------------------------------------------------
 function get_repo_state()
 {
-    (( $# == 2 || $# == 3 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 or 3 arguments (provided $#):" \
-                                                                                                                "  - the existing path to the root of the git repo working tree" \
-                                                                                                                "  - nameref: the name of an associative array variable - to receive the repo state" \
-                                                                                                                "  - full_info - if false, only retrieve the local Git repository state without trying to get GitHub API data (optional, default: true)"
-    [[ ! -v 1 || -d $1 ]]                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be the existing root directory of the Git working tree (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || { is_associative_array "$2" && is_mutable "$2"; }           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable associative array for the repository state (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_boolean "$3"                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires optional argument 3, the full-information flag, to be 'true' or 'false' (provided '${3-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 2 || $# == 3 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 or 3 arguments (provided $#):" \
+                                                                                                                                "  - the existing path to the root of the git repo working tree" \
+                                                                                                                                "  - nameref: the name of an associative array variable - to receive the repo state" \
+                                                                                                                                "  - full_info - if false, only retrieve the local Git repository state without trying to get GitHub API data (optional, default: true)"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be the existing root directory of the Git working tree (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || { is_associative_array "$2" && is_mutable "$2"; }                           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable associative array for the repository state (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_boolean "$3"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires optional argument 3, the full-information flag, to be 'true' or 'false' (provided '${3-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -i _rc="$success"
     local _root=$1
@@ -237,19 +237,19 @@ function get_repo_state()
 
     local _root_dir
 
-    _root_dir=$(git -C "$_root" rev-parse --show-toplevel 2>"$noise_sink")      || return "$success" # no local git repo
+    _root_dir=$(git -C "$_root" rev-parse --show-toplevel 2>"$noise_sink")                      || return "$success" # no local git repo
     __repo_state["$key_git_root"]=$_root_dir
 
     local _url
 
-    _url=$(git -C "$_root" remote get-url origin 2>"$noise_sink")               || return "$success" # no remote URL origin
-    [[ -n $_url && $_url =~ $github_url_regex ]]                                || return "$success" # origin remote is not a GitHub URL
+    _url=$(git -C "$_root" remote get-url origin 2>"$noise_sink")                               || return "$success" # no remote URL origin
+    [[ -n $_url && $_url =~ $github_url_regex ]]                                                || return "$success" # origin remote is not a GitHub URL
 
     local _owner="${BASH_REMATCH[$url_owner]}"
     local _name="${BASH_REMATCH[$url_name]}"
     _name=${_name%.git} # strip off the .git suffix!
 
-    [[ "$_name" == "$(basename "$_root_dir")" ]]                                || with_error _rc "$err_root_not_repo_name" "The root directory name '$(basename "$_root_dir")' does not match the repository name '$_name'."
+    [[ "$_name" == "$(basename "$_root_dir")" ]]                                                || with_error _rc "$err_root_not_repo_name" "The root directory name '$(basename "$_root_dir")' does not match the repository name '$_name'."
 
     # never store credentials: drop the userinfo of an HTTP(S) URL, which may hold a token (e.g. https://ghp_…@github.com/…)
     [[ $_url =~ ^(https?://)[^/@]+@(.*)$ ]] && _url="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
@@ -261,16 +261,16 @@ function get_repo_state()
     __repo_state["$key_name"]=$_name
     __repo_state["$key_gh_full_name"]=$_repo_full_name
 
-    $_full_info                                                                 || return "$_rc" # caller does not want full info - return with what we have from git, without trying to get GitHub API data
+    $_full_info                                                                                 || return "$_rc" # caller does not want full info - return with what we have from git, without trying to get GitHub API data
 
-    get_gh_repo_state "$_repo_full_name" "$_repo_state_var_name"                || return $?
+    get_gh_repo_state "$_repo_full_name" "$_repo_state_var_name"                                || return $?
 
     # make sure all is kosher: the names we've got from Git should match the names from GitHub:
     [[
         $_owner          == "${__repo_state["$key_owner"]}" &&
         $_name           == "${__repo_state["$key_name"]}"  &&
         $_repo_full_name == "${__repo_state["$key_gh_full_name"]}"
-    ]]                                                                          || with_error _rc "$err_logic_error" "The properties of the repository '$_name' in the local repository do not match the properties on GitHub."
+    ]]                                                                                          || with_error _rc "$err_logic_error" "The properties of the repository '$_name' in the local repository do not match the properties on GitHub."
 
     return "$_rc"
 }
@@ -286,9 +286,9 @@ function get_repo_state()
 #-----------------------------------------------------------------------------------------------
 function has_local_repo()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
-    [[ ! -v 1 ]] || is_associative_array "$1"                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
+    [[ ! -v 1 ]] || is_associative_array "$1"                                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     # shellcheck disable=SC2178 # Variable was used as an array but is now assigned a string.
     local -n __state="$1"
@@ -306,9 +306,9 @@ function has_local_repo()
 #-----------------------------------------------------------------------------------------------
 function has_remote_repo()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
-    [[ ! -v 1 ]] || is_associative_array "$1"                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
+    [[ ! -v 1 ]] || is_associative_array "$1"                                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __state="$1"
     [[ -v __state["$key_git_url"] && -n ${__state["$key_git_url"]} ]]
@@ -325,9 +325,9 @@ function has_remote_repo()
 #-----------------------------------------------------------------------------------------------
 function has_github_remote()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
-    [[ ! -v 1 ]] || is_associative_array "$1"                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
+    [[ ! -v 1 ]] || is_associative_array "$1"                                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __state="$1"
     [[ -v __state["$key_gh_repo_id"] && -n ${__state["$key_gh_repo_id"]} ]]
@@ -345,9 +345,9 @@ function has_github_remote()
 #-----------------------------------------------------------------------------------------------
 function read_repo_state()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
-    [[ ! -v 1 ]] || { is_associative_array "$1" && is_mutable "$1"; }           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable associative array for the repository state (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
+    [[ ! -v 1 ]] || { is_associative_array "$1" && is_mutable "$1"; }                           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name a writable associative array for the repository state (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     initialize_repo_state "$1"
 
@@ -374,9 +374,9 @@ function read_repo_state()
 #-----------------------------------------------------------------------------------------------
 function print_repo_state()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
-    [[ ! -v 1 ]] || is_associative_array "$1"                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of an associative array variable."
+    [[ ! -v 1 ]] || is_associative_array "$1"                                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1 to name an associative array that holds the repository state (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     # shellcheck disable=SC2178 # Variable was used as an array but is now assigned a string.
     local -n __state="$1"

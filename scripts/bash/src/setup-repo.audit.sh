@@ -116,26 +116,26 @@ function compare_settings()
 {
     local -i _rc="$success"
 
-    (( $# == 6 || $# == 7 ))                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 6 or 7 arguments (provided $#):" \
-                                                                                                                "  - the GitHub API endpoint path to fetch settings from" \
-                                                                                                                "  - jq transform JSON -> key=value lines" \
-                                                                                                                "  - display-format flag: if true, change expected-values array's keys to sentence-capitalized" \
-                                                                                                                "  - unknown-or-obsolete flag: if true, include unknown or obsolete values in the comparison" \
-                                                                                                                "  - name of an associative array variable to store the expected key-values" \
-                                                                                                                "  - name of an indexed array variable to store the summary results: [matches], [diffs], [errors], and [unknowns]" \
-                                                                                                                "  - optional name of an indexed array with the display order of the keys."
-    [[ ! -v 1 || -n "$1" ]]                                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the GitHub API path, to be non-empty (provided '${1-<missing>}'); for example, 'repos/\$repo'."
-    [[ ! -v 2 || -n "$2" ]]                                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the jq transformation query, to be non-empty (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_boolean "$3"                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 3, the display-key formatting flag, to be 'true' or 'false' (provided '${3-<missing>}')."
-    [[ ! -v 4 ]] || is_boolean "$4"                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 4, the display unknown key flag, to be 'true' or 'false' (provided '${4-<missing>}')."
-    [[ ! -v 5 ]] || is_associative_array "$5"                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 5 to name an associative array that holds the expected key-value pairs (provided '${5-<missing>}')."
-    [[ ! -v 6 ]] || { is_associative_array "$6" && is_mutable "$6"; }           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 6 to name a writable associative array for the summary results: [matches], [diffs], [errors], and [unknowns] (provided '${6-<missing>}')."
-    [[ ! -v 7 || -z "${7:-}" ]] || is_indexed_array "$7"                        || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires optional argument 7 to name an indexed array that holds the display order (provided '${7-<missing>}')."
-                                                                                exit_if_has_bugs
+    (( $# == 6 || $# == 7 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 6 or 7 arguments (provided $#):" \
+                                                                                                                                "  - the GitHub API endpoint path to fetch settings from" \
+                                                                                                                                "  - jq transform JSON -> key=value lines" \
+                                                                                                                                "  - display-format flag: if true, change expected-values array's keys to sentence-capitalized" \
+                                                                                                                                "  - unknown-or-obsolete flag: if true, include unknown or obsolete values in the comparison" \
+                                                                                                                                "  - name of an associative array variable to store the expected key-values" \
+                                                                                                                                "  - name of an indexed array variable to store the summary results: [matches], [diffs], [errors], and [unknowns]" \
+                                                                                                                                "  - optional name of an indexed array with the display order of the keys."
+    [[ ! -v 1 || -n "$1" ]]                                                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the GitHub API path, to be non-empty (provided '${1-<missing>}'); for example, 'repos/\$repo'."
+    [[ ! -v 2 || -n "$2" ]]                                                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the jq transformation query, to be non-empty (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_boolean "$3"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 3, the display-key formatting flag, to be 'true' or 'false' (provided '${3-<missing>}')."
+    [[ ! -v 4 ]] || is_boolean "$4"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 4, the display unknown key flag, to be 'true' or 'false' (provided '${4-<missing>}')."
+    [[ ! -v 5 ]] || is_associative_array "$5"                                                   || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 5 to name an associative array that holds the expected key-value pairs (provided '${5-<missing>}')."
+    [[ ! -v 6 ]] || { is_associative_array "$6" && is_mutable "$6"; }                           || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 6 to name a writable associative array for the summary results: [matches], [diffs], [errors], and [unknowns] (provided '${6-<missing>}')."
+    [[ ! -v 7 || -z "${7:-}" ]] || is_indexed_array "$7"                                        || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires optional argument 7 to name an indexed array that holds the display order (provided '${7-<missing>}')."
+                                                                                                exit_if_has_bugs
 
     local -n __expected_key_values="$5"
 
-    (( ${#__expected_key_values[@]} > 0 ))                                       || return "$success"
+    (( ${#__expected_key_values[@]} > 0 ))                                                      || return "$success"
 
     local _gh_endpoint="$1"
     local _jq_transform=$2
@@ -165,7 +165,7 @@ function compare_settings()
 
     _key_values=$(execute_with_retry --query --classify gh_failure \
                     gh api --paginate "$_gh_endpoint" --jq "$_jq_transform" 2>"$noise_sink") \
-                                                                                ||  {
+                                                                                                ||  {
                                                                                         with_error _rc $? "Failed to get the data from the GitHub endpoint '$_gh_endpoint'."
                                                                                         return "$_rc"
                                                                                     }
@@ -260,7 +260,7 @@ function get_default_branch_protection_ruleset()
 
     _ruleset_id=$(execute_with_retry --query --classify gh_failure \
                     gh api --paginate "$path_rulesets" --jq "$jq_ruleset_id" 2>"$noise_sink") \
-                                                                                || with_error _rc $? "$failure" "Ruleset '$branch_protection_rs_name' for branch '$default_branch' does not exist."
+                                                                                                || with_error _rc $? "$failure" "Ruleset '$branch_protection_rs_name' for branch '$default_branch' does not exist."
     return "$_rc"
 }
 
@@ -271,25 +271,25 @@ function audit_branch_ruleset()
 
     _ruleset_id=$(execute_with_retry --query --classify gh_failure \
                     gh api --paginate "$path_rulesets" --jq "$jq_ruleset_id" 2>"$noise_sink") \
-                                                                                || with_error _rc "$failure" "Failed to get the rulesets."
-    ((_rc!=success)) || [[ -n "$_ruleset_id" ]]                                 || with_error _rc "$failure" "Ruleset '$branch_protection_rs_name' for branch '$default_branch' does not exist."
+                                                                                                || with_error _rc "$failure" "Failed to get the rulesets."
+    ((_rc!=success)) || [[ -n "$_ruleset_id" ]]                                                 || with_error _rc "$failure" "Ruleset '$branch_protection_rs_name' for branch '$default_branch' does not exist."
     ((_rc!=success)) || echo "  $info_em  Ruleset '$branch_protection_rs_name' for branch '$default_branch' (id: $_ruleset_id):"
     ((_rc!=success)) || compare_settings "$path_rulesets/$_ruleset_id" "$jq_ruleset_rules" true false default_ruleset _results default_ruleset_order \
-                                                                                || with_error _rc $? "Failed to compare branch protection ruleset settings."
-    ((_rc==success))                                                            || return "$_rc"
+                                                                                                || with_error _rc $? "Failed to compare branch protection ruleset settings."
+    ((_rc==success))                                                                            || return "$_rc"
 }
 
 function audit_required_status_checks()
 {
     local -i _rc=$success
 
-    ! is_empty_array required_checks                                            || return "$_rc"
+    ! is_empty_array required_checks                                                            || return "$_rc"
     echo "      $info_em  Required status checks list:"
 
     local _checks
     _checks=$(execute_with_retry --query --classify gh_failure \
                 gh api --paginate "$path_branch_protection_ruleset" --jq "$jq_status_checks" 2>"$noise_sink") \
-                                                                                ||  {
+                                                                                                ||  {
                                                                                         with_error _rc $? "Failed to fetch data from GitHub API: $path_branch_protection_ruleset."
                                                                                         return "$_rc"
                                                                                     }
@@ -350,12 +350,12 @@ function audit_repo()
     # --- Repo settings ---
     echo "  $info_em  Repository settings:"
     compare_settings "$path_repo" "$jq_entries" true false default_repo_settings _results default_repo_settings_order \
-                                                                                || with_error _rc $? "Failed to compare repository settings."
+                                                                                                || with_error _rc $? "Failed to compare repository settings."
 
     # --- Actions permissions ---
     echo "  $info_em  Actions permissions:"
     compare_settings "$path_permissions" "$jq_entries" true false default_repo_permissions _results \
-                                                                                || with_error _rc $? "Failed to compare repository permissions settings."
+                                                                                                || with_error _rc $? "Failed to compare repository permissions settings."
 
     local _app
 
@@ -365,10 +365,10 @@ function audit_repo()
 
     for _app in "${gh_apps_with_vars[@]}"; do
         get_vars_defaults "${_app,,}" _vars_defaults _vars_order
-        ! is_empty_array _vars_defaults                                         || continue
+        ! is_empty_array _vars_defaults                                                         || continue
         echo "  $info_em  ${_app^} Variables:"
         compare_settings "$path_vars" "$jq_vars" false true _vars_defaults _results _vars_order \
-                                                                                || with_error _rc $? "Failed to compare GitHub ${_app^} variables."
+                                                                                                || with_error _rc $? "Failed to compare GitHub ${_app^} variables."
     done
 
     # --- Secrets ---
@@ -377,17 +377,17 @@ function audit_repo()
 
     for _app in "${gh_apps_with_secrets[@]}"; do
         get_secrets_defaults "${_app,,}" _secrets_defaults _secrets_order
-        ! is_empty_array _secrets_defaults                                      || continue
+        ! is_empty_array _secrets_defaults                                                      || continue
         echo "  $info_em  ${_app^} Secrets:"
         compare_settings "$path_repo/$_app/secrets" "$jq_secrets" false true _secrets_defaults _results _secrets_order \
-                                                                                || with_error _rc $? "Failed to compare $_app secrets."
+                                                                                                || with_error _rc $? "Failed to compare $_app secrets."
     done
 
     # --- Branch ruleset ---
-    audit_branch_ruleset                                                        || true
+    audit_branch_ruleset                                                                        || true
 
     # --- Required status checks ---
-    audit_required_status_checks                                                || true
+    audit_required_status_checks                                                                || true
 
     # --- Local Git Settings ---
     echo "  $info_em  Local Git Settings:"

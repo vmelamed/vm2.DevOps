@@ -119,10 +119,10 @@ declare -xra output_common_dotnet_args=(
 #-----------------------------------------------------------------------------------------------
 function get_common_dotnet_arg()
 {
-    (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                "  - the command-line option identifier" \
-                                                                                                                "  - the command-line option value"
-                                                                                exit_if_has_bugs
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the command-line option identifier" \
+                                                                                                                                "  - the command-line option value"
+                                                                                                exit_if_has_bugs
 
     # Accept $2 unconditionally, even empty -- this function only recognizes option NAMES and
     # records their values; it does not judge whether a value is acceptable. That is
@@ -176,41 +176,41 @@ function sanitize_common_dotnet_args()
 {
     local -i _rc="$success"
 
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#) a path to a project file (build, test, etc.)."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#) a path to a project file (build, test, etc.)."
+                                                                                                exit_if_has_bugs
 
     local -i _rc=$success
     local _project=$1
 
     # ignore all returned validation errors - they've been reported already and this is all that we need here
-    validate_preprocessor_symbols preprocessor_symbols                          || true
+    validate_preprocessor_symbols preprocessor_symbols                                          || true
     is_valid_minver_settings "$minver_tag_prefix" "$minver_prerelease_id" || true
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
     [[ -v gh_nuget_username ]] && {
-        is_safe_input "$gh_nuget_username"                                      || true
+        is_safe_input "$gh_nuget_username"                                                      || true
         if [[ -n $gh_nuget_username ]]; then
-            [[ -v gh_nuget_password && -n $gh_nuget_password ]]                 || error "$err_argument_value" "If the GitHub username is present, then the GitHub password also must be present and not empty."
+            [[ -v gh_nuget_password && -n $gh_nuget_password ]]                                 || error "$err_argument_value" "If the GitHub username is present, then the GitHub password also must be present and not empty."
         else
-            [[ ! -v gh_nuget_password || -z $gh_nuget_password ]]               || error "$err_argument_value" "If the GitHub username is not present or empty, then the GitHub password also must be either not present or empty."
+            [[ ! -v gh_nuget_password || -z $gh_nuget_password ]]                               || error "$err_argument_value" "If the GitHub username is not present or empty, then the GitHub password also must be either not present or empty."
         fi
     } || {
-        [[ ! -v gh_nuget_password || -z $gh_nuget_password ]]                   || error "$err_argument_value" "If the GitHub username is not present or empty, then the GitHub password also must be either not present or empty."
+        [[ ! -v gh_nuget_password || -z $gh_nuget_password ]]                                   || error "$err_argument_value" "If the GitHub username is not present or empty, then the GitHub password also must be either not present or empty."
     }
 
     # the following 3 arguments should be coming from Directory.Build.props but just in case:
-    [[ -z $configuration ]] || is_valid_build_configuration "$configuration"    || true
-    [[ -z $framework ]] || is_valid_tfm "$framework"                            || true
-    [[ -z $runtime ]] || is_valid_rid "$runtime"                                || true
+    [[ -z $configuration ]] || is_valid_build_configuration "$configuration"                    || true
+    [[ -z $framework ]] || is_valid_tfm "$framework"                                            || true
+    [[ -z $runtime ]] || is_valid_rid "$runtime"                                                || true
     # $artifacts is always resolved to a concrete, absolute path here -- this is a documented contract (see --artifacts-path's
     # own help text above: "...or the default 'artifacts'"), and build.sh/pack.sh/run-tests.sh/run-benchmarks.sh genuinely need
     # a concrete, resolved path for their own filesystem bookkeeping (locating coverage files, archiving output, etc.),
     # independent of whether that value is also ever passed to `dotnet` as an explicit -property:ArtifactsPath= override.
     # (validate-input.sh, the one caller that doesn't want that override forced downstream, never actually forwards this
     # resolved value to any dotnet invocation in the first place, so there's nothing to protect there.)
-    [[ -z $artifacts ]] || is_safe_path "$artifacts"                            || true
+    [[ -z $artifacts ]] || is_safe_path "$artifacts"                                            || true
 
     is_safe_existing_path "$_project" && get_artifacts_path "$_project" artifacts \
-                                                                                || true
+                                                                                                || true
 
     # freeze the common dotnet arguments -- `readonly` (a POSIX special builtin), not `declare
     # -r`, is required here: this runs inside a function body, and `declare -r` without `-g`

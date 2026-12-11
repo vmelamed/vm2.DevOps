@@ -117,8 +117,8 @@ info "The Source of Truth '$sot' folder is in '$sot_path'"
 } >> "$summary_file"
 
     validate_sot_versions "$vm2_repos"
-    configure "$sot_path"                                                       || error "$err_logic_error" "Failed to load configuration from the SoT directory '$sot_path'."
-                                                                                exit_if_has_errors
+    configure "$sot_path"                                                                       || error "$err_logic_error" "Failed to load configuration from the SoT directory '$sot_path'."
+                                                                                                exit_if_has_errors
     trace "Configured from SoT '$sot_path'."
 
 # iterate through the target repositories
@@ -272,76 +272,76 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                             "Merge the files" \
                             "Copy '$source_file' file to '$target_file'"
                     case $choice in
-                        2 ) merge "$source_file" "$target_file"     &&          todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
-                        3 ) copy_file "$source_file" "$target_file" &&          todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
-                        * ) (( ++summary_skipped_count )) &&                    todo_or_done_txt="skipped" ;;
+                        2 ) merge "$source_file" "$target_file"     &&                          todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
+                        3 ) copy_file "$source_file" "$target_file" &&                          todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
+                        * ) (( ++summary_skipped_count )) &&                                    todo_or_done_txt="skipped" ;;
                     esac
                     ;;
 
                 "$action_ask_to_merge" )
                     confirm "Do you want to merge '$source_file' to file '$target_file'?" "n" && {
-                        merge "$source_file" "$target_file" &&                  todo_or_done_txt="merged" || todo_or_done_txt="not merged"
+                        merge "$source_file" "$target_file" &&                                  todo_or_done_txt="merged" || todo_or_done_txt="not merged"
                     } || {
-                        (( ++summary_skipped_count )) &&                        todo_or_done_txt="skipped"
+                        (( ++summary_skipped_count )) &&                                        todo_or_done_txt="skipped"
                     }
                     ;;
 
                 "$action_merge" )
-                    merge "$source_file" "$target_file" &&                      todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
+                    merge "$source_file" "$target_file" &&                                      todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
 
                 "$action_ask_to_copy" )
                     confirm "Do you want to copy '$source_file' to file '$target_file'?" "n" && {
-                        copy_file "$source_file" "$target_file" &&              todo_or_done_txt="copied"
+                        copy_file "$source_file" "$target_file" &&                              todo_or_done_txt="copied"
                     } || {
-                        (( ++summary_skipped_count )) &&                        todo_or_done_txt="skipped"
+                        (( ++summary_skipped_count )) &&                                        todo_or_done_txt="skipped"
                     }
                     ;;
 
                 "$action_copy" )
-                    copy_file "$source_file" "$target_file" &&                  todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
+                    copy_file "$source_file" "$target_file" &&                                  todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
 
                 "$action_copy_shared" )
                     case $difference in
                         "$shared_equal" )
-                            (( ++summary_shared_ignore_count )) &&              todo_or_done_txt="ignored shared" ;;
+                            (( ++summary_shared_ignore_count )) &&                              todo_or_done_txt="ignored shared" ;;
 
                         "$shared_not_equal" )
-                            copy_shared_block "$source_file" "$target_file" &&  todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared" ;;
+                            copy_shared_block "$source_file" "$target_file" &&                  todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared" ;;
 
                         * ) # shared-block markers missing/malformed in one of the files -- are_different()
                             # already warned; fall back to merge rather than risk clobbering private content
                             # with a full-file copy
-                            merge "$source_file" "$target_file" &&              todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
+                            merge "$source_file" "$target_file" &&                              todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
                     esac
                     ;;
 
                 "$action_ask_to_copy_shared" )
                     case $difference in
                         "$shared_equal" )
-                            (( ++summary_shared_ignore_count )) &&              todo_or_done_txt="ignored shared" ;;
+                            (( ++summary_shared_ignore_count )) &&                              todo_or_done_txt="ignored shared" ;;
 
                         "$shared_not_equal" )
                             # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
                             confirm "Do you want to copy the shared block from '$source_file' to '$target_file'?" "n" && {
                                 copy_shared_block "$source_file" "$target_file" &&
-                                                                                todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared"
+                                                                                                todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared"
                             } || {
-                                (( ++summary_shared_skipped_count )) &&         todo_or_done_txt="skipped"
+                                (( ++summary_shared_skipped_count )) &&                         todo_or_done_txt="skipped"
                             }
                             ;;
 
                         # shared-block markers missing/malformed -- fall back to asking to merge
                         * ) confirm "Do you want to merge '$source_file' to file '$target_file'?" "n" && {
-                                merge "$source_file" "$target_file" &&          todo_or_done_txt="merged" || todo_or_done_txt="not merged"
+                                merge "$source_file" "$target_file" &&                          todo_or_done_txt="merged" || todo_or_done_txt="not merged"
                             } || {
-                                (( ++summary_skipped_count )) &&                todo_or_done_txt="skipped"
+                                (( ++summary_skipped_count )) &&                                todo_or_done_txt="skipped"
                             }
                             ;;
                     esac
                     ;;
 
                 * ) bug "$err_logic_error" "Unknown action '$actions' for files '$source_file' and '$target_file'."
-                                                                                todo_or_done_txt="error!"
+                                                                                                todo_or_done_txt="error!"
                     press_any_key
                     ;;
             esac

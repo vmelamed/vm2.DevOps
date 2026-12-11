@@ -48,8 +48,8 @@ readonly gh_min_version
 #-----------------------------------------------------------------------------------------------
 function is_tool_present()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the tool to check."
-                                                                                exit_if_has_bugs
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the name of the tool to check."
+                                                                                                exit_if_has_bugs
 
     command -v "$1" &>"$noise_sink"
 }
@@ -66,17 +66,17 @@ declare git_present=''
 #-----------------------------------------------------------------------------------------------
 function verify_git()
 {
-    (( $# == 0 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
-                                                                                exit_if_has_bugs
+    (( $# == 0 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
+                                                                                                exit_if_has_bugs
 
     if [[ -z $git_present ]]; then
         local -i _rc=$success
         local _ver=''
 
-        is_tool_present git                                                     || with_error _rc "$err_tool_not_found" "'git' is not installed." "Install it from <https://github.com/git-guides/install-git>."
+        is_tool_present git                                                                     || with_error _rc "$err_tool_not_found" "'git' is not installed." "Install it from <https://github.com/git-guides/install-git>."
         ((_rc!=success))      || {
                                     _ver=$(git --version | grep -Eo "$semverReleaseRex") &&
-                                    semver_gte "$_ver" "$git_min_version"; }    || with_error _rc "$err_tool_version" "Invalid 'git' version '$_ver': use '$git_min_version' or greater." "Upgrade it from <https://github.com/git-guides/install-git>."
+                                    semver_gte "$_ver" "$git_min_version"; }                    || with_error _rc "$err_tool_version" "Invalid 'git' version '$_ver': use '$git_min_version' or greater." "Upgrade it from <https://github.com/git-guides/install-git>."
         ((_rc==success)) && git_present=true || git_present=false
         readonly git_present
     fi
@@ -96,20 +96,20 @@ declare gh_present=''
 #-----------------------------------------------------------------------------------------------
 function verify_gh()
 {
-    (( $# == 0 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
-                                                                                exit_if_has_bugs
+    (( $# == 0 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
+                                                                                                exit_if_has_bugs
 
     if [[ -z $gh_present ]]; then
         local -i _rc=$success
         local _ver=''
 
-        is_tool_present gh                                                      || with_error _rc "$err_tool_not_found" "'gh' is not installed." "Install it from <https://cli.github.com/>."
+        is_tool_present gh                                                                      || with_error _rc "$err_tool_not_found" "'gh' is not installed." "Install it from <https://cli.github.com/>."
         ((_rc!=success)) || _ver=$(gh --version | grep -Eo "$semverReleaseRex" | head -n1) \
-                                                                                || with_error _rc "$err_tool_error" "Failed to get the version of 'gh'." "Reinstall it from <https://cli.github.com/>."
-        ((_rc!=success)) || is_semver_release "$_ver"                           || with_error _rc "$err_tool_version" "Invalid 'gh' version '$_ver': use a release version." "Install one from <https://cli.github.com/>."
-        ((_rc!=success)) || semver_gte "$_ver" "$gh_min_version"                || with_error _rc "$err_tool_version" "Invalid 'gh' version '$_ver': use '$gh_min_version' or greater." "Upgrade it from <https://cli.github.com/>."
+                                                                                                || with_error _rc "$err_tool_error" "Failed to get the version of 'gh'." "Reinstall it from <https://cli.github.com/>."
+        ((_rc!=success)) || is_semver_release "$_ver"                                           || with_error _rc "$err_tool_version" "Invalid 'gh' version '$_ver': use a release version." "Install one from <https://cli.github.com/>."
+        ((_rc!=success)) || semver_gte "$_ver" "$gh_min_version"                                || with_error _rc "$err_tool_version" "Invalid 'gh' version '$_ver': use '$gh_min_version' or greater." "Upgrade it from <https://cli.github.com/>."
         ((_rc!=success)) || execute_with_retry --query --classify gh_failure \
-                                    gh auth status &> "$noise_sink"             || with_error _rc "$err_tool_unauthenticated" "'gh' is not authenticated." "Run 'gh auth login'."
+                                    gh auth status &> "$noise_sink"                             || with_error _rc "$err_tool_unauthenticated" "'gh' is not authenticated." "Run 'gh auth login'."
         ((_rc==success)) && gh_present=true || gh_present=false
         readonly gh_present
     fi
@@ -129,16 +129,16 @@ declare jq_present=''
 #-----------------------------------------------------------------------------------------------
 function verify_jq()
 {
-    (( $# == 0 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
-                                                                                exit_if_has_bugs
+    (( $# == 0 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
+                                                                                                exit_if_has_bugs
 
     if [[ -z $jq_present ]]; then
         local -i _rc=$success
         local _ver=''
 
-        is_tool_present jq                                                      || with_error _rc "$err_tool_not_found" "'jq' is not installed." "Install it from <https://jqlang.org/download/>."
+        is_tool_present jq                                                                      || with_error _rc "$err_tool_not_found" "'jq' is not installed." "Install it from <https://jqlang.org/download/>."
         ((_rc!=success)) || { _ver=$(jq --version | grep -Eo "$semverReleaseRex") && \
-                            semver_gte "$_ver" "$jq_min_version"; }             || with_error _rc "$err_tool_version" "Invalid 'jq' version '$_ver': use '$jq_min_version' or greater." "Upgrade it from <https://jqlang.org/download/>."
+                            semver_gte "$_ver" "$jq_min_version"; }                             || with_error _rc "$err_tool_version" "Invalid 'jq' version '$_ver': use '$jq_min_version' or greater." "Upgrade it from <https://jqlang.org/download/>."
         ((_rc==success)) && jq_present=true || jq_present=false
         readonly jq_present
     fi
@@ -157,8 +157,8 @@ declare check_jsonschema_present=''
 #-----------------------------------------------------------------------------------------------
 function verify_check_jsonschema()
 {
-    (( $# == 0 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
-                                                                                exit_if_has_bugs
+    (( $# == 0 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
+                                                                                                exit_if_has_bugs
 
     if [[ -z $check_jsonschema_present ]]; then
         if is_tool_present check-jsonschema; then
@@ -184,15 +184,15 @@ declare yq_present=''
 #-----------------------------------------------------------------------------------------------
 function verify_yq()
 {
-    (( $# == 0 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
-                                                                                exit_if_has_bugs
+    (( $# == 0 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
+                                                                                                exit_if_has_bugs
 
     if [[ -z $yq_present ]]; then
         local -i _rc=$success
 
-        is_tool_present yq                                                      || with_error _rc "$err_tool_not_found" "'yq' is not installed." "Install Mike Farah's 'yq': 'wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O ~/.local/bin/yq && chmod +x ~/.local/bin/yq'."
+        is_tool_present yq                                                                      || with_error _rc "$err_tool_not_found" "'yq' is not installed." "Install Mike Farah's 'yq': 'wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O ~/.local/bin/yq && chmod +x ~/.local/bin/yq'."
         ((_rc!=success)) || [[ $(yq --version) =~ https://github\.com/mikefarah/yq/ ]] \
-                                                                                || with_error _rc "$err_tool_version" "Invalid 'yq': it is not Mike Farah's 'yq'." "Install it: 'wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O ~/.local/bin/yq && chmod +x ~/.local/bin/yq'."
+                                                                                                || with_error _rc "$err_tool_version" "Invalid 'yq': it is not Mike Farah's 'yq'." "Install it: 'wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O ~/.local/bin/yq && chmod +x ~/.local/bin/yq'."
         ((_rc==success)) && yq_present=true || yq_present=false
         readonly yq_present
     fi
@@ -209,13 +209,13 @@ function verify_yq()
 #-----------------------------------------------------------------------------------------------
 function verify_dotnet()
 {
-    (( $# == 0 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
-                                                                                exit_if_has_bugs
+    (( $# == 0 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires no arguments (provided $#)."
+                                                                                                exit_if_has_bugs
     # no caching - has different answers in different cwd-s
     local -i _rc=$success
     local _output
 
-    is_tool_present dotnet                                                      || with_error _rc "$err_tool_not_found" "'dotnet' is not installed." "Install it from <https://dotnet.microsoft.com/en-us/download>."
-    ((_rc!=success)) || _output=$(dotnet --version 2>&1)                        || with_error _rc "$err_tool_version" "Failed to find the .NET SDK that this directory requires." "$_output"
+    is_tool_present dotnet                                                                      || with_error _rc "$err_tool_not_found" "'dotnet' is not installed." "Install it from <https://dotnet.microsoft.com/en-us/download>."
+    ((_rc!=success)) || _output=$(dotnet --version 2>&1)                                        || with_error _rc "$err_tool_version" "Failed to find the .NET SDK that this directory requires." "$_output"
     ((_rc==success))
 }
