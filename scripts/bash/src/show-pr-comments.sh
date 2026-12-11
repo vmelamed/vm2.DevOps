@@ -71,13 +71,12 @@ function count_head_reviews()
     local _result
     _result=$(execute_with_retry --query --classify gh_failure \
             gh api --paginate "repos/$repo/pulls/$pr_number/reviews" \
-            --jq ".[] | select(.commit_id == \"$pr_head\" and .state != \"PENDING\") | .id") \
-                                                                                                || return $?
-    [[ -n $_result ]]                                                                           || {
-                                                                                        # a here-string adds a newline: wc -l would count 1
-                                                                                        echo 0
-                                                                                        return "$success"
-                                                                                   }
+            --jq ".[] | select(.commit_id == \"$pr_head\" and .state != \"PENDING\") | .id")    || return $?
+    [[ -n $_result ]]                                                                           ||  {
+                                                                                                            # a here-string adds a newline: wc -l would count 1
+                                                                                                            echo 0
+                                                                                                            return "$success"
+                                                                                                    }
     wc -l <<< "$_result"
 }
 

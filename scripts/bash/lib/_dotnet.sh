@@ -235,16 +235,15 @@ function dotnet_build()
     # BUILD the project using dotnet build
     local _build_rc=$dotnet_success
 
-    execute dotnet build "${_dotnet_args[@]}" > "$_output_file" 2>&1; _build_rc=$?
-    (( _build_rc == dotnet_success ))                                                           || with_error _rc "$err_tool_error" "Building '$_project' failed." -dc "$_build_rc"
+    execute dotnet build "${_dotnet_args[@]}" > "$_output_file" 2>&1                            || _build_rc=$?
+    ((_build_rc==dotnet_success))                                                               || with_error _rc "$err_tool_error" "Building '$_project' failed." -dc "$_build_rc"
 
     # in a dry run the file holds only execute's 'dry-run$ dotnet build ...' line: show it. The extraction below
     # still runs: it finds no build output and reports an 'Unknown' result, which is the truth for a dry run.
     [[ -s $_output_file ]] && { is_verbose || is_dry_run; } && cat "$_output_file"
 
     # EXTRACT and DISPLAY the build information from the output of 'dotnet build'
-    extract_dotnet_build_info "$_project" "$_build_rc" "$_build_info_name" < "$_output_file" \
-                                                                                                || true
+    extract_dotnet_build_info "$_project" "$_build_rc" "$_build_info_name" < "$_output_file"    || true
     rm -f "$_output_file"
 
     display_dotnet_build_summary "$_build_info_name" | to_summary
@@ -350,14 +349,12 @@ function dotnet_pack()
     execute --quiet dotnet pack "${_dotnet_args[@]}"                                            || with_error _rc "$err_tool_error" "Packing '$_project' failed." -dc $?
 
     declare -a _msbuild_args=()
-    ((_rc!=success)) || convert_dotnet_args_to_msbuild_args _msbuild_args "${_dotnet_args[@]}" \
-                                                                                                || with_error _rc "$err_tool_error" $? "Converting 'dotnet pack' arguments to MSBuild arguments failed for '$_project'."
+    ((_rc!=success)) || convert_dotnet_args_to_msbuild_args _msbuild_args "${_dotnet_args[@]}"  || with_error _rc "$err_tool_error" $? "Converting 'dotnet pack' arguments to MSBuild arguments failed for '$_project'."
 
     ((_rc!=success)) || trace "Executing: \"dotnet msbuild ${_msbuild_args[*]}\":"
     # MSBUILD to find the packages paths
     local _msbuild_output=''
-    ((_rc!=success)) || _msbuild_output=$(dotnet msbuild "${_msbuild_args[@]}") \
-                                                                                                || with_error _rc "$err_tool_error" "Executing MSBuild for '$_project' failed." -dc $?
+    ((_rc!=success)) || _msbuild_output=$(dotnet msbuild "${_msbuild_args[@]}")                 || with_error _rc "$err_tool_error" "Executing MSBuild for '$_project' failed." -dc $?
     ((_rc==success))                                                                            || return "$_rc"
 
     local _property='' _value=''
@@ -512,7 +509,10 @@ function expand_solution_projects()
     while IFS= read -r _entry; do
         if [[ $_entry == *.@(sln|slnx) ]]; then
             local -a _sln_projects=()
-            list_solution_projects "$_entry" _sln_projects || { _rc=$?; continue; }
+            list_solution_projects "$_entry" _sln_projects ||   {
+                                                                    _rc=$?
+                                                                    continue
+                                                                }
             _expanded+=("${_sln_projects[@]}")
         else
             _expanded+=("$_entry")

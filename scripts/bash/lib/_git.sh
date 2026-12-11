@@ -198,8 +198,7 @@ function is_inside_work_tree()
 
     # normalize to $positive/$negative -- `git rev-parse` exits 128 (its generic "fatal" code),
     # not 1, when the directory is not inside a work tree.
-    git -C "$_path" rev-parse --is-inside-work-tree &> "$noise_sink" && return "$positive" \
-                                                                                                || return "$negative"
+    git -C "$_path" rev-parse --is-inside-work-tree &> "$noise_sink" && return "$positive"      || return "$negative"
 }
 
 #-----------------------------------------------------------------------------------------------
@@ -230,7 +229,7 @@ function root_working_tree()
     local -n __repo_root_ref=$2
     local -i _rc=$success
 
-    is_inside_work_tree "$_path"                                                                || with_error _rc "$err_not_git_directory" "The directory '$_path' is not in a Git working tree."
+                        is_inside_work_tree "$_path"                                            || with_error _rc "$err_not_git_directory" "The directory '$_path' is not in a Git working tree."
 
     ((_rc!=success)) || __repo_root_ref=$(git -C "$_path" rev-parse --show-toplevel 2> "$noise_sink")
     return "$_rc"
@@ -273,13 +272,12 @@ function should_fetch_for_latest_stable_tag()
     local _branch=${2:-main}
 
     is_inside_work_tree "$_dir"                                                                 ||  {
-                                                                                        with_error _rc "$err_not_git_directory" "Invalid directory '$_dir': it is not in a Git working tree."
-                                                                                        return "$_rc"
-                                                                                    }
+                                                                                                        with_error _rc "$err_not_git_directory" "Invalid directory '$_dir': it is not in a Git working tree."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     # Shallow repositories can miss history or tags needed by release predicates - yes we need a fetch
-    [[ $(git -C "$_dir" rev-parse --is-shallow-repository 2>"$noise_sink") != true ]] \
-                                                                                                || return "$positive"
+    [[ $(git -C "$_dir" rev-parse --is-shallow-repository 2>"$noise_sink") != true ]]           || return "$positive"
     local _local_sha _remote_sha
 
     # no locally-cached SHA - no fetch needed
@@ -389,7 +387,7 @@ function get_latest_stable_tag_hash()
 
     is_inside_work_tree "$_dir"                                                                 || with_error _rc "$err_not_git_directory" "The directory '$_dir' is not in a Git working tree."
     ((_rc!=success)) || ! $_should_fetch || ensure_fresh_git_state "$_dir"                      || with_error _rc $? "Failed to ensure fresh Git state for '$_dir': $?"
-    ((_rc==success)) ||                                                     return "$_rc"
+    ((_rc==success)) ||                                                                         return "$_rc"
 
     local _latest_stable_tag
 
@@ -400,11 +398,11 @@ function get_latest_stable_tag_hash()
         sort -V |
         tail -n1
     )                                                                                           ||  {
-                                                                                        error "$err_tool_error" "Failed to get tags from Git."
-                                                                                        return "$err_tool_error"
-                                                                                    }
+                                                                                                        error "$err_tool_error" "Failed to get tags from Git."
+                                                                                                        return "$err_tool_error"
+                                                                                                    }
     [[ -n $_latest_stable_tag ]]                                                                || with_error _rc "$err_no_stable_tag" "The repository in '$_dir' has no tag that marks a stable release."
-    ((_rc==success)) ||                                                     return "$_rc"
+    ((_rc==success)) ||                                                                         return "$_rc"
 
     # get the hash of the commit of the latest stable tag
     __latest_stable_hash=$(git -C "$_dir" rev-parse "$_latest_stable_tag^{commit}" 2>"$noise_sink") \
@@ -450,13 +448,13 @@ function verify_after_latest_stable_tag()
     # How many commits since the latest stable tag
     _commits_after_latest_stable=$(git -C "$1" rev-list "$_latest_stable_hash..HEAD" --count 2>"$noise_sink") \
                                                                                                 ||  {
-                                                                                        error "$err_tool_error" "Could not get the list of commits from Git."
-                                                                                        return "$err_tool_error"
-                                                                                    }
+                                                                                                        error "$err_tool_error" "Could not get the list of commits from Git."
+                                                                                                        return "$err_tool_error"
+                                                                                                    }
     (( _commits_after_latest_stable > 0 ))                                                      ||  {
-                                                                                        error "$err_not_after_latest_stable_tag" "The current branch of the repository in '$1' is not after the tag of the latest stable release."
-                                                                                        return "$err_not_after_latest_stable_tag"
-                                                                                    }
+                                                                                                        error "$err_not_after_latest_stable_tag" "The current branch of the repository in '$1' is not after the tag of the latest stable release."
+                                                                                                        return "$err_not_after_latest_stable_tag"
+                                                                                                    }
 }
 
 #-----------------------------------------------------------------------------------------------
@@ -493,12 +491,11 @@ function verify_on_or_after_latest_stable_tag()
 
     # Check if current commit is on or after the latest tag
     # Returns 0 if tag commit is an ancestor of HEAD (i.e., HEAD is at or after the tag)
-    git -C "$1" merge-base --is-ancestor "$_latest_stable_tag_hash" HEAD &> "$noise_sink" \
-                                                                                                ||  {
-                                                                                        # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
-                                                                                        (( $? == negative )) &&
-                                                                                            with_error _rc "$err_behind_latest_stable_tag" "The current branch of the repository in '$1' is behind the tag of the latest stable release." ||
-                                                                                            with_error _rc "$err_tool_error" "Failed to query Git if the merge base is an ancestor."
-                                                                                    }
+    git -C "$1" merge-base --is-ancestor "$_latest_stable_tag_hash" HEAD &> "$noise_sink"       ||  {
+                                                                                                        # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
+                                                                                                        (( $? == negative )) &&
+                                                                                                            with_error _rc "$err_behind_latest_stable_tag" "The current branch of the repository in '$1' is behind the tag of the latest stable release." ||
+                                                                                                            with_error _rc "$err_tool_error" "Failed to query Git if the merge base is an ancestor."
+                                                                                                    }
     return "$_rc"
 }

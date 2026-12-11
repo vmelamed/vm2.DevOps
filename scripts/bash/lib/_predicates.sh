@@ -210,7 +210,7 @@ function is_indexed_array()
     begin_scope
     set_case_sensitive
 
-    [[ $_decl =~ ^declare\ -[-Ailrtux]*a[-Ailrtux]*\ .*$ ]]                                     || _rc="$negative"
+        [[ $_decl =~ ^declare\ -[-Ailrtux]*a[-Ailrtux]*\ .*$ ]]                                 || _rc="$negative"
 
     end_scope
 
@@ -246,7 +246,7 @@ function is_associative_array()
     begin_scope
     set_case_sensitive
 
-    [[ $_decl =~ ^declare\ -[-ailrtux]*A[-ailrtux]*\ .*$ ]]                                     || _rc="$negative"
+        [[ $_decl =~ ^declare\ -[-ailrtux]*A[-ailrtux]*\ .*$ ]]                                 || _rc="$negative"
 
     end_scope
 
@@ -574,12 +574,12 @@ function is_in_i()
 
     begin_scope
     set_case_insensitive
-    for _v in "$@"; do
-        [[ $_sought == "$_v" ]] && {
-            _rc=$positive
-            break
-        }
-    done
+        for _v in "$@"; do
+            [[ $_sought == "$_v" ]] && {
+                _rc=$positive
+                break
+            }
+        done
     end_scope
 
     return "$_rc"

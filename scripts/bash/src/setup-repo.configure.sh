@@ -84,10 +84,10 @@ function configure_default_repo_settings()
 
     local _result
     _result=$(execute_with_retry --query --classify gh_failure \
-                  gh api "$path_repo" -q "$jq_entries" 2>"$noise_sink")                         || {
-                                                                                        with_error _rc "$err_tool_error" "Retrieving the current repo settings failed."
-                                                                                        return "$_rc"
-                                                                                   }
+                  gh api "$path_repo" -q "$jq_entries" 2>"$noise_sink")                         ||  {
+                                                                                                        with_error _rc "$err_tool_error" "Retrieving the current repo settings failed."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     while IFS='=' read -r _key _value; do
         _existing["$_key"]="$_value"
@@ -145,10 +145,10 @@ function configure_actions_permissions()
     local _result
     local -i _rc=$success
     _result=$(execute_with_retry --query --classify gh_failure \
-                  gh api "$path_permissions" -q "$jq_entries" 2>"$noise_sink")                  || {
-                                                                                        with_error _rc "$err_tool_error" "Retrieving the current repo permissions failed."
-                                                                                        return "$_rc"
-                                                                                    }
+                  gh api "$path_permissions" -q "$jq_entries" 2>"$noise_sink")                  ||  {
+                                                                                                        with_error _rc "$err_tool_error" "Retrieving the current repo permissions failed."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     while IFS='=' read -r _key _value; do
         _existing["$_key"]="$_value"
@@ -238,11 +238,10 @@ function configure_variables()
     local -A _current=()
     local _result
     _result=$(execute_with_retry --query --classify gh_failure \
-                  gh api --paginate "$path_repo/$_app/variables" -q "$jq_vars" 2>"$noise_sink") \
-                                                                                                ||  {
-                                                                                        with_error _rc "$err_tool_error" "Retrieving the current repo variables failed."
-                                                                                        return "$_rc"
-                                                                                    }
+                  gh api --paginate "$path_repo/$_app/variables" -q "$jq_vars" 2>"$noise_sink") ||  {
+                                                                                                        with_error _rc "$err_tool_error" "Retrieving the current repo variables failed."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     [[ -z $_result ]] ||
     while IFS='=' read -r _var _value; do

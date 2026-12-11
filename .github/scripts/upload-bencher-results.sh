@@ -195,7 +195,7 @@ if (( bencher_rc == 0 )); then
     info "The benchmark results in '$results_dir' were successfully uploaded to bencher.dev."
 elif [[ $bencher_output == *"Alerts detected"* ]]; then
     warning "The benchmark results in '$results_dir' were successfully uploaded to bencher.dev but threshold alerts were detected."
-    exit "$bencher_rc"
+                                                                                                exit "$bencher_rc"
 else
-    exit_with_error "$err_tool_error" "Bencher run failed uploading the benchmark results in '$results_dir' before completing successfully."
+                                                                                                exit_with_error "$err_tool_error" "Bencher run failed uploading the benchmark results in '$results_dir' before completing successfully."
 fi

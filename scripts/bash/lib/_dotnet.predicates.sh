@@ -366,9 +366,9 @@ function validate_preprocessor_symbols()
 
     [[ -n $__symbols ]]                                                                         || return "$positive"
     [[ $__symbols =~ $__preprocessor_symbols_regex ]]                                           ||  {
-                                                                                        with_error _rc "$err_argument_value" "The preprocessor symbols '$__symbols' contain invalid characters."
-                                                                                        return "$_rc"
-                                                                                    }
+                                                                                                        with_error _rc "$err_argument_value" "The preprocessor symbols '$__symbols' contain invalid characters."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     local -a _symbol_array=()
 
@@ -379,7 +379,7 @@ function validate_preprocessor_symbols()
 
     for _symbol in "${_symbol_array[@]}"; do
         [[ -n $_symbol ]]                                                                       || continue # tolerate consecutive separators in the input
-        is_valid_preprocessor_symbol "$_symbol"                                                 || _rc=$?
+        is_valid_preprocessor_symbol "$_symbol" || _rc=$?
         if ((_rc==success)); then
             # symbol is valid, put it into the normalized list
             [[ -z $_normalized_symbols ]] &&

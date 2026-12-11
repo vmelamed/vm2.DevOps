@@ -266,23 +266,19 @@ function refresh_lock_files()
                                                                                                 exit_if_has_bugs
 
     local _repo=$1
-    local -i _rc=$success
     local -a _projects=()
+    local -i _rc=$success
 
-    find_files_by_precedence "$_repo" _projects '*.csproj' || _rc=$?
-    ((_rc==success))                                                                            || return "$_rc"
+    find_files_by_precedence "$_repo" _projects '*.csproj'                                      || _rc=$?
 
     local _project _t0 _t1
 
     _t0=$(now_us)
-    for _project in "${_projects[@]}"; do
-        # '--force-evaluate' overrides dotnet_restore's own '--locked-mode': it re-resolves every dependency and
-        # rewrites an existing lock file instead of failing with NU1004 (verified with dotnet 10)
-        dotnet_restore "$_project" --force-evaluate || {
-            _rc=$?
-            error "$_rc" "Failed to restore '$_project'."
-        }
-    done
+    ((_rc!=success)) || for _project in "${_projects[@]}"; do
+                            # '--force-evaluate' overrides dotnet_restore's own '--locked-mode': it re-resolves every dependency and
+                            # rewrites an existing lock file instead of failing with NU1004 (verified with dotnet 10)
+                            dotnet_restore "$_project" --force-evaluate                         || with_error _rc $? "Failed to restore '$_project'."
+                        done
     _t1=$(now_us)
     restore_us=$(( restore_us + _t1 - _t0 ))
 

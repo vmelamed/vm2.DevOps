@@ -159,28 +159,31 @@ function process_file()
     local -i _rc=$success
 
     [[ -w $1 ]]                                                                                 ||  {
-                                                                                        (( ++failed ))
-                                                                                        with_error  _rc "$err_not_file" "Invalid file '${1-<missing>}': it is not writable."
-                                                                                        return "$_rc"
-                                                                                    }
+                                                                                                        (( ++failed ))
+                                                                                                        with_error  _rc "$err_not_file" "Invalid file '${1-<missing>}': it is not writable."
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     local _temp_file
 
     _temp_file=$(mktemp)                                                                        ||  {
-                                                                                        (( ++failed ))
-                                                                                        with_error _rc "$err_io_failure" "Failed to create a temporary file for '$_rel'."
-                                                                                        return "$_rc"
-                                                                                    }
+                                                                                                        (( ++failed ))
+                                                                                                        with_error _rc "$err_io_failure" "Failed to create a temporary file for '$_rel'."
+                                                                                                        return "$_rc"
+                                                                                                    }
     case $_file in
         *.cs         )
             add_spdx_csharp_file "$_file" "$_temp_file"                                         || _rc=$?
             ;;
+
         *.sh|*.bats  )
             add_spdx_bash_file "$_file" "$_temp_file"                                           || _rc=$?
             ;;
+
         *.yaml|*.yml )
             add_spdx_yaml_file "$_file" "$_temp_file"                                           || _rc=$?
             ;;
+
         *            )
             exit_with_bug "${FUNCNAME[0]}() requires argument 1, the file to add an SPDX header to, to be an existing writable file with one of the suffixes: .cs, .sh, .bats, .yaml, or .yml (provided '$_file')." "${FUNCNAME[0]}() requires argument 1, the file to add an SPDX header to, to be an existing writable file with one of the suffixes: .cs, .sh, .bats, .yaml, or .yml (provided '$_file')."
             ;;
@@ -190,9 +193,9 @@ function process_file()
     ((_rc!=success)) || execute mv "$_temp_file" "$_file"                                       || with_error _rc "$err_io_failure" "Failed to move the temporary file over '$_file'.";
     rm -f "$_temp_file"
     ((_rc==success))                                                                            ||  {
-                                                                                        (( ++failed ))
-                                                                                        return "$_rc"
-                                                                                    }
+                                                                                                        (( ++failed ))
+                                                                                                        return "$_rc"
+                                                                                                    }
 
     (( ++modified ))
     if is_dry_run; then

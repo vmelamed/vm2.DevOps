@@ -49,7 +49,6 @@ function parse_arguments()
         }
 
         [[ "$_option" != -* ]]                                                                  || usage "$err_unknown_argument" "Unknown argument: $_option"
-
         ! $_positional_arg_set                                                                  || usage "$err_too_many_arguments" "Multiple build projects specified: $_option"
         build_project="$_option"
         _positional_arg_set=true

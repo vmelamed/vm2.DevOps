@@ -73,10 +73,10 @@ function parse_arguments()
             # reserved: the options get_common_arg consumes before this case. This arm never runs: it lets ShellCheck
             # (SC2221/SC2222) flag any script-specific arm that reuses one of them, and it bugs out if the lists drift apart.
             -h|-\?|-v|-q|-x|-y|-gr|-md|--help|--verbose|--quiet|--trace|--dry-run|--graphical|--markdown )
-                                                                                   exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
+                                                                                                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
                 ;;
 
-            -*)                                                                    usage "$err_unknown_argument" "Unknown argument: $_option"
+            -*)                                                                                 usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
             * ) if (( _option_idx == 0 )); then
@@ -87,7 +87,7 @@ function parse_arguments()
                     new_branch_name=$_option
                     (( ++_option_idx ))
                 else
-                                                                                   usage "$err_too_many_arguments" "Too many positional arguments: $_option"
+                                                                                                usage "$err_too_many_arguments" "Too many positional arguments: $_option"
                 fi
                 ;;
         esac
@@ -116,8 +116,7 @@ function resolve_arguments()
         ((_rc!=success)) || new_branch_name="${new_branch_name#"$git_heads_ns"}" # canonicalize by stripping refs/heads/
 
         # Ensure that a local or remote branch with the new name does not exist already:
-        ((_rc!=success)) || ! git show-ref --verify --quiet "${git_heads_ns}$new_branch_name" \
-                                                                                                || with_error _rc "$err_argument_value" "Branch '$new_branch_name' already exists locally."
+        ((_rc!=success)) || ! git show-ref --verify --quiet "${git_heads_ns}$new_branch_name"   || with_error _rc "$err_argument_value" "Branch '$new_branch_name' already exists locally."
         ((_rc!=success)) || ! git show-ref --verify --quiet "${git_remotes_ns}origin/$new_branch_name" \
                                                                                                 || with_error _rc "$err_argument_value" "Branch '$new_branch_name' already exists on remote."
 
@@ -133,16 +132,12 @@ function resolve_arguments()
         fi
 
         local -A _repo_state
-        ((_rc!=success)) || get_repo_state "$(git rev-parse --show-toplevel)" _repo_state \
-                                                                                                || with_error _rc "$err_invalid_repo" "Failed to obtain the default branch name from GitHub."
-
-        ((_rc!=success)) || [[ $old_branch_name != "${_repo_state[$key_default_branch]}" ]] \
-                                                                                                || with_error _rc "$err_argument_value" "Invalid branch '${_repo_state[$key_default_branch]}': the default branch cannot be renamed."
+        ((_rc!=success)) || get_repo_state "$(git rev-parse --show-toplevel)" _repo_state       || with_error _rc "$err_invalid_repo" "Failed to obtain the default branch name from GitHub."
+        ((_rc!=success)) || [[ $old_branch_name != "${_repo_state[$key_default_branch]}" ]]     || with_error _rc "$err_argument_value" "Invalid branch '${_repo_state[$key_default_branch]}': the default branch cannot be renamed."
 
         # Check if the old branch exists locally and remotely:
         ((_rc!=success)) || git show-ref --verify --quiet "${git_heads_ns}$old_branch_name" &>"$noise_sink" \
                                                                                                 || with_error _rc "$err_argument_value" "Branch '$old_branch_name' does not exist locally."
-
         ((_rc!=success)) || git show-ref --verify --quiet "${git_remotes_ns}origin/$old_branch_name" &>"$noise_sink" \
                                                                                                 || with_error _rc "$err_argument_value" "Branch '$old_branch_name' does not exist remotely."
     fi

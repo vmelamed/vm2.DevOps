@@ -64,10 +64,10 @@ function parse_arguments()
             # reserved: the options get_common_arg consumes before this case. This arm never runs: it lets ShellCheck
             # (SC2221/SC2222) flag any script-specific arm that reuses one of them, and it bugs out if the lists drift apart.
             -h|-\?|-v|-q|-x|-y|-gr|-md|--help|--verbose|--quiet|--trace|--dry-run|--graphical|--markdown )
-                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
+                                                                                                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
                 ;;
 
-            * ) usage "$err_unknown_argument" "Unknown argument: $_option"
+            * )                                                                                 usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
         esac
     done
@@ -107,13 +107,10 @@ function resolve_arguments()
             # last-resort fallback, for a repo with no discoverable default branch at all.
             _default_ref=$(git -C "$repo_path" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>"$noise_sink") \
                                                                                                 || true
-
         [[ -n $_default_ref ]]                                                                  || with_error _rc "$err_argument_value" "No base ref provided, there is no origin/HEAD default branch, and this branch has no" \
                                                                                                                                         "upstream tracking branch either. Pass a base ref explicitly, or set \$BASE_REF."
         ((_rc==success))                                                                        || return "$success"
-
         base_ref=$(git -C "$repo_path" merge-base HEAD "$_default_ref")                         || error "$err_argument_value" "Failed to compute the merge-base with '$_default_ref'."
-
         trace "No base ref given -- defaulting to the merge-base with '$_default_ref' (${base_ref:0:8})," \
               "i.e. commits since this branch diverged. Pass a base ref explicitly to check a different range."
     fi

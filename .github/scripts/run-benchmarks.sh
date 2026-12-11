@@ -20,6 +20,7 @@ source "$lib_dir/gh_core.sh"
 declare -x success
 declare -x err_tool_error
 declare -x err_io_failure
+declare -x err_unknown
 
 # vm2 core lib constants
 declare -x check_em
@@ -53,7 +54,7 @@ declare -x benchmark_project
 declare -x results_dir
 declare -x renamed_artifacts_dir
 
-declare rc=$success
+declare -i rc=$success
 
 if [[ -d "$artifacts_benchmarks" && -n "$(ls -A "$artifacts_benchmarks")" ]]; then
     if [[ -n "${CI:-}" ]]; then
@@ -74,12 +75,12 @@ if [[ -d "$artifacts_benchmarks" && -n "$(ls -A "$artifacts_benchmarks")" ]]; th
                 execute rm -rf "$artifacts_benchmarks"
                 ;;
             2)  info "Renaming the directory '$artifacts_benchmarks' to '$renamed_artifacts_dir'..."
-                execute mv "$artifacts_benchmarks" "$renamed_artifacts_dir"                     || with_error rc "$err_io_failure" "Failed to move '$artifacts_benchmarks' to '$renamed_artifacts_dir'."
+                execute mv "$artifacts_benchmarks" "$renamed_artifacts_dir"                     || error "$err_io_failure" "Failed to move '$artifacts_benchmarks' to '$renamed_artifacts_dir'."
                 ;;
             3)  trace "Exiting the script."
                 exit 0
                 ;;
-            *)  error -ns "Invalid option $choice. Exiting."
+            *)                                                                                  error "$err_unknown" "Invalid option $choice. Exiting." -ns
                 exit 2
                 ;;
         esac
@@ -88,27 +89,26 @@ fi
 exit_if_has_errors
 
 trace "Creating artifacts directory(s)..."
-execute mkdir -p "$results_dir"                                                                 || with_error rc "$err_io_failure" "Failed to create the results directory '$results_dir'."
+execute mkdir -p "$results_dir"                                                                 || error "$err_io_failure" "Failed to create the results directory '$results_dir'."
 
 declare -x benchmark_exec_path
 get_target_path "$benchmark_project" benchmark_exec_path
 declare -x benchmark_exec_path
 trace "Expecting test executable: $benchmark_exec_path"
-
-exit_if_has_errors
+                                                                                                exit_if_has_errors
 
 # Verify build artifacts exist, if not - rebuild the project (mostly for local runs)
 if [[ ! -s $benchmark_exec_path ]]; then
     if ! is_dry_run; then
         warning "Test executable '$benchmark_exec_path' was not found in the artifacts directory. Rebuilding the benchmarks project..."
-
-        update_nuget_sources_with_github_vm2                                                    || exit_with_error "$err_tool_error" "Updating the NuGet sources with GitHub packages from vm2 failed."
-        dotnet_clean "$benchmark_project"                                                       || exit_with_error "$err_tool_error" "Cleaning the benchmark project failed."
-        dotnet_restore "$benchmark_project"                                                     || exit_with_error "$err_tool_error" "Restoring the benchmark project failed."
-        dotnet_build "$benchmark_project"                                                       || exit_with_error "$err_tool_error" "Building the test project failed."
-        [[ -s $benchmark_exec_path ]]                                                           || exit_with_error "$err_tool_error" "After rebuilding the project, the benchmarks executable '$benchmark_exec_path' was still NOT FOUND."
+                           update_nuget_sources_with_github_vm2                                 || with_error rc "$err_tool_error" "Updating the NuGet sources with GitHub packages from vm2 failed."
+        ((rc!=success)) || dotnet_clean "$benchmark_project"                                    || with_error rc "$err_tool_error" "Cleaning the benchmark project failed."
+        ((rc!=success)) || dotnet_restore "$benchmark_project"                                  || with_error rc "$err_tool_error" "Restoring the benchmark project failed."
+        ((rc!=success)) || dotnet_build "$benchmark_project"                                    || with_error rc "$err_tool_error" "Building the test project failed."
+        ((rc!=success)) || [[ -s $benchmark_exec_path ]]                                        || with_error rc "$err_tool_error" "After rebuilding the project, the benchmarks executable '$benchmark_exec_path' was still NOT FOUND."
     fi
 fi
+                                                                                                exit_if_has_errors
 
 # Run benchmark with JSON export for Bencher
 trace "Running benchmark tests from project '$benchmark_project'..."

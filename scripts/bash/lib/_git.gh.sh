@@ -453,10 +453,8 @@ function is_safe_gh_reason()
     local -i _rc=$success
 
     is_valid_gh_reason "$_reason"                                                               || _rc=$?
-
     # Allow spaces but reject dangerous shell meta-characters
     is_safe_input "$_reason" true                                                               || _rc=$?
-
     # Reject if it looks like a command (starts with -, /, .)
     [[ ! "$_reason" =~ ^[-/.] ]]                                                                || with_error _rc "$err_unsafe_argument" "Invalid reason '$_reason': it looks like a command, or contains unsafe characters."
 

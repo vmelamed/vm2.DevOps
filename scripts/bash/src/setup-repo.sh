@@ -102,10 +102,10 @@ if has_local_repo repo_state; then
     declare -A mismatches=()
 
     [[ "$repo_path" == "${repo_state[$key_git_root]}" ]]                                        ||  {
-                                                                                        warning "The repository path '$repo_path' is different from the repository root detected by git. Adjusting to the latter - '${repo_state[$key_git_root]}'."
-                                                                                        repo_path=${repo_state[$key_git_root]}
-                                                                                        mismatches["<repo-directory-path>"]=1
-                                                                                    }
+                                                                                                        warning "The repository path '$repo_path' is different from the repository root detected by git. Adjusting to the latter - '${repo_state[$key_git_root]}'."
+                                                                                                        repo_path=${repo_state[$key_git_root]}
+                                                                                                        mismatches["<repo-directory-path>"]=1
+                                                                                                    }
     [[ -s "$repo_path/.github/workflows/CI.yaml" ]]                                             || usage "$err_repo_with_no_ci" "The git-detected repository path '$repo_path' is missing a sub-directory '.github/workflows/CI.yaml'." \
                                                                                                                                 "Specify a valid path to the root of the project/repository as a positional parameter or use 'dotnet new vm2.NewPkg' to create a valid directory structure."
     trace "Setting repo_path='$repo_path' from git-detected repository root"
@@ -117,15 +117,15 @@ if has_local_repo repo_state; then
     if has_remote_repo repo_state; then
         repo_url="${repo_state[$key_git_url]}"
         [[ $repo_owner == "${repo_state[$key_owner]}" ]]                                        ||  {
-                                                                                        warning "The specified GitHub repository owner '$repo_owner' is different from the one recorded by Git. Adjusting to the latter - '${repo_state[$key_owner]}'."
-                                                                                        repo_owner=${repo_state[$key_owner]}
-                                                                                        mismatches["--owner <owner>"]=1
-                                                                                    }
+                                                                                                        warning "The specified GitHub repository owner '$repo_owner' is different from the one recorded by Git. Adjusting to the latter - '${repo_state[$key_owner]}'."
+                                                                                                        repo_owner=${repo_state[$key_owner]}
+                                                                                                        mismatches["--owner <owner>"]=1
+                                                                                                    }
         [[ $repo_name == "${repo_state[$key_name]}" ]]                                          ||  {
-                                                                                        warning "The GitHub repository name derived from the repository path '$repo_name' is different from the one recorded by Git. Adjusting to the latter - ${repo_state[$key_name]}."
-                                                                                        repo_name=${repo_state[$key_name]}
-                                                                                        mismatches["<repo-directory-path>"]=1
-                                                                                    }
+                                                                                                        warning "The GitHub repository name derived from the repository path '$repo_name' is different from the one recorded by Git. Adjusting to the latter - ${repo_state[$key_name]}."
+                                                                                                        repo_name=${repo_state[$key_name]}
+                                                                                                        mismatches["<repo-directory-path>"]=1
+                                                                                                    }
         repo="$repo_owner/$repo_name"
 
         readonly repo_url
@@ -146,10 +146,10 @@ if has_local_repo repo_state; then
         if has_github_remote repo_state; then
 
             [[ $default_branch == "${repo_state[$key_default_branch]}" ]]                       ||  {
-                                                                                        warning "The specified GitHub repository' default branch '$default_branch' is different from the one recorded by Git. Adjusting to the latter - '${repo_state[$key_default_branch]}'."
-                                                                                        default_branch=${repo_state[$key_default_branch]}
-                                                                                        mismatches["--branch <branch>"]=1
-                                                                                    }
+                                                                                                        warning "The specified GitHub repository' default branch '$default_branch' is different from the one recorded by Git. Adjusting to the latter - '${repo_state[$key_default_branch]}'."
+                                                                                                        default_branch=${repo_state[$key_default_branch]}
+                                                                                                        mismatches["--branch <branch>"]=1
+                                                                                                    }
             readonly default_branch
 
             branch_protection_rs_name="${branch_protection_rs_name:-"$default_branch protection"}"
@@ -271,9 +271,9 @@ if ! has_remote_repo repo_state; then
     info "Create GitHub repository:"
 
     confirm "Create the GitHub repository '$suggested_repo_name'?" "Y"                          ||  {
-                                                                                        warning "Rename the repository root directory to match the name of the desired GitHub repository."
-                                                                                        exit "$err_root_not_repo_name"
-                                                                                    }
+                                                                                                        warning "Rename the repository root directory to match the name of the desired GitHub repository."
+                                                                                                        exit "$err_root_not_repo_name"
+                                                                                                    }
 
     repo_name="${repo_name:-$suggested_repo_name}"
     repo="$repo_owner/$repo_name"
@@ -299,14 +299,12 @@ if ! has_remote_repo repo_state; then
     ((rc!=success)) || undos+=("gh repo delete '$repo' --yes")
 
     ((rc!=success)) || info "  - Set the remote origin URL to '$repo_url'"
-    ((rc!=success)) || execute --quiet git -C "$repo_path" remote set-url origin "$repo_url" \
-                                                                                                || with_error rc "$err_tool_error" "Failed to set the remote origin URL to '$repo_url'"
+    ((rc!=success)) || execute --quiet git -C "$repo_path" remote set-url origin "$repo_url"    || with_error rc "$err_tool_error" "Failed to set the remote origin URL to '$repo_url'"
     ((rc!=success)) || undos+=("git -C '$repo_path' remote remove origin")
 
     ((rc!=success)) || info "  - Push the default branch '$default_branch' to GitHub"
     ((rc!=success)) || execute_with_retry --quiet \
-                                git -C "$repo_path" push -u origin "$default_branch" \
-                                                                                                || with_error rc $? "Failed to push the default branch '$default_branch' to GitHub"
+                                git -C "$repo_path" push -u origin "$default_branch"            || with_error rc $? "Failed to push the default branch '$default_branch' to GitHub"
     ((rc!=success)) || undos+=("git -C '$repo_path' push -u origin --delete '$default_branch'")
 
     # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.

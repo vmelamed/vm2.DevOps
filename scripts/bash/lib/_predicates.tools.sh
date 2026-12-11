@@ -104,8 +104,7 @@ function verify_gh()
         local _ver=''
 
         is_tool_present gh                                                                      || with_error _rc "$err_tool_not_found" "'gh' is not installed." "Install it from <https://cli.github.com/>."
-        ((_rc!=success)) || _ver=$(gh --version | grep -Eo "$semverReleaseRex" | head -n1) \
-                                                                                                || with_error _rc "$err_tool_error" "Failed to get the version of 'gh'." "Reinstall it from <https://cli.github.com/>."
+        ((_rc!=success)) || _ver=$(gh --version | grep -Eo "$semverReleaseRex" | head -n1)      || with_error _rc "$err_tool_error" "Failed to get the version of 'gh'." "Reinstall it from <https://cli.github.com/>."
         ((_rc!=success)) || is_semver_release "$_ver"                                           || with_error _rc "$err_tool_version" "Invalid 'gh' version '$_ver': use a release version." "Install one from <https://cli.github.com/>."
         ((_rc!=success)) || semver_gte "$_ver" "$gh_min_version"                                || with_error _rc "$err_tool_version" "Invalid 'gh' version '$_ver': use '$gh_min_version' or greater." "Upgrade it from <https://cli.github.com/>."
         ((_rc!=success)) || execute_with_retry --query --classify gh_failure \
@@ -191,8 +190,7 @@ function verify_yq()
         local -i _rc=$success
 
         is_tool_present yq                                                                      || with_error _rc "$err_tool_not_found" "'yq' is not installed." "Install Mike Farah's 'yq': 'wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O ~/.local/bin/yq && chmod +x ~/.local/bin/yq'."
-        ((_rc!=success)) || [[ $(yq --version) =~ https://github\.com/mikefarah/yq/ ]] \
-                                                                                                || with_error _rc "$err_tool_version" "Invalid 'yq': it is not Mike Farah's 'yq'." "Install it: 'wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O ~/.local/bin/yq && chmod +x ~/.local/bin/yq'."
+        ((_rc!=success)) || [[ $(yq --version) =~ https://github\.com/mikefarah/yq/ ]]          || with_error _rc "$err_tool_version" "Invalid 'yq': it is not Mike Farah's 'yq'." "Install it: 'wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O ~/.local/bin/yq && chmod +x ~/.local/bin/yq'."
         ((_rc==success)) && yq_present=true || yq_present=false
         readonly yq_present
     fi

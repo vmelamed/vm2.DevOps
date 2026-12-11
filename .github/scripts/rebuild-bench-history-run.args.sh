@@ -112,10 +112,10 @@ function parse_arguments()
             # reserved: the options get_common_arg consumes before this case. This arm never runs: it lets ShellCheck
             # (SC2221/SC2222) flag any script-specific arm that reuses one of them, and it bugs out if the lists drift apart.
             -h|-\?|-v|-q|-x|-y|-gr|-md|--help|--verbose|--quiet|--trace|--dry-run|--graphical|--markdown )
-                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
+                                                                                                exit_with_bug "'$_option' should have been consumed by get_common_arg." "'$_option' should have been consumed by get_common_arg."
                 ;;
 
-            -*) usage "$err_unknown_argument" "Unknown argument: $_option"
+            -*)                                                                                 usage "$err_unknown_argument" "Unknown argument: $_option"
                 ;;
 
             *)  ! $_positional_arg_set                                                          || usage "$err_too_many_arguments" "Multiple benchmark projects specified: $_option"
@@ -166,7 +166,7 @@ function resolve_arguments()
         trace "Auto-detected benchmark projects: ${benchmark_projects[*]}"
     fi
 
-    if (( ${#benchmark_projects[@]} == 0 )); then                                  error "$err_argument_value" "No benchmark projects found under 'benchmarks/' and none specified."
+    if (( ${#benchmark_projects[@]} == 0 )); then                                               error "$err_argument_value" "No benchmark projects found under 'benchmarks/' and none specified."
     else
         get_artifacts_path "${benchmark_projects[0]}" artifacts                                 || true
     fi

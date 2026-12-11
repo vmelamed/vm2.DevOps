@@ -71,7 +71,7 @@ if [[ -z "$workflow_id" ]]; then
     elif [[ -n "$workflow_path" ]]; then
         query='.[] | select(.path==$p).id'
     else
-        exit_with_error "$err_missing_argument" "Either the workflow id, the workflow name, or the workflow path must be specified."
+                                                                                                exit_with_error "$err_missing_argument" "Either the workflow id, the workflow name, or the workflow path must be specified."
     fi
 
     declare _workflows
@@ -79,8 +79,7 @@ if [[ -z "$workflow_id" ]]; then
     declare what=''
 
     _workflows=$(execute_with_retry --query --classify gh_failure \
-                    gh workflow list --repo "$repository" --json "id,name,path") \
-                                                                                                || exit_with_error $? "Failed to list the workflows of '$repository'."
+                    gh workflow list --repo "$repository" --json "id,name,path")                || exit_with_error $? "Failed to list the workflows of '$repository'."
 
     declare _workflows_ids_result
     _workflows_ids_result=$(jq -r --arg n "$workflow_name" --arg p "$workflow_path" "$query" <<< "$_workflows")
@@ -88,20 +87,18 @@ if [[ -z "$workflow_id" ]]; then
     [[ -n $_workflows_ids_result ]] && readarray -t workflow_ids <<< "$_workflows_ids_result"
 
     case "${#workflow_ids[@]}" in
-        0)  [[ -n "$workflow_name" ]] &&
-                what="path '$workflow_name'" ||
-                what="name '$workflow_path'"
-            error "$err_argument_value" "The specified workflow $what is not in the repository '$repository'."
+        0)  [[ -n "$workflow_name" ]] && what="path '$workflow_name'" || what="name '$workflow_path'"
+                                                                                                error "$err_argument_value" "The specified workflow $what is not in the repository '$repository'."
             ;;
         1)  workflow_id="${workflow_ids[0]}"
             ;;
-        *)  exit_with_error "$err_argument_value" "Found more than one workflow: '${workflow_ids[*]}'."
+        *)                                                                                      exit_with_error "$err_argument_value" "Found more than one workflow: '${workflow_ids[*]}'."
             ;;
     esac
 fi
-exit_if_has_errors
+                                                                                                exit_if_has_errors
 
-execute mkdir -p "$artifacts" || exit_with_error "$err_tool_error" "Failed to create artifacts directory."
+execute mkdir -p "$artifacts"                                                                   || exit_with_error "$err_tool_error" "Failed to create artifacts directory."
 
 if [[ -d "$artifacts" && -n "$(ls -A "$artifacts")" ]]; then
     renamed_artifacts_dir="$artifacts-$(date -u +"%Y%m%dT%H%M%S")"
@@ -121,16 +118,16 @@ if [[ -d "$artifacts" && -n "$(ls -A "$artifacts")" ]]; then
             execute rm -rf "$artifacts"
             ;;
         2)  info "Renaming the directory '$artifacts' to '$renamed_artifacts_dir'..."
-            execute mv "$artifacts" "$renamed_artifacts_dir"                                    || with_error rc "$err_io_failure" "Failed to move '$artifacts' to '$renamed_artifacts_dir'."
+            execute mv "$artifacts" "$renamed_artifacts_dir"                                    || error "$err_io_failure" "Failed to move '$artifacts' to '$renamed_artifacts_dir'."
             ;;
         3)  trace "Exiting the script."
             exit 0
             ;;
-        *)  exit_with_error "$failure" -ns "Invalid option $choice. Exiting."
+        *)                                                                                      exit_with_error "$failure" -ns "Invalid option $choice. Exiting."
             ;;
     esac
 fi
-exit_if_has_errors
+                                                                                                exit_if_has_errors
 
 readonly workflow_id
 
@@ -191,4 +188,4 @@ for run in "${runs[@]}"; do
     exit 0
 done
 
-exit_with_error "$err_logic_error" "The artifact '$artifact_name' was not found in the last ${#runs[@]} successful runs of the workflow ID '$workflow_id' in the repository '$repository'."
+                                                                                                exit_with_error "$err_logic_error" "The artifact '$artifact_name' was not found in the last ${#runs[@]} successful runs of the workflow ID '$workflow_id' in the repository '$repository'."
