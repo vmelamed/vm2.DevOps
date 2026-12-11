@@ -212,7 +212,7 @@ function dotnet_build()
 
     local _output_file
     _output_file=$(mktemp)                                                      || with_error _rc "$err_io_failure" "Failed to create a temporary file."
-    (( _rc == success ))                                                        || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     declare -a _dotnet_args
     _dotnet_args=(
@@ -328,7 +328,7 @@ function dotnet_pack()
     local _pack_config=$configuration
     [[ ! -z $_pack_config ]] || get_msbuild_property "$_project" "$key_configuration" _pack_config \
                                                                                 || with_error _rc "$err_tool_error" "Failed to resolve the 'Configuration' property of '$_project'."
-    (( _rc == success ))                                                        || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     # pack arguments for the dotnet pack command are a subset of the build arguments
     declare -a _dotnet_args
@@ -350,15 +350,15 @@ function dotnet_pack()
     execute --quiet dotnet pack "${_dotnet_args[@]}"                            || with_error _rc "$err_tool_error" "Packing '$_project' failed." -dc $?
 
     declare -a _msbuild_args=()
-    (( _rc != success )) || convert_dotnet_args_to_msbuild_args _msbuild_args "${_dotnet_args[@]}" \
+    ((_rc!=success)) || convert_dotnet_args_to_msbuild_args _msbuild_args "${_dotnet_args[@]}" \
                                                                                 || with_error _rc "$err_tool_error" $? "Converting 'dotnet pack' arguments to MSBuild arguments failed for '$_project'."
 
-    (( _rc != success )) || trace "Executing: \"dotnet msbuild ${_msbuild_args[*]}\":"
+    ((_rc!=success)) || trace "Executing: \"dotnet msbuild ${_msbuild_args[*]}\":"
     # MSBUILD to find the packages paths
     local _msbuild_output=''
-    (( _rc != success )) || _msbuild_output=$(dotnet msbuild "${_msbuild_args[@]}") \
+    ((_rc!=success)) || _msbuild_output=$(dotnet msbuild "${_msbuild_args[@]}") \
                                                                                 || with_error _rc "$err_tool_error" "Executing MSBuild for '$_project' failed." -dc $?
-    (( _rc == success ))                                                        || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     local _property='' _value=''
     local _path='' _id='' _version=''
@@ -519,7 +519,7 @@ function expand_solution_projects()
         fi
     done < <(jq -r '.[]' <<< "$__projects")
 
-    if (( _rc == success )); then
+    if ((_rc==success)); then
         if (( ${#_expanded[@]} > 0 )); then
             __projects=$(printf '%s\n' "${_expanded[@]}" | jq -R . | jq -sc 'unique')
         else

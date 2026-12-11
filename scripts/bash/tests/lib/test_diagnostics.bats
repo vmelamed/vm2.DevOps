@@ -453,8 +453,8 @@ EOF
     _run_with_error_script <<'EOF'
 declare -i rc=0
 false                     || with_error rc "$err_tool_error" "step 1 failed"
-(( rc != success )) || echo "step 2 ran"
-(( rc != success )) || echo "step 3 ran"
+((rc!=success)) || echo "step 2 ran"
+((rc!=success)) || echo "step 3 ran"
 exit_if_has_errors false
 EOF
     assert_failure "$err_tool_error"

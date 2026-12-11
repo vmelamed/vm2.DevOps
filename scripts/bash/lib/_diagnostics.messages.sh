@@ -262,7 +262,7 @@ function error()
 # @description Switches a chain of fallible steps to the error track (railway-oriented
 #   programming by hand): records a vm2 `$err_*` code in the caller's variable, and reports the
 #   failure with `error()`. Call it right after the failed command: `cmd || with_error ...`.
-#   Guard every later step with `(( rc != success )) || ...`, so that the chain skips them
+#   Guard every later step with `((rc!=success)) || ...`, so that the chain skips them
 #   after the first failure. See CLAUDE.md, "Chaining Fallible Steps with `with_error`".
 #
 #   The message shows the vm2 code, the logical failure, and, as "Exit code: N", the failed
@@ -296,9 +296,9 @@ function error()
 #   declare results_text=''
 #   declare -a results=()
 #   results_text=$(get_results)                                || with_error rc "$err_tool_error" "Failed to get the results."
-#   (( rc != success )) || [[ -z $results_text ]] || readarray -t results <<< "$results_text"
-#   (( rc != success )) || some_tool --input "$input_file"     || with_error rc "$err_tool_error" "some_tool failed."
-#   (( rc == success ))                                        || return "$rc"
+#   ((rc!=success)) || [[ -z $results_text ]] || readarray -t results <<< "$results_text"
+#   ((rc!=success)) || some_tool --input "$input_file"         || with_error rc "$err_tool_error" "some_tool failed."
+#   ((rc==success))                                            || return "$rc"
 #   # alternatively, for a top-level script, `exit_if_has_errors()`
 #-----------------------------------------------------------------------------------------------
 function with_error()

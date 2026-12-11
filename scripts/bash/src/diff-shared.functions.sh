@@ -118,16 +118,16 @@ function resolve_target()
         return "$success"
     }
     # We can only work with git repos or directories that have CI configured:
-    (( _rc == success ))                                                        || with_error _rc "$_rc" "The specified target directory '${_repos%/}/${_r#/}' is invalid. It should have CI configured in '.github/workflows'."
+    ((_rc==success))                                                            || with_error _rc "$_rc" "The specified target directory '${_repos%/}/${_r#/}' is invalid. It should have CI configured in '.github/workflows'."
 
     # if it is a git repo then make sure it is in a clean state:
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
-    (( _rc != success )) || _branch="$(git -C "$__target_root" branch --show-current 2>"$noise_sink")" \
+    ((_rc!=success)) || _branch="$(git -C "$__target_root" branch --show-current 2>"$noise_sink")" \
                                                                                 || with_error _rc "$err_tool_error" "The repository in the specified target directory '$1' appears corrupted."
-    (( _rc != success )) || ensure_fresh_git_state "$__target_root" "$_branch"  || with_error _rc "$err_logic_error" "The specified target repository at '$__target_root' on branch '$_branch' is not in a clean state." \
+    ((_rc!=success)) || ensure_fresh_git_state "$__target_root" "$_branch"      || with_error _rc "$err_logic_error" "The specified target repository at '$__target_root' on branch '$_branch' is not in a clean state." \
                                                                                                                      "Commit or stash your changes."
 
-    (( _rc != success )) || trace "The Git working tree root of the target repository is '$__target_root', on a branch '$_branch'."
+    ((_rc!=success)) || trace "The Git working tree root of the target repository is '$__target_root', on a branch '$_branch'."
     return "$_rc"
 }
 
@@ -276,8 +276,8 @@ function are_different()
         local _source_shared_file=''
         local _target_shared_file=''
         _source_shared_file=$(mktemp)                                           || with_error _rc "$err_io_failure" "Failed to create a temporary file."
-        (( _rc != success )) || _target_shared_file=$(mktemp)                   || with_error _rc "$err_io_failure" "Failed to create a temporary file."
-        (( _rc == success ))                                                    ||  {
+        ((_rc!=success)) || _target_shared_file=$(mktemp)                       || with_error _rc "$err_io_failure" "Failed to create a temporary file."
+        ((_rc==success))                                                        ||  {
                                                                                         rm -f "$_source_shared_file" "$_target_shared_file"
                                                                                         return "$_rc"
                                                                                     }
@@ -388,8 +388,8 @@ function copy_file()
     _dest_dir=$(dirname "$_dest_file")
 
     [[ -d "$_dest_dir" ]] || execute mkdir -p "$_dest_dir"                      || with_error _rc "$err_io_failure" "Failed to create the directory '$_dest_dir'."
-    (( _rc != success ))  || execute cp "$_src_file" "$_dest_file"              || with_error _rc "$err_io_failure" "Failed to copy file '$_src_file' over '$_dest_file'"
-    (( _rc != success ))  || trace_files "copied" "$_src_file" "$_dest_file"
+    ((_rc!=success))      || execute cp "$_src_file" "$_dest_file"              || with_error _rc "$err_io_failure" "Failed to copy file '$_src_file' over '$_dest_file'"
+    ((_rc!=success))      || trace_files "copied" "$_src_file" "$_dest_file"
     (( ++summary_copied_count ))
     return "$_rc"
 }
@@ -436,14 +436,14 @@ function copy_shared_block()
     local _tmp_file=''
     _tmp_file=$(mktemp)                                                         || with_error _rc "$err_io_failure" "Failed to create a temporary file."
 
-    (( _rc != success )) || {
+    ((_rc!=success)) || {
                                 sed -n "1,${_dest_begin_line}p" "$_dest_file"
                                 printf '%s\n' "$_shared_content"
                                 sed -n "${_dest_end_line},\$p" "$_dest_file"
                             } > "$_tmp_file"
 
-    (( _rc != success )) || execute cp "$_tmp_file" "$_dest_file"               || with_error _rc "$err_io_failure" "Failed to copy the temporary file '$_tmp_file' over '$_dest_file'"
-    (( _rc != success )) || {
+    ((_rc!=success)) || execute cp "$_tmp_file" "$_dest_file"                   || with_error _rc "$err_io_failure" "Failed to copy the temporary file '$_tmp_file' over '$_dest_file'"
+    ((_rc!=success)) || {
                                 trace_files "copied" "$_src_file" "$_dest_file"
                                 (( ++summary_shared_copied_count ))
                             }

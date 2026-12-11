@@ -382,7 +382,7 @@ function is_safe_existing_directory()
     local -i _rc=$success
 
     is_safe_existing_path "$1"                                                  || _rc=$?
-    (( _rc != success )) || [[ -d "$1" ]]                                       || with_error _rc "$err_not_directory" "The path '$1' is not a directory."
+    ((_rc!=success)) || [[ -d "$1" ]]                                           || with_error _rc "$err_not_directory" "The path '$1' is not a directory."
 
     return "$_rc"
 }
@@ -410,7 +410,7 @@ function is_safe_existing_file()
     local -i _rc=$success
 
     is_safe_existing_path "$1"                                                  || _rc=$?
-    (( _rc != success )) || [[ -f "$1" && -s "$1" ]]                            || with_error _rc "$err_not_file" "The path '$1' is not a file or is empty."
+    ((_rc!=success)) || [[ -f "$1" && -s "$1" ]]                                || with_error _rc "$err_not_file" "The path '$1' is not a file or is empty."
     return "$_rc"
 }
 

@@ -100,20 +100,20 @@ function verify_environment()
     git fetch origin 1>"$noise_sink"                                            || with_error _rc "$err_tool_error" "Failed to fetch from remote."
 
     local -A _repo_state
-    (( _rc != success )) || get_repo_state "$(git rev-parse --show-toplevel)" _repo_state \
+    ((_rc!=success)) || get_repo_state "$(git rev-parse --show-toplevel)" _repo_state \
                                                                                 || with_error _rc "$err_invalid_repo" "Failed to obtain the name of the default branch from GitHub."
-    (( _rc != success )) || default_branch=${_repo_state[$key_default_branch]}
-    (( _rc != success )) || [[ -n $default_branch ]]                            || with_error _rc "$err_invalid_repo" "Origin is not a GitHub repository: cannot determine its default branch."
+    ((_rc!=success)) || default_branch=${_repo_state[$key_default_branch]}
+    ((_rc!=success)) || [[ -n $default_branch ]]                                || with_error _rc "$err_invalid_repo" "Origin is not a GitHub repository: cannot determine its default branch."
 
     # Verify we're on the default branch (main)
-    (( _rc != success )) || current_branch=$(git branch --show-current)         || with_error _rc "$err_tool_error" "Failed to get the current branch."
-    (( _rc != success )) || [[ "$current_branch" == "$default_branch" ]]        || with_error _rc "$err_argument_value" "Invalid current branch '$current_branch': it must be the default branch '$default_branch'."
+    ((_rc!=success)) || current_branch=$(git branch --show-current)             || with_error _rc "$err_tool_error" "Failed to get the current branch."
+    ((_rc!=success)) || [[ "$current_branch" == "$default_branch" ]]            || with_error _rc "$err_argument_value" "Invalid current branch '$current_branch': it must be the default branch '$default_branch'."
 
-    (( _rc != success )) || git merge-base --is-ancestor "origin/$default_branch" HEAD \
+    ((_rc!=success)) || git merge-base --is-ancestor "origin/$default_branch" HEAD \
                                                                                 || with_error _rc "$err_logic_error" "Local '$default_branch' is behind 'origin/$default_branch'. Pull first."
 
     # Verify we don't have uncommitted changes
-    (( _rc != success )) || git diff-index --quiet HEAD --                      || error "$err_logic_error" "You have uncommitted changes. Commit or stash them first."
+    ((_rc!=success)) || git diff-index --quiet HEAD --                          || error "$err_logic_error" "You have uncommitted changes. Commit or stash them first."
 
     return "$success"
 }
@@ -124,16 +124,16 @@ function resolve_arguments()
 
     # validate we have a valid branch name != default_branch
     [[ -n $new_branch ]]                                                        || with_error _rc "$err_missing_argument" "The option '--branch' is mandatory."
-    (( _rc != success )) || is_valid_branch_name "$new_branch"                  || _rc=$?
-    (( _rc != success )) || [[ "$new_branch" != "$default_branch" ]]            || error "$err_argument_value" "Invalid new branch name '$new_branch': it cannot be the default branch."
+    ((_rc!=success)) || is_valid_branch_name "$new_branch"                      || _rc=$?
+    ((_rc!=success)) || [[ "$new_branch" != "$default_branch" ]]                || error "$err_argument_value" "Invalid new branch name '$new_branch': it cannot be the default branch."
 
     # Verify we have a valid and existing SHA
     _rc=$success
     [[ -n $commit_sha ]]                                                        || with_error _rc "$err_missing_argument" "The option '--commit-sha' is mandatory."
-    (( _rc != success )) || is_valid_commit_sha "$commit_sha"                   || _rc=$?
-    (( _rc != success )) || git cat-file -e "$commit_sha^{commit}" 2>"$noise_sink" \
+    ((_rc!=success)) || is_valid_commit_sha "$commit_sha"                       || _rc=$?
+    ((_rc!=success)) || git cat-file -e "$commit_sha^{commit}" 2>"$noise_sink" \
                                                                                 || with_error _rc "$err_argument_value" "Invalid commit '$commit_sha': it does not exist."
-    (( _rc != success )) || git merge-base --is-ancestor "$commit_sha" HEAD     || with_error _rc "$err_argument_value" "Commit '$commit_sha' is not on '${current_branch:-HEAD}'."
+    ((_rc!=success)) || git merge-base --is-ancestor "$commit_sha" HEAD         || with_error _rc "$err_argument_value" "Commit '$commit_sha' is not on '${current_branch:-HEAD}'."
 
     # freeze the arguments
     readonly commit_sha

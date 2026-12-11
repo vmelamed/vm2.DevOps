@@ -281,9 +281,9 @@ function query_package_versions()
     local _output_file
     _output_file=$(mktemp)                                                      || with_error _rc "$err_io_failure" "Failed to create a temporary output file."
 
-    (( _rc != success )) || jq -r --arg id "$_id" "$ver_qry" <<< "$_json" > "$_output_file" \
+    ((_rc!=success)) || jq -r --arg id "$_id" "$ver_qry" <<< "$_json" > "$_output_file" \
                                                                                 || with_error _rc "$err_tool_error" "Failed to query package versions."
-    (( _rc != success )) || readarray -t __found_ref < "$_output_file"          || with_error _rc "$err_io_failure" "Failed to read package versions from temporary output file."
+    ((_rc!=success)) || readarray -t __found_ref < "$_output_file"              || with_error _rc "$err_io_failure" "Failed to read package versions from temporary output file."
 
     rm -f "$_output_file"
     return "$_rc"

@@ -427,16 +427,16 @@ function configure_secrets()
     local _temp
     _temp=$(mktemp)                                                             || with_error _rc "$err_io_failure" "  Failed to create a temporary file."
 
-    (( _rc != success ))  || execute_with_retry --query --classify gh_failure \
+    ((_rc!=success))      || execute_with_retry --query --classify gh_failure \
                                 gh api --paginate "$path_repo/$_app/secrets" -q "$jq_secret_names" > "$_temp" \
                                                                                 || with_error _rc $? "  Failed to retrieve the list of secrets for the GitHub application '$_app' in repository '$repo'."
 
     local -a _current
 
-    (( _rc != success ))  || readarray -t _current < "$_temp"                   || with_error _rc "$err_tool_error" "  Failed to read the list of secrets for the GitHub application '$_app' in repository '$repo'."
+    ((_rc!=success))      || readarray -t _current < "$_temp"                   || with_error _rc "$err_tool_error" "  Failed to read the list of secrets for the GitHub application '$_app' in repository '$repo'."
     rm -f "$_temp"
 
-    (( _rc == success ))                                                        || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     local _secret _value _exists _default # about the current secret
     local -i _skipped=0 _set_new=0 _need_new=0 _ignored=0 _deleted=0 # summary variables

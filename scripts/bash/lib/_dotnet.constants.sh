@@ -96,7 +96,7 @@ function dotnet_error_message()
         printf "%s ${FUNCNAME[0]}() requires argument 1 to be an error code (0..255) (provided '${1-<missing>}')." "$bug_prefix"
         show_stack 2 5
     }
-    (( _rc == success )) || exit "$_rc";
+    ((_rc==success)) || exit "$_rc";
 
     local -i _rc=$1
     [[ -v dotnet_err_messages[$_rc] ]]                                          || _rc=$dotnet_err_unknown

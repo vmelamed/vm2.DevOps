@@ -227,9 +227,9 @@ function is_valid_tfm()
     local -i _rc=$success
     local _tfm=$1
 
-                            [[ -z $_tfm ]]                                      && return "$_rc"
-                            is_tfm "$_tfm"                                      || with_error _rc "$err_argument_value" "'$_tfm' is not a valid .NET TFM string."
-    (( _rc != success )) || is_in "$_tfm" "${tfms_in_use[@]}"                   || with_error _rc "$err_argument_value" "TFM '$_tfm' is not in use by vm2."
+                        [[ -z $_tfm ]]                                          && return "$_rc"
+                        is_tfm "$_tfm"                                          || with_error _rc "$err_argument_value" "'$_tfm' is not a valid .NET TFM string."
+    ((_rc!=success)) || is_in "$_tfm" "${tfms_in_use[@]}"                       || with_error _rc "$err_argument_value" "TFM '$_tfm' is not in use by vm2."
     return "$_rc"
 }
 
@@ -380,7 +380,7 @@ function validate_preprocessor_symbols()
     for _symbol in "${_symbol_array[@]}"; do
         [[ -n $_symbol ]]                                                       || continue # tolerate consecutive separators in the input
         is_valid_preprocessor_symbol "$_symbol"                                 || _rc=$?
-        if (( _rc == success )); then
+        if ((_rc==success)); then
             # symbol is valid, put it into the normalized list
             [[ -z $_normalized_symbols ]] &&
                 _normalized_symbols="$_symbol" ||
@@ -388,7 +388,7 @@ function validate_preprocessor_symbols()
         fi
     done
 
-    (( _rc == success )) || return "$_rc"
+    ((_rc==success)) || return "$_rc"
 
     __symbols=$_normalized_symbols
     return "$positive"

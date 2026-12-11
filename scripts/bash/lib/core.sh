@@ -413,8 +413,8 @@ function execute_with_retry()
     local _stderr_file=''
     local _stdout_file=''
     _stderr_file=$(mktemp)                                                      || with_error _rc "$err_io_failure" "Failed to create a temporary file."
-    (( _rc != success )) || _stdout_file=$(mktemp)                              || with_error _rc "$err_io_failure" "Failed to create a temporary file."
-    (( _rc == success ))                                                        || {
+    ((_rc!=success)) || _stdout_file=$(mktemp)                                  || with_error _rc "$err_io_failure" "Failed to create a temporary file."
+    ((_rc==success))                                                            || {
                                                                                         rm -f "$_stderr_file" "$_stdout_file"
                                                                                         return "$_rc"
                                                                                    }
@@ -459,7 +459,7 @@ function execute_with_retry()
     fi
 
     # display the _stderr_file on stderr
-    (( _rc == success )) && cat "$_stderr_file" >&2
+    ((_rc==success)) && cat "$_stderr_file" >&2
     # if not quiet, display _std_out on stdout
     $_is_quiet || cat "$_stdout_file"
 

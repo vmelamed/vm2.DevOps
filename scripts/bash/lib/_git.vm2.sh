@@ -93,7 +93,7 @@ function get_devops_parent()
         __devops_parent=$(dirname "$_root" 2> "$noise_sink")                    || with_error _rc "$err_logic_error" "Failed to resolve the parent directory of the vm2.DevOps repo from the script directory '$lib_dir'." \
                                                                                                                      "Ensure that the script is located in '$VM2_REPOS/vm2.DevOps/scripts/bash/lib' and" \
                                                                                                                      "that the repository is not in a detached HEAD state."
-        (( _rc == success ))                                                    || return "$_rc"
+        ((_rc==success))                                                        || return "$_rc"
 
         readonly __devops_parent
     fi
@@ -173,27 +173,27 @@ function __validate_repo_root()
                             _path=$(realpath -e "$_repo" 2> "$noise_sink") ||
                             _path=$(realpath -e "$_vm2_repos/${_repo#/}" 2> "$noise_sink") \
                                                                                 || with_error _rc "$err_not_found" "Failed to find the repository '$_repo' in the current directory or in '$_vm2_repos'."
-    (( _rc == success ))                                                        || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     trace "Resolved the path of the repository '$_repo' as '$_path' from the _repo parameter directly, or from vm2_repos/_repo"
 
     # 2) it is a root of the Git repository's working directory
-    (( _rc != success )) || root_working_tree "$_path" _root 2> "$noise_sink"   || with_error _rc "$err_not_git_directory" "The repository '${_repo}' at '${_path}' path is not a git repository."
-    (( _rc != success )) || [[ "$_path" == "$_root" ]]                          || with_error _rc "$err_not_git_root" "The repository '${_repo}' at '${_path}' is not the root of the git repository working tree."
-    (( _rc == success ))                                                        || return "$_rc"
+    ((_rc!=success)) || root_working_tree "$_path" _root 2> "$noise_sink"       || with_error _rc "$err_not_git_directory" "The repository '${_repo}' at '${_path}' path is not a git repository."
+    ((_rc!=success)) || [[ "$_path" == "$_root" ]]                              || with_error _rc "$err_not_git_root" "The repository '${_repo}' at '${_path}' is not the root of the git repository working tree."
+    ((_rc==success))                                                            || return "$_rc"
 
     # 3) it has GitHub Actions workflows in the .github/workflows directory
-    (( _rc != success )) || [[ -d "$_path/.github/workflows" ]]                 || with_error _rc "$err_repo_with_no_ci" "The  repository'${_repo}' does not have GitHub Actions workflows in '${_path}/.github/workflows'."
+    ((_rc!=success)) || [[ -d "$_path/.github/workflows" ]]                     || with_error _rc "$err_repo_with_no_ci" "The  repository'${_repo}' does not have GitHub Actions workflows in '${_path}/.github/workflows'."
 
     # 4) it is on the specified branch (if not empty which stands also for "the current branch")
     local _current_branch
     _current_branch=$(git -C "$_path" branch --show-current 2>"$noise_sink")
 
-    (( _rc != success )) || [[ -z "${_branch:-}" || "$_branch" == "$_current_branch" ]] \
+    ((_rc!=success)) || [[ -z "${_branch:-}" || "$_branch" == "$_current_branch" ]] \
                                                                                 || with_error _rc "$err_invalid_branch" "The repository '${_repo}' at '${_path}' is not on the branch '${_branch}'."
 
     # 5) it is at or ahead of the latest stable tag (possibly forcing fetch) of the current branch.
-    (( _rc != success )) || verify_on_or_after_latest_stable_tag "$_path" "$_should_fetch" \
+    ((_rc!=success)) || verify_on_or_after_latest_stable_tag "$_path" "$_should_fetch" \
                                                                                 || _rc=$?
 
     return "$_rc"
@@ -261,7 +261,7 @@ function resolve_vm2_repos()
     [[ -z "$_repos" || -d "$_repos" ]]                                          || with_error _rc "$err_not_directory"  "Invalid vm2 repositories directory '${_repos-<missing>}': it does not exist."
     [[ -z ${2:-} ]] || is_valid_branch_name "$2"                                || _rc=$?
     [[ -z ${3:-} ]] || is_valid_branch_name "$3"                                || _rc=$?
-    (( _rc == success ))                                                        || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     local _devops_branch=${2:-}
     local _sot_branch=${3:-}
@@ -286,32 +286,32 @@ function resolve_vm2_repos()
     else
         [[ -d $default_vm2_repos_path ]]                                        || with_error _rc "$err_not_directory" "Failed to resolve the parent directory of the vm2 repositories." \
                                                                                                                        "${vm2_repos_instructions[@]}"
-        (( _rc != success )) || _repos=$default_vm2_repos_path
-        (( _rc != success )) || trace "vm2_repos='$_repos' from the default location '$default_vm2_repos_path'"
+        ((_rc!=success)) || _repos=$default_vm2_repos_path
+        ((_rc!=success)) || trace "vm2_repos='$_repos' from the default location '$default_vm2_repos_path'"
     fi
 
-    (( _rc == success ))                                                        || with_error _rc "$err_not_directory" "Failed to resolve the parent directory of the vm2 repositories." \
+    ((_rc==success))                                                            || with_error _rc "$err_not_directory" "Failed to resolve the parent directory of the vm2 repositories." \
                                                                                                                        "${vm2_repos_instructions[@]}"
 
     # ensure $vm2_repos is an existing, absolute path:
-    (( _rc != success )) || _repos=$(realpath -e "$_repos" 2> "$noise_sink")    || with_error _rc "$err_not_directory" "The resolved parent directory for the vm2 repositories '$_repos' does not exist or is not a directory." \
+    ((_rc!=success)) || _repos=$(realpath -e "$_repos" 2> "$noise_sink")        || with_error _rc "$err_not_directory" "The resolved parent directory for the vm2 repositories '$_repos' does not exist or is not a directory." \
                                                                                                                        "${vm2_repos_instructions[@]}"
 
     # 1) validate that $vm2_repos is the parent directory of the git repository vm2.DevOps;
     # 2) it is on the specified branch;
     # 3) it is at or ahead of the latest stable tag:
-    (( _rc != success )) || __validate_repo_root "$vm2_devops_repo_name" "$_repos" "$_devops_branch" \
+    ((_rc!=success)) || __validate_repo_root "$vm2_devops_repo_name" "$_repos" "$_devops_branch" \
                                                                                 || with_error _rc "$err_logic_error" "The branch '$_devops_branch' of the repository '$vm2_devops_repo_name' does not appear in a clean state:" \
                                                                                                                      "$(error_message $?)"
 
     # validate that $vm2_repos is the parent directory of the git repository vm2.Templates;
     # it is on the main branch;
     # and it is at or ahead of the latest stable tag:
-    (( _rc != success )) || __validate_repo_root "$vm2_sot_repo_name" "$_repos" "$_sot_branch" \
+    ((_rc!=success)) || __validate_repo_root "$vm2_sot_repo_name" "$_repos" "$_sot_branch" \
                                                                                 || with_error _rc "$err_logic_error" "The branch '$_sot_branch' of the repository '$vm2_sot_repo_name' does not appear in a clean state:" \
                                                                                                                      "$(error_message $?)"
 
-    (( _rc != success )) || __vm2_repos="$_repos"
+    ((_rc!=success)) || __vm2_repos="$_repos"
     return "$_rc"
 }
 
@@ -462,7 +462,7 @@ function resolve_repo_root()
     local -i _rc="$success"
 
     [[ ! -v 1 || -d $1 ]]                                                       || with_error _rc "$err_not_directory" "Invalid path to the parent of all vm2 repositories '${1-<missing>}'."
-    (( _rc == success ))                                                        || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     local _repos=$1
     local _dir_path="${2:-"$(pwd)"}"
@@ -495,11 +495,11 @@ function resolve_repo_root()
 
             # check if the root is under _repos (VM2_REPOS) as it should be
             local _repo_root_parent
-            (( _rc != success )) || {
+            ((_rc!=success)) || {
                                         _repo_root_parent=$(realpath "$(dirname "$_repo_root")")
                                         [[ $_repo_root_parent == "$_repos" ]]
                                     }                                           || with_error _rc "$err_repo_not_in_vm2_repos" "The repository root '$_repo_root' is not under the expected VM2 repositories directory '$_repos'."
-            (( _rc == success ))                                                || return "$_rc"
+            ((_rc==success))                                                    || return "$_rc"
 
             # check if the repository has CI configuration (is it initialized with setup-repo.sh)?
             [[ -d "$_repo_root/.github/workflows" ]]                            || _rc="$err_repo_with_no_ci"
@@ -597,7 +597,7 @@ function get_vm2_sot_path()
     local -i _rc="$success"
 
     [[ -d $1 ]]                                                                 || with_error _rc "$err_not_directory" "$_get_vm2_sot_path_invalid_arg1"
-    ((  _rc == success ))                                                       || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     local _vm2_repos="$1"
     local -n __vm2_sot="$2"
@@ -605,7 +605,7 @@ function get_vm2_sot_path()
     local _sot_dir="$_vm2_repos/$vm2_sot_repo_name/templates/$_source/content"
 
     [[ -d "$_sot_dir" ]]                                                        || with_error _rc "$err_not_directory" "The SoT shared content directory is not found at the expected conventional location '$_sot_dir'. Make sure it exists or correct the parameter/environment variable."
-    (( _rc != success )) || __vm2_sot=$_sot_dir
+    ((_rc!=success)) || __vm2_sot=$_sot_dir
 
     return "$_rc"
 }

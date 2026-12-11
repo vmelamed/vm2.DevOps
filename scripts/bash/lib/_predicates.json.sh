@@ -89,13 +89,13 @@ function is_valid_json_with_schema()
     local -i _rc1="$_rc"
 
     [[ -s $_json_file ]]                                                        || with_error _rc "$err_not_file" "Invalid JSON file '$_json_file': it does not exist or is empty."
-    (( _rc != success )) || is_json_file "$_json_file"                          || with_error _rc "$err_invalid_json" "Invalid JSON file '$_json_file': it is not well-formed."
-    (( _rc == success )) || _rc1=$_rc
+    ((_rc!=success)) || is_json_file "$_json_file"                              || with_error _rc "$err_invalid_json" "Invalid JSON file '$_json_file': it is not well-formed."
+    ((_rc==success)) || _rc1=$_rc
 
     _rc=$success
     [[ -s $_schema_file ]]                                                      || with_error _rc "$err_not_file" "Invalid JSON Schema file '$_schema_file': it does not exist or is empty."
-    (( _rc != success )) || is_json_file "$_schema_file"                        || with_error _rc "$err_invalid_json" "Invalid JSON Schema file '$_schema_file': it is not well-formed."
-    (( _rc == success )) || _rc1=$_rc
+    ((_rc!=success)) || is_json_file "$_schema_file"                            || with_error _rc "$err_invalid_json" "Invalid JSON Schema file '$_schema_file': it is not well-formed."
+    ((_rc==success)) || _rc1=$_rc
 
     local _output
 
@@ -103,7 +103,7 @@ function is_valid_json_with_schema()
         # validate against the schema only if both files passed their own checks: _rc holds only the schema file's result
         (( _rc1 != success || _rc != success )) || _output=$(check-jsonschema --schemafile "$_schema_file" "$_json_file" 2>&1) \
                                                                                 || with_error _rc "$err_invalid_json" "'$_json_file' failed validation against the schema in '$_schema_file':" "$_output"
-        (( _rc == success )) || _rc1=$_rc
+        ((_rc==success)) || _rc1=$_rc
     fi
 
     return "$_rc1"
@@ -150,7 +150,7 @@ function validate_json_array()
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
     [[ -n "$__input" ]] && is_safe_input "$__input" true                        || with_error _rc "$err_unsafe_argument" "Invalid JSON input '$__input': use a JSON array of strings (possibly empty), a JSON string (possibly empty), or null."
-    (( _rc == success))                                                         || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     local _output
     local -i _length
@@ -174,7 +174,7 @@ function validate_json_array()
             end
         ' <<< "$__input"
     )                                                                           || with_error _rc "$err_invalid_json_array" "The input must be a JSON array of strings, or an empty array; or a JSON string (possibly empty); or null (provided '${__input-<missing>}')."
-    (( _rc == success))                                                         || return "$_rc"
+    ((_rc==success))                                                            || return "$_rc"
 
     local _is_safe_item_fn=${3:-}
 
@@ -184,6 +184,6 @@ function validate_json_array()
             $_is_safe_item_fn "$_item"                                          || with_error _rc "$err_unsafe_argument" "Invalid item '$_item' in the JSON array."
         done < <(jq -r '.[]' <<< "$_output")
     fi
-    (( _rc != positive )) || __input=$_output
+    ((_rc!=positive)) || __input=$_output
     return "$_rc"
 }

@@ -169,7 +169,7 @@ function get_gh_repo_state()
                         gh api --paginate "repos/$_repo_full_name" -q "$jq_gh_repo_state") \
                                                                                 || with_error _rc "$err_tool_error" "Failed to get the status of the repository '$_repo_full_name' from GitHub."
 
-    (( _rc != success )) || {
+    ((_rc!=success)) || {
                                 local _k _v
                                 while IFS='=' read -r _k _v; do
                                     [[ -n $_k ]] || continue

@@ -113,19 +113,19 @@ function resolve_arguments()
     if $delete_mode; then
         # test the del tag
         [[ -n $del_tag ]]                                                       || with_error _rc "$err_missing_argument" "Missing required tag to delete argument."
-        (( _rc != success )) || is_valid_tag_name "$del_tag"                    || _rc=$?
-        (( _rc != success )) || del_tag=${del_tag#"$git_tags_ns"}               # canonicalize by stripping refs/tags/
+        ((_rc!=success)) || is_valid_tag_name "$del_tag"                        || _rc=$?
+        ((_rc!=success)) || del_tag=${del_tag#"$git_tags_ns"}               # canonicalize by stripping refs/tags/
     else
         # test the old tag
         [[ -n $old_tag ]]                                                       || with_error _rc "$err_missing_argument" "Missing required old tag argument."
-        (( _rc != success )) || is_valid_tag_name "$old_tag"                    || _rc=$?
-        (( _rc != success )) || old_tag=${old_tag#"$git_tags_ns"}               # canonicalize by stripping refs/tags/
+        ((_rc!=success)) || is_valid_tag_name "$old_tag"                        || _rc=$?
+        ((_rc!=success)) || old_tag=${old_tag#"$git_tags_ns"}               # canonicalize by stripping refs/tags/
 
         # test the new tag
         _rc=$success
         [[ -n $new_tag ]]                                                       || with_error _rc "$err_missing_argument" "Missing required new tag argument."
-        (( _rc != success )) || is_valid_tag_name "$new_tag"                    || _rc=$?
-        (( _rc != success )) || new_tag=${new_tag#"$git_tags_ns"}               # canonicalize by stripping refs/tags/
+        ((_rc!=success)) || is_valid_tag_name "$new_tag"                        || _rc=$?
+        ((_rc!=success)) || new_tag=${new_tag#"$git_tags_ns"}               # canonicalize by stripping refs/tags/
     fi
 
     readonly delete_mode
