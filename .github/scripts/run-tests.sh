@@ -140,11 +140,11 @@ exit_if_has_errors
 if [[ ! -s $test_exec_path ]]; then
     if ! is_dry_run; then
         warning "Test executable '$test_exec_path' was not found in the artifacts directory. Rebuilding the test project..."
-                           update_nuget_sources_with_github_vm2                                 || with_error rc "$err_tool_error" "Updating the NuGet sources with GitHub packages from vm2 failed."
-        ((rc!=success)) || dotnet_clean "$test_project"                                         || with_error rc "$err_tool_error" "Cleaning the project $test_project failed."
-        ((rc!=success)) || dotnet_restore "$test_project"                                       || with_error rc "$err_tool_error" "Restoring the project $test_project failed."
-        ((rc!=success)) || dotnet_build "$test_project"                                         || with_error rc "$err_tool_error" "Building the project $test_project failed." -sd 3
-        ((rc!=success)) || [[ -s $test_exec_path ]]                                             || with_error rc "$err_tool_error" "After rebuilding the project, the test executable '$test_exec_path' was still NOT FOUND." -sd 3
+                           update_nuget_sources_with_github_vm2                                 || with_error rc "$err_tool_error" "Failed to add the vm2 GitHub Packages source to NuGet."
+        ((rc!=success)) || dotnet_clean "$test_project"                                         || with_error rc "$err_tool_error" "Failed to clean the project '$test_project'."
+        ((rc!=success)) || dotnet_restore "$test_project"                                       || with_error rc "$err_tool_error" "Failed to restore the project '$test_project'."
+        ((rc!=success)) || dotnet_build "$test_project"                                         || with_error rc "$err_tool_error" "Failed to build the project '$test_project'." -sd 3
+        ((rc!=success)) || [[ -s $test_exec_path ]]                                             || with_error rc "$err_tool_error" "Failed to find the test executable '$test_exec_path' after rebuilding the project." -sd 3
     fi
 fi
                                                                                                 exit_if_has_errors
