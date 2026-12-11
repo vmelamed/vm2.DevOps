@@ -117,7 +117,8 @@ info "The Source of Truth '$sot' folder is in '$sot_path'"
 } >> "$summary_file"
 
     validate_sot_versions "$vm2_repos"
-    configure "$sot_path"                                                       || exit_with_error "$err_logic_error" "Failed to load configuration from the SoT directory '$sot_path'."
+    configure "$sot_path"                                                       || error "$err_logic_error" "Failed to load configuration from the SoT directory '$sot_path'."
+                                                                                exit_if_has_errors
     trace "Configured from SoT '$sot_path'."
 
 # iterate through the target repositories

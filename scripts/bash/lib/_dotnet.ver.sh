@@ -67,21 +67,21 @@ readonly dotnet_releases_index_fields_str
 #   (e.g. '10.0')
 #
 # @arg $1 string the TFM (target framework moniker, e.g. 'net10.0')
-# @arg $2 string nameref the name of a variable for the framework version in channel-version
+# @arg $2 string nameref the name of a variable for the channel version in channel-version
 #   format ('10.0')
 #
 # @example
 #   declare _channel_ver
 #   tfm_to_channel_version "net10.0" _channel_ver
-#   echo "The framework version is $_channel_ver"
+#   echo "The channel version is $_channel_ver"
 #-----------------------------------------------------------------------------------------------
 function tfm_to_channel_version()
 {
     (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                 "  - the target framework moniker (TFM) to convert" \
-                                                                                                                "  - the name of a variable for the framework version - SemVer 2.0.0 with patch always 0"
-    [[ ! -v 1 || $1 =~ $tfmRegex || -z $1 ]]                                    || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, to be a valid target framework moniker (TFM) (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for framework version, to be the name of a writable variable."
+                                                                                                                "  - the name of a variable for the TFM"
+    [[ ! -v 1 || $1 =~ $tfmRegex ]]                                             || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the target framework moniker (TFM), to be valid (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the channel version, to be the name of a writable variable."
                                                                                 exit_if_has_bugs
 
     local _tfm=$1
@@ -148,13 +148,12 @@ function get_repo_sdk_version()
 
 #-----------------------------------------------------------------------------------------------
 # @description Queries the file 'Directory.Build.props' for the .NET Target Framework Moniker
-#   (TFM, e.g. 'net10.0') that this repository is built for, and returns its channel (e.g.
-#   '10.0'): the TFM without the 'net' prefix.
+#   (TFM, e.g. 'net10.0') that this repository is built for.
 #
 # @arg $1 string path to the repository's working tree root where the file 'Directory.Build.props'
 #   is expected to be found
-# @arg $2 string nameref the name of a variable for the .NET channel version that the specified
-#   repository is built for
+# @arg $2 string nameref the name of a variable for the TFM that the specified repository is
+#   built for (e.g. 'net10.0')
 #
 # @exitcode err_not_file=16 the file Directory.Build.props does not exist in $1 or is empty
 # @exitcode err_not_found=9 the .NET SDK TFM (the XML element &lt;TargetFramework&gt;) was not
@@ -163,9 +162,9 @@ function get_repo_sdk_version()
 #   TFM
 #
 # @example
-#   declare _dotnet_channel
-#   get_repo_tfm "$VM2_REPOS/vm2.Ulid" _dotnet_channel
-#   echo "vm2.Ulid targets the .NET channel $_dotnet_channel"     # e.g. 10.0
+#   declare _tfm
+#   get_repo_tfm "$VM2_REPOS/vm2.Ulid" _tfm
+#   echo "vm2.Ulid targets the .NET TFM $_tfm"     # e.g. net10.0
 #-----------------------------------------------------------------------------------------------
 function get_repo_tfm()
 {
@@ -173,9 +172,9 @@ function get_repo_tfm()
 
     (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                 "  - the resolved absolute path to the root of the repository working tree (use 'resolve_repo_root()')" \
-                                                                                                                "  - the name of a variable for the current channel of the .NET SDK that the specified repository is built with"
+                                                                                                                "  - the name of a variable for the current .NET TFM that the specified repository is built with"
     [[ ! -v 1 || -n $1 ]]                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the resolved absolute path to the root of the repository working tree, to be a path to a directory resolved by 'resolve_repo_root()' (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current channel of the .NET SDK, to be the name of a writable variable."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current .NET TFM, to be the name of a writable variable."
                                                                                 exit_if_has_bugs
 
     local _repo_root=$1
@@ -234,26 +233,26 @@ function get_sot_sdk_version()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Returns the .NET channel of the source of truth (SoT): the channel of the TFM in
-#   the 'Directory.Build.props' of the SoT shared content directory. Reads the file once per
-#   process and caches the channel.
+# @description Returns the .NET TFM of the source of truth (SoT): the <TargetFramework> in the
+#   'Directory.Build.props' of the SoT shared content directory. Reads the file once per process
+#   and caches the TFM. Use 'tfm_to_channel_version()' for its channel.
 #
 # @arg $1 string path to the parent directory of all vm2 repositories (see 'resolve_vm2_repos()')
-# @arg $2 string nameref the name of a variable for the SoT's .NET channel (TFM)
+# @arg $2 string nameref the name of a variable for the SoT's TFM
 #
 # @exitcode the error codes of 'get_repo_tfm()'
 #
 # @example
-#   declare sot_channel
-#   get_sot_tfm "$VM2_REPOS" sot_channel                 # e.g. 10.0
+#   declare sot_tfm
+#   get_sot_tfm "$VM2_REPOS" sot_tfm                     # e.g. net10.0
 #-----------------------------------------------------------------------------------------------
 function get_sot_tfm()
 {
     (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                 "  - the path to the parent directory of all vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
-                                                                                                                "  - the name of a variable for the current version of the .NET SDK in the source of truth repository"
+                                                                                                                "  - the name of a variable for the current .NET TFM in the source of truth repository"
     [[ ! -v 1 ]] || is_path "$1"                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1, the vm2 repositories parent directory, to be a valid, existing path (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
-    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
+    [[ ! -v 2 ]] || is_mutable "$2"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for .NET TFM, to be the name of a writable variable."
                                                                                 exit_if_has_bugs
 
     local _vm2_repos="$1"
@@ -268,16 +267,16 @@ declare _releases_index=''
 
 #-----------------------------------------------------------------------------------------------
 # @description Downloads Microsoft's .NET release index ('$dotnet_releases_index_url') once per
-#   process, and returns the entries of the active channels ('support-phase' is 'active') as
-#   JSON. Internal: use 'get_active_channels_field()'.
+#   process, and returns its 'releases-index' array (all channels) as JSON. Internal: use
+#   'get_active_channels_field()'.
 #
-# @arg $1 string nameref the name of a variable for the JSON of the active channels
+# @arg $1 string nameref the name of a variable for the JSON of the channels
 #
 # @exitcode err_tool_error=66 the index could not be downloaded or queried
 #-----------------------------------------------------------------------------------------------
-function __get_dotnet_releases_index_url()
+function __get_dotnet_releases_index()
 {
-    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 arguments (provided $#) - the name of a writable variable for the JSON index of active .NET releases metadata."
+    (( $# == 1 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#) - the name of a writable variable for the JSON index of active .NET releases metadata."
     [[ ! -v 1 ]] || is_mutable "$1"                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 1, the name of a variable for the JSON index of active .NET releases metadata, to be the name of a writable variable."
                                                                                 exit_if_has_bugs
 
@@ -303,19 +302,21 @@ function __get_dotnet_releases_index_url()
 #
 # Notes:
 #   - Needs the network; the index is downloaded once per process (see
-#     '__get_dotnet_releases_index_url()').
+#     '__get_dotnet_releases_index()').
 #
 # @arg $1 string the field: 'channel-version' (e.g. 10.0), 'latest-release', 'latest-runtime',
-#   or 'latest-sdk' (e.g. 10.0.404), the latest of each in its channel
+#   'latest-sdk' (e.g. 10.0.404), etc. one of $dotnet_releases_index_fields, the latest of each
+#   in its channel
 # @arg $2 string nameref the name of an indexed array for the values
 # @arg $3 string the field to filter on (optional): 'channel-version', or 'latest-release'
+#   (one of $dotnet_releases_index_fields)
 # @arg $4 string the value to filter on (optional): e.g. '10.0.16' for release, or '10.0' for 'channel'
 #
 # @exitcode err_tool_error=66 the release index could not be downloaded or queried
 #
 # @example
 #   declare -a latest_sdks=()
-#   get_active_channels_field 'latest-sdk' 'channel-version' '10.0' latest_sdks # e.g. (10.0.404)
+#   get_active_channels_field 'latest-sdk' latest_sdks 'channel-version' '10.0' # e.g. (10.0.404)
 #-----------------------------------------------------------------------------------------------
 function get_active_channels_field()
 {
@@ -324,10 +325,10 @@ function get_active_channels_field()
                                                                                                                 "  - the name of array variable for the fields' values" \
                                                                                                                 "  - the name of a field to filter on (optional). Must be one of $dotnet_releases_index_fields_str" \
                                                                                                                 "  - the value of the field to filter on (optional)"
-    [[ ! -v 1 ]] || is_in "$1" "${dotnet_releases_index_fields[@]}"             || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument to be the name of a field to fetch from each active channel. Must be one of $dotnet_releases_index_fields_str; provided '$1'."
-    [[ ! -v 2 ]] || is_indexed_array "$2"                                       || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2 to be the name of array variable for the latest release fields per channel."
-    [[ ! -v 3 ]] || is_in "$3" "${dotnet_releases_index_fields[@]}"             || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 3 to be the name of a field to filter each active channel. Must be one of $dotnet_releases_index_fields_str; provided '$1'."
-    [[ ! -v 4 ]] || [[ -n "$4" ]]                                               || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 4 to be the value of the field to filter each active channel. Cannot be empty string."
+    [[ ! -v 1 ]] || is_in "$1" "${dotnet_releases_index_fields[@]}"             || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the field to fetch from each active channel, to be one of $dotnet_releases_index_fields_str (provided '$1')."
+    [[ ! -v 2 ]] || is_indexed_array "$2"                                       || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the array for the latest release fields per channel, to be a name of array variable."
+    [[ ! -v 3 ]] || is_in "$3" "${dotnet_releases_index_fields[@]}"             || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 3, the field to filter each active channel, if provided, to be one of $dotnet_releases_index_fields_str (provided '$3')."
+    [[ ! -v 4 ]] || [[ -n "$4" ]]                                               || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 4, the value of the field to filter each active channel, if provided, to be non-empty string."
                                                                                 exit_if_has_bugs
 
     local _field_name=$1
@@ -336,21 +337,18 @@ function get_active_channels_field()
     local _filter_value=${4-}
     local _text
     local -i _rc=$success
-    local _json_name
-    local _json_filter_name
     local _jq_query
 
     if [[ -n $_filter_field && -n $_filter_value ]]; then
-        _jq_query=".[] | select (.\"support-phase\" == \"active\" and .\"$_filter_field\" == \"$_filter_value\") | .\"$_field_name\""
+        printf -v _jq_query '.[] | select (."support-phase" == "active" and ."%s" == "%s") | ."%s"' "$_filter_field" "$_filter_value" "$_field_name"
     else
-        _jq_query=".[] | select (.\"support-phase\" == \"active\") | .\"$_field_name\""
+        printf -v _jq_query '.[] | select (."support-phase" == "active") | ."%s"' "$_field_name"
     fi
 
-                            __get_dotnet_releases_index_url _text               || _rc=$?
-    (( _rc != success )) || _text=$(jq -r "$_jq_query" <<< "$_text" 2>"$noise_sink") \
-                                                                                || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index_url'."
-    (( _rc != success )) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text" \
-                                                                                || with_error _rc "$err_io_error" "Failed to read the array of latest releases."
+                        __array=()
+                        __get_dotnet_releases_index _text                           || _rc=$?
+    ((_rc!=success)) || _text=$(jq -r "$_jq_query" <<< "$_text" 2>"$noise_sink")    || with_error _rc "$err_tool_error" "Failed to query the .NET release index '$dotnet_releases_index_url'."
+    ((_rc!=success)) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text"  || with_error _rc "$err_io_error" "Failed to read the array of latest releases."
     return "$_rc"
 }
 
@@ -375,9 +373,8 @@ function get_dotnet_installed()
     (( $# == 2 ))                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                 "  - the name of a field to fetch from each active channel. Must be one of 'runtime', 'sdk'" \
                                                                                                                 "  - the name of array variable for the fields' values."
-    [[ ! -v 1 ]] || is_in_i "$1" 'runtime' 'sdk' \
-                                                                                || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument to be the name of a field to fetch from each active channel. Must be one of 'runtime', 'sdk'"
-    [[ ! -v 2 ]] || is_indexed_array "$2"                                       || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2 to be the name of array variable for the latest release fields per channel."
+    [[ ! -v 1 ]] || is_in "$1" 'runtime' 'sdk'                                  || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, what to list, to be one of 'runtime', 'sdk'"
+    [[ ! -v 2 ]] || is_indexed_array "$2"                                       || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the indexed array for the versions, to be the name of an indexed array variable."
                                                                                 exit_if_has_bugs
 
     local _field_name=$1
@@ -410,7 +407,7 @@ function get_dotnet_installed()
     (( _rc != success )) || _text=$(sed -nE "s/^(Microsoft\.NETCore\.App )?($semverReleaseRex) \[.*$/\2/p" <<< "$_text" | sort -Vr) \
                                                                                 || with_error _rc "$err_tool_error" "Failed to extract release ${_field_name} versions."
     (( _rc != success )) || [[ -z $_text ]] || readarray -t "${!__array}" <<< "$_text" \
-                                                                                || with_error _rc "$err_io_error" "Failed to read the array of latest release  ${_field_name} versions."
+                                                                                || with_error _rc "$err_io_error" "Failed to read the array of latest release ${_field_name} versions."
     (( _rc != success )) || __cached=("${__array[@]}")
     return "$_rc"
 }

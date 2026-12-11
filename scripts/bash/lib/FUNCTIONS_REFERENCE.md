@@ -182,9 +182,14 @@
   - [\_dotnet.constants.sh](#_dotnetconstantssh)
     - [dotnet\_error\_message()](#dotnet_error_message)
   - [\_dotnet.predicates.sh](#_dotnetpredicatessh)
+    - [print\_dotnet\_regexes()](#print_dotnet_regexes)
+    - [is\_channel\_version()](#is_channel_version)
+    - [is\_tfm()](#is_tfm)
+    - [is\_release\_version() / is\_runtime\_version()](#is_release_version--is_runtime_version)
+    - [is\_sdk\_version()](#is_sdk_version)
     - [is\_valid\_build\_configuration()](#is_valid_build_configuration)
-    - [is\_valid\_framework()](#is_valid_tfm)
-    - [is\_valid\_runtime()](#is_valid_rid)
+    - [is\_valid\_tfm()](#is_valid_tfm)
+    - [is\_valid\_rid()](#is_valid_rid)
     - [is\_preprocessor\_symbol()](#is_preprocessor_symbol)
     - [is\_valid\_preprocessor\_symbol()](#is_valid_preprocessor_symbol)
     - [validate\_preprocessor\_symbols()](#validate_preprocessor_symbols)
@@ -203,6 +208,14 @@
     - [convert\_dotnet\_args\_to\_msbuild\_args()](#convert_dotnet_args_to_msbuild_args)
     - [extract\_dotnet\_build\_info()](#extract_dotnet_build_info)
     - [display\_dotnet\_build\_summary()](#display_dotnet_build_summary)
+  - [\_dotnet.ver.sh](#_dotnetversh)
+    - [tfm\_to\_channel\_version()](#tfm_to_channel_version)
+    - [get\_repo\_sdk\_version()](#get_repo_sdk_version)
+    - [get\_repo\_tfm()](#get_repo_tfm)
+    - [get\_sot\_sdk\_version() / get\_sot\_tfm()](#get_sot_sdk_version--get_sot_tfm)
+    - [\_\_get\_dotnet\_releases\_index()](#__get_dotnet_releases_index)
+    - [get\_active\_channels\_field()](#get_active_channels_field)
+    - [get\_dotnet\_installed()](#get_dotnet_installed)
   - [\_dotnet.sh](#_dotnetsh)
     - [update\_nuget\_sources\_with\_github\_vm2()](#update_nuget_sources_with_github_vm2)
     - [dotnet\_clean()](#dotnet_clean)
@@ -217,7 +230,7 @@
     - [gh\_escape()](#gh_escape)
     - [args\_to\_github\_output()](#args_to_github_output)
   - [Summary](#summary)
-    - [Total Functions: 222](#total-functions-222)
+    - [Total Functions: 236](#total-functions-236)
     - [Usage Pattern](#usage-pattern)
     - [Key Design Principles](#key-design-principles)
 
@@ -1050,6 +1063,28 @@ Prints `Dotnet <name> (<code>): <message>` for a `dotnet` process exit code, fal
 Validation of the `dotnet`-related inputs: build configuration, Target Framework Moniker (TFM), Runtime Identifier (RID),
 preprocessor symbols, coverage and regression percentages, MinVer tag prefix and prerelease identifier, and NuGet server.
 
+### print_dotnet_regexes()
+
+Dumps the .NET regular-expression constants (channel, TFM, release, runtime, SDK) to `stdout`, via `dump_vars`.
+
+### is_channel_version()
+
+Tests if a string is a .NET channel version (`10.0`).
+
+### is_tfm()
+
+Tests if a string is a Target Framework Moniker (TFM) by its syntax (`net10.0`); `is_valid_tfm` also checks that it is in use.
+
+### is_release_version() / is_runtime_version()
+
+Test if a string is a .NET release or runtime version (`10.0.15`).
+
+### is_sdk_version()
+
+Tests if a string is a .NET SDK version (`10.0.404`): `major.minor.` and a three-digit patch, whose first digit is the
+feature band (`4`) and the last two are the patch within the band (`04`). The capture groups are indexed by `$sdk_ver_major`,
+`$sdk_ver_minor`, `$sdk_ver_patch`, `$sdk_ver_feature_band`, and `$sdk_ver_feature_band_patch`.
+
 ### is_valid_build_configuration()
 
 Validates that a string is one of `$configurations_in_use` (case-sensitive).
@@ -1150,28 +1185,34 @@ The .NET versions: the SDK and the channel of a repository and of the SoT, the a
 Microsoft releases and supports, and the `channel-version` of the release index. The functions cache their results for the
 rest of the process.
 
+### tfm_to_channel_version()
+
+Converts a TFM (`net10.0`) into its channel version (`10.0`), in a variable.
+
 ### get_repo_sdk_version()
 
 Reads the exact SDK version (`10.0.404`) from a repository's `global.json` (`.sdk.version`) into a variable.
 
-### get_current_dotnet_channel()
+### get_repo_tfm()
 
-Reads the `<TargetFramework>` (`net10.0`) from a repository's `Directory.Build.props`, in any `<PropertyGroup>`, and returns
-its channel (`10.0`) in a variable.
+Reads the `<TargetFramework>` (`net10.0`) from a repository's `Directory.Build.props`, in any `<PropertyGroup>`, into a
+variable. Use `tfm_to_channel_version` for its channel.
 
-### get_sot_sdk_version() / get_sot_dotnet_channel()
+### get_sot_sdk_version() / get_sot_tfm()
 
 The same, for the SoT shared content (`vm2.Templates/templates/AddNewPackage/content`), read once and cached.
 
-### __get_dotnet_releases_index_url()
+### __get_dotnet_releases_index()
 
-Downloads the .NET release index once per process, and returns the entries of the active channels (`support-phase` is
-`active`).
+Downloads the .NET release index once per process, and returns its `releases-index` array (all channels) as JSON.
+Internal: use `get_active_channels_field`.
 
 ### get_active_channels_field()
 
-Returns one field of every active channel in an indexed array, newest channel first: `channel` (`11.0 10.0`), `release`,
-`runtime`, or `sdk` (`11.0.100 10.0.404`).
+Returns one field (`$dotnet_releases_index_fields`) of every active channel (`support-phase` is `active`) in an indexed
+array, in the order of the index, newest channel first: e.g. `channel-version` (`11.0 10.0`) or `latest-sdk`
+(`11.0.100 10.0.404`). An optional field and value select the channels: `latest-sdk` with `channel-version` `10.0` returns
+only `10.0.404`. No active channel, or no match, returns an empty array.
 
 ### get_dotnet_installed()
 
@@ -1243,7 +1284,7 @@ Outputs a `key=value` pair (kebab-case key) for each named variable to `$GITHUB_
 
 ## Summary
 
-### Total Functions: 228
+### Total Functions: 236
 
 | File                     | Functions |
 |--------------------------|----------:|
@@ -1266,10 +1307,10 @@ Outputs a `key=value` pair (kebab-case key) for each named variable to `$GITHUB_
 | _git.vm2.sh              |         6 |
 | _xml.sh                  |         1 |
 | _dotnet.constants.sh     |         1 |
-| _dotnet.predicates.sh    |        11 |
+| _dotnet.predicates.sh    |        17 |
 | _dotnet.args.sh          |         2 |
 | _dotnet.msbuild.sh       |         7 |
-| _dotnet.ver.sh           |         6 |
+| _dotnet.ver.sh           |         8 |
 | _dotnet.sh               |         7 |
 | gh_core.sh               |         5 |
 

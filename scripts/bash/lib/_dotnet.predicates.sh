@@ -26,7 +26,6 @@ declare -x minverTagPrefixRegex
 declare -x minverPrereleaseIdRegex
 declare -x nugetServersRegex
 declare -x semverReleaseRegex
-declare -x channelRegex
 declare -x tfmRegex
 
 declare -x configurations_in_use
@@ -108,7 +107,7 @@ declare -xr supportPhaseRex="preview|go-live|active|maintenance|eol"
 # @stdout Formatted table of the regex constants (see `dump_vars`).
 #
 # @example
-#   print_semver_regexes
+#   print_dotnet_regexes
 #-----------------------------------------------------------------------------------------------
 function print_dotnet_regexes()
 {
@@ -256,8 +255,8 @@ function is_valid_rid()
     local -i _rc=$success
     local _rt=$1
 
-                            [[ -z $_rt ]]                                       && return "$success"
-    (( _rc != success )) || is_in "$_rt" "${rids_in_use[@]}"                    || with_error _rc "$err_argument_value" "The runtime version '$_rt' is not in use by vm2."
+    [[ -z $_rt ]] && return "$success"
+    is_in "$_rt" "${rids_in_use[@]}"                                            || with_error _rc "$err_argument_value" "The RID '$_rt' is not in use by vm2."
     return "$_rc"
 }
 
