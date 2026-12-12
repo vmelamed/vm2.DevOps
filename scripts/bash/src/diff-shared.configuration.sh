@@ -19,9 +19,6 @@ declare -x success
 declare -x failure
 declare -x positive
 declare -x negative
-declare -x rc_equal
-declare -x rc_greater_than
-declare -x rc_less_than
 declare -x err_argument_value
 declare -x err_invalid_nameref
 declare -x err_not_directory
@@ -46,17 +43,6 @@ declare -x clr_green
 declare -x clr_yellow
 declare -x clr_blue
 declare -x clr_bold_yellow
-
-declare -x tfmRegex
-declare -x channelVerRegex
-declare -x sdkVerRegex
-declare -x dotnet_releases_index_url
-
-declare -x channel_major
-declare -x channel_minor
-
-declare -x sdk_ver_major
-declare -x sdk_ver_minor
 
 # vm2 core lib variables
 declare -x noise_sink
@@ -134,7 +120,6 @@ declare -xa file_actions
 
 # array [file] => [action string] for files specified on the CLI with --file* options
 declare -xA selectors_actions
-
 #-----------------------------------------------------------------------------------------------
 # @description Retrieves the diff and merge tool commands from the specified configuration or
 #   from the git configuration or will assume defaults (diff and VS Code)
@@ -257,158 +242,6 @@ function get_tools()
     printf "%s\n" "$_dc"
     printf "%s\n" "$_mt"
     printf "%s\n" "$_mc"
-}
-
-#-------------------------------------------------------------------------------
-# @description Validates the respective files in the SoT directory contain .NET
-#   versions that are compatible and are actively supported
-#
-# @arg $1 string vm2_repos The directory - parent to all vm2 repos.
-#
-# @exitcode $success=0 Validation succeeded
-# @exitcode $err_logic_error=68 The major and minor components of the SDK
-#   version and the TFM must match
-# @exitcode $err_dotnet_version=73 A .NET version is invalid, unsupported, or not
-#   installed.
-# @exitcode $err_tool_error=66 Failed to run 'dotnet <option>' or failed to extract
-#   release <field name> versions.
-# @exitcode err_io_error=21 Failed to read from a response
-#-------------------------------------------------------------------------------
-function validate_sot_versions()
-{
-    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#) - the parent directory of all the vm2 repos."
-    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() the argument 1 must be the parent directory of all the vm2 repos (provided '${1-<missing>}')."
-                                                                                                exit_if_has_bugs
-
-    local _vm2_repos=$1
-    local -i _rc=$success
-
-    local _sot_tfm
-    local _sot_chn_ver
-    local _sot_sdk_ver
-
-    ((_rc!=success)) || get_sot_sdk_version "$_vm2_repos" _sot_sdk_ver                          || _rc=$?
-    ((_rc!=success)) || get_sot_tfm "$_vm2_repos" _sot_tfm                                      || _rc=$?
-    ((_rc!=success)) || tfm_to_channel_version "$_sot_tfm" _sot_chn_ver                         || _rc=$?
-
-    local _tfm_maj _tfm_min
-    local _sdk_maj _sdk_min
-
-    ((_rc!=success)) || [[ $_sot_chn_ver =~ $channelVerRegex ]]                                 || bug "$err_unexpected_error" "tfm_to_channel_version() did not convert '$_sot_tfm' to a proper channel version '$_sot_chn_ver'"
-    ((_rc!=success)) || _tfm_maj=${BASH_REMATCH[$channel_major]}
-    ((_rc!=success)) || _tfm_min=${BASH_REMATCH[$channel_minor]}
-
-    ((_rc!=success)) || [[ $_sot_sdk_ver =~ $sdkVerRegex ]]                                     || bug "$err_unexpected_error" "get_sot_sdk_version() did not get a proper SDK version '$_sot_sdk_ver'"
-    ((_rc!=success)) || _sdk_maj=${BASH_REMATCH[$sdk_ver_major]}
-    ((_rc!=success)) || _sdk_min=${BASH_REMATCH[$sdk_ver_minor]}
-
-    # the <major>.<minor> of the TFM and the SDK ver. should be the same
-    ((_rc!=success)) || [[ $_sdk_maj == "$_tfm_maj" &&
-                           $_sdk_min == "$_tfm_min" ]]                                          || with_error _rc "$err_logic_error" "The major and minor components of the SDK version and the TFM must match (SDK ver: $_sot_sdk_ver, TFM: $_sot_tfm)."
-
-    # make sure the SoT SDK is installed
-    local -a _installed_sdks=()
-
-    ((_rc!=success)) || get_dotnet_installed 'sdk' _installed_sdks                              || _rc=$?
-    ((_rc!=success)) || is_in "$_sot_sdk_ver" "${_installed_sdks[@]}"                           || with_error _rc "$err_dotnet_version" "The SoT specified SDK version '$_sot_sdk_ver' is not installed."
-                                                                                                exit_if_has_errors # if we cannot read local installations, local files, the files are broken, or the versions are mixed, stop here - this MUST be fixed
-
-    #------------------
-    # Compare the SoT TFM with the .NET active channels:
-    local -a _channels=()
-    local _msg_sot_tfm_channel=''
-    local -i _i0=0
-    local -i _iN=0
-
-    ((_rc!=success)) || get_active_channels_field 'channel-version' _channels                   || _rc=$?
-    ((_rc!=success)) || (( ${#_channels[@]} != 0 ))                                             || with_error _rc "$err_dotnet_version" "The .NET release index lists no active channels. Something is broken."
-    ((_rc!=success)) || _iN=$(( ${#_channels[@]} - 1 ))
-    ((_rc!=success)) || _msg_sot_tfm_channel="SoT TFM: $_sot_tfm, latest active .NET channel: ${_channels[_i0]}"
-
-    # compare the SoT TFM to the latest active channel
-    local -i _tfm_cmp0=$rc_equal # SoT TFM compared to the latest channel
-
-    # the channels are not semver - they have only <major>.<minor>, so we append .<patch> - '.0' - to leverage compare_semver
-    ((_rc!=success)) || compare_semver "${_sot_chn_ver}.0" "${_channels[_i0]}.0" || _tfm_cmp0=$?    # here we expect comparison result, not error
-    ((_rc!=success)) || case $_tfm_cmp0 in
-                    "$rc_greater_than" )
-                        info "SoT TFM is ahead (prerelease?) of the latest active .NET channel ($_msg_sot_tfm_channel)."
-                        ;;
-
-                    "$rc_equal" )
-                        info "SoT TFM is on the latest active .NET channel ($_msg_sot_tfm_channel)."
-                        ;;
-
-                    "$rc_less_than" )
-                        trace "SoT TFM is behind the latest active .NET channel ($_msg_sot_tfm_channel)."
-
-                        # compare the SoT TFM to the earliest active channel
-                        local -i _tfm_cmpN=$rc_equal  # SoT TFM compared to the oldest active active channel
-
-                        compare_semver "$_sot_chn_ver.0" "${_channels[_iN]}.0" ||
-                        _tfm_cmpN=$?
-                        case $_tfm_cmpN in
-                            "$rc_equal" )
-                                warning "SoT TFM is the oldest active .NET channel. There is a higher active .NET channel ($_msg_sot_tfm_channel)."
-                                ;;
-
-                            "$rc_greater_than" )
-                                warning "There is a later active .NET channel ($_msg_sot_tfm_channel)."
-                                ;;
-
-                            "$rc_less_than" )
-                                warning "${clr_red}SoT TFM is too old - it is not on an active .NET channel ($_msg_sot_tfm_channel).${clr_reset}"
-                                ;;
-
-                            * )                                                                 bug "$err_unexpected_error" "Comparing SoT TFM and the oldest active channel returned unexpected result - '$_tfm_cmpN' (SoT TFM: '$_sot_tfm', oldest channel: '${_channels[_iN]}')."
-                                                                                                ;;
-                        esac
-                        ;;
-                    * )                                                                         bug "$err_unexpected_error" "Comparing SoT TFM and the latest active channel returned unexpected result - '$_tfm_cmp0' ($_msg_sot_tfm_channel)."
-                                                                                                ;;
-                esac
-                                                                                                exit_if_has_bugs
-
-    #------------------
-    # Compare the SoT SDK version with the .NET active SDK versions from the same channel (release)
-
-    local -a _sdks=()
-    local _msg_sot_sdk_sdk=''
-    ((_rc!=success)) || get_active_channels_field 'latest-sdk' _sdks 'channel-version' "$_sot_chn_ver" \
-                                                                                                || _rc=$?
-    ((_rc!=success)) || (( ${#_sdks[@]} != 0 ))                                                 || return "$success"     # the SoT channel is not active: already reported above
-    ((_rc!=success)) || _msg_sot_sdk_sdk="SoT SDK: $_sot_sdk_ver, latest active .NET SDK: ${_sdks[_i0]}"
-
-    # compare the SoT SDK to the latest active sdk
-    local -i _sdk_cmp0=$rc_equal # SoT SDK compared to the latest sdk
-    ((_rc!=success)) || compare_semver "$_sot_sdk_ver" "${_sdks[_i0]}" || _sdk_cmp0=$?
-    ((_rc!=success)) || case $_sdk_cmp0 in
-                        "$rc_greater_than" )
-                            info "SoT SDK is ahead (prerelease?) of the latest active .NET SDK ($_msg_sot_sdk_sdk)."
-                            ;;
-
-                        "$rc_equal" )
-                            info "SoT SDK is on the latest active .NET SDK ($_msg_sot_sdk_sdk)."
-                            ;;
-
-                        "$rc_less_than" )
-                            warning "A newer .NET SDK '${_sdks[_i0]}' is available ($_msg_sot_sdk_sdk)."
-                            ;;
-
-                        * )
-                                                                                                bug "$err_unexpected_error" "Comparing SoT SDK and the latest active sdk returned unexpected result - '$_sdk_cmp0' ($_msg_sot_sdk_sdk)."
-                                                                                                ;;
-                    esac
-                                                                                                exit_if_has_bugs
-
-    ((_rc==success)) || {
-                            warning "It appears that there were problems while obtaining the .NET releases index:" -ec "$_rc"
-                            confirm "Would you like to proceed?" &&
-                            set_errors 0
-                        }
-                                                                                                exit_if_has_errors
-
-    return "$success"
 }
 
 #-----------------------------------------------------------------------------------------------

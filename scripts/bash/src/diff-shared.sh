@@ -116,10 +116,10 @@ info "The Source of Truth '$sot' folder is in '$sot_path'"
     echo -e "## Source of truth: **$sot** (\`$sot_path\`)\n"
 } >> "$summary_file"
 
-    validate_sot_versions "$vm2_repos"
-    configure "$sot_path"                                                                       || error "$err_logic_error" "Failed to load configuration from the SoT directory '$sot_path'."
+validate_sot_versions "$vm2_repos"
+configure "$sot_path"                                                                           || error "$err_logic_error" "Failed to load configuration from the SoT directory '$sot_path'."
                                                                                                 exit_if_has_errors
-    trace "Configured from SoT '$sot_path'."
+trace "Configured from SoT '$sot_path'."
 
 # iterate through the target repositories
 for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ )); do
