@@ -40,6 +40,7 @@
     - [Markdown](#markdown)
   - [For AI Coding Assistants](#for-ai-coding-assistants)
     - [Code Generation and File Editing](#code-generation-and-file-editing)
+    - [Code Reviews](#code-reviews)
     - [Language and Writing Quality](#language-and-writing-quality)
 
 <!-- /TOC -->
@@ -869,6 +870,15 @@ in the rest of this document apply to all contributors — human and AI alike.
 - For GitHub Actions workflows: preserve commented-out alternatives and explanatory notes
 - When adding new code, comment on *why* it exists — non-obvious constraints, invariants, workarounds, TODOs with context
 - When refactoring, update affected comments to maintain accuracy
+
+### Code Reviews
+
+- **List the findings in reverse line order, from the bottom of the file up**, each with its current line number. The
+  author works down the list, and every fix moves only the lines below it, which are already fixed, so the line numbers of
+  the remaining findings stay correct.
+- One file at a time; within each file, the same bottom-up order. Mark the severity on the item (blocker, bug, nit), and
+  name a blocker in one line before the list, so it is not missed.
+- Check every line number against the current file before reporting: the author may be editing it at the same time.
 
 ### Language and Writing Quality
 
