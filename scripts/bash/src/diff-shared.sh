@@ -121,10 +121,19 @@ configure "$sot_path"                                                           
                                                                                                 exit_if_has_errors
 trace "Configured from SoT '$sot_path'."
 
+declare copy_toolchain_files
+
 # iterate through the target repositories
 for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ )); do
     target_root="${target_roots[targets_index]}"
     target_path="${target_paths[targets_index]}"
+
+    validate_repo_versions "$target_root" copy_toolchain_files                  ||  {
+                                                                                        warning "Skipping repository in '$target_root'."
+                                                                                        reset_errors
+                                                                                        continue
+                                                                                    }
+    # TODO: make use of copy_toolchain_files
 
     # Re/load tools and model from the global configuration
     diff_tool=$config_diff_tool

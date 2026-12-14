@@ -488,8 +488,8 @@ _vsv() {
     run _vsv
     assert_failure
     assert_output --partial "must match"
-    assert_output --partial "10.0.404"
-    assert_output --partial "net11.0"
+    assert_output --partial "SDK version: '10.0.404'"
+    assert_output --partial "channel version: '11.0'"
 }
 
 @test "validate_sot_versions: fails when the SoT SDK is not installed" {
@@ -505,8 +505,8 @@ _vsv() {
     _vsv_index 10.0:10.0.404
     run _vsv
     assert_success
-    assert_output --partial "SoT TFM is on the latest active .NET channel"
-    assert_output --partial "SoT SDK is on the latest active .NET SDK"
+    assert_output --partial "The SoT channel version is the same as the latest active .NET channel version"
+    assert_output --partial "The SoT SDK version is on the latest active .NET SDK"
     assert_output --partial "rc=0 errors=0"
     refute_output --partial "post-mortem"
 }
@@ -516,7 +516,7 @@ _vsv() {
     _vsv_index 10.0:10.0.405
     run _vsv
     assert_success
-    assert_output --partial "A newer .NET SDK '10.0.405' is available"
+    assert_output --partial "A newer .NET SDK version is available (SoT SDK version: '10.0.404', latest active .NET SDK version: '10.0.405')"
     assert_output --partial "rc=0 errors=0"
 }
 
@@ -525,7 +525,7 @@ _vsv() {
     _vsv_index 10.0:10.0.300
     run _vsv
     assert_success
-    assert_output --partial "SoT SDK is ahead (prerelease?) of the latest active .NET SDK"
+    assert_output --partial "The SoT SDK version is ahead (prerelease?) of the latest active .NET SDK"
 }
 
 @test "validate_sot_versions: warns when the SoT is on the oldest of several active channels" {
@@ -533,8 +533,8 @@ _vsv() {
     _vsv_index 11.0:11.0.100 10.0:10.0.404
     run _vsv
     assert_success
-    assert_output --partial "SoT TFM is the oldest active .NET channel"
-    assert_output --partial "SoT SDK is on the latest active .NET SDK"
+    assert_output --partial "The SoT channel version is the oldest active .NET channel"
+    assert_output --partial "The SoT SDK version is on the latest active .NET SDK"
 }
 
 @test "validate_sot_versions: warns when the SoT is between active channels" {
@@ -550,7 +550,7 @@ _vsv() {
     _vsv_index 9.0:9.0.300 8.0:8.0.400:eol
     run _vsv
     assert_success
-    assert_output --partial "SoT TFM is ahead (prerelease?) of the latest active .NET channel"
+    assert_output --partial "The SoT channel version is ahead (prerelease?) of the latest active .NET channel version"
     refute_output --partial "SoT SDK"
     assert_output --partial "rc=0 errors=0"
 }
@@ -560,7 +560,7 @@ _vsv() {
     _vsv_index 12.0:12.0.100 11.0:11.0.100 10.0:10.0.404:eol
     run _vsv
     assert_success
-    assert_output --partial "SoT TFM is too old - it is not on an active .NET channel"
+    assert_output --partial "The SoT channel version is not on an active .NET channel"
     refute_output --partial "SoT SDK"
     assert_output --partial "rc=0 errors=0"
 }
@@ -582,4 +582,139 @@ _vsv() {
     assert_output --partial "Failed to download the .NET release index"
     assert_output --partial "problems while obtaining the .NET releases index"
     assert_output --partial "rc=0 errors=0" # the user chose to proceed: the error must not stop the next gate
+}
+
+# =====================================================================================
+# validate_repo_versions()
+# =====================================================================================
+#
+# Reuses the validate_sot_versions() fixtures: the fake SoT and the 'curl'/'dotnet' stubs from '_vsv_setup', the index
+# from '_vsv_index'. The SoT is always 10.0.404 on net10.0 and validated first, as in diff-shared.sh. The repository is
+# a second fake tree, '$BATS_TEST_TMPDIR/repos/vm2.Test'.
+
+declare -gx err_dotnet_version
+
+# Creates the fake repository.
+#   $1 - the SDK version in the repository's global.json
+#   $2 - the TFM in the repository's Directory.Build.props; '-' for no Directory.Build.props
+_vrv_repo() {
+    local _repo="$BATS_TEST_TMPDIR/repos/vm2.Test"
+    mkdir -p "$_repo"
+    printf '{ "sdk": { "version": "%s", "rollForward": "disable" } }\n' "$1" > "$_repo/global.json"
+    [[ $2 == - ]] ||
+        printf '<Project>\n  <PropertyGroup>\n    <TargetFramework>%s</TargetFramework>\n  </PropertyGroup>\n</Project>\n' "$2" \
+            > "$_repo/Directory.Build.props"
+}
+
+# Validates the SoT, then the fake repository, and prints the return code, the error count, and the flag, so a test
+# can tell "skip the toolchain files" (rc=0, copy=false) from "skip the repository" (rc!=0).
+_vrv() {
+    env -i HOME="$HOME" PATH="$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" bash -c "
+        source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
+        source '$_src_dir/diff-shared.functions.sh'
+        validate_sot_versions '$BATS_TEST_TMPDIR/repos'
+        declare copy=unset
+        declare -i rc=0
+        validate_repo_versions '$BATS_TEST_TMPDIR/repos/vm2.Test' copy || rc=\$?
+        echo \"rc=\$rc errors=\$(get_errors) copy=\$copy\"
+    " < /dev/null
+}
+
+@test "validate_repo_versions: bug-exits with the wrong argument count" {
+    run _ds "validate_repo_versions '$BATS_TEST_TMPDIR'"
+    assert_failure
+    assert_output --partial "requires 2 arguments (provided 1)"
+}
+
+@test "validate_repo_versions: bug-exits when the repository directory does not exist" {
+    run _ds "declare copy; validate_repo_versions /definitely/not/a/real/path copy"
+    assert_failure
+    assert_output --partial "requires argument 1"
+    assert_output --partial "/definitely/not/a/real/path"
+}
+
+@test "validate_repo_versions: bug-exits when argument 2 is not a variable name" {
+    run _ds "validate_repo_versions '$BATS_TEST_TMPDIR' 'not a name'"
+    assert_failure
+    assert_output --partial "requires argument 2"
+}
+
+@test "validate_repo_versions: bug-exits when validate_sot_versions() was not called first" {
+    run _ds "declare copy; validate_repo_versions '$BATS_TEST_TMPDIR' copy"
+    assert_failure "$err_logic_error"
+    assert_output --partial "requires 'validate_sot_versions()' to be called first"
+}
+
+@test "validate_repo_versions: copies the toolchain files when the channel and the SDK match the SoT" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 10.0:10.0.404
+    _vrv_repo 10.0.404 net10.0
+    run _vrv
+    assert_success
+    assert_output --partial "The channel version of the repository 'vm2.Test' is the same as the SoT .NET channel version"
+    assert_output --partial "The .NET SDK version of the repository 'vm2.Test' is the same as the SoT .NET SDK version"
+    assert_output --partial "rc=0 errors=0 copy=true"
+}
+
+@test "validate_repo_versions: skips the toolchain files when the repository's SDK differs from the SoT's" {
+    _vsv_setup 10.0.404 net10.0 "10.0.404 10.0.300"
+    _vsv_index 10.0:10.0.404
+    _vrv_repo 10.0.300 net10.0
+    run _vrv
+    assert_success
+    assert_output --partial "is not equal to the SoT .NET SDK version (repository .NET SDK: '10.0.300', SoT .NET SDK: '10.0.404')"
+    assert_output --partial "will not be copied"
+    assert_output --partial "rc=0 errors=0 copy=false"
+}
+
+@test "validate_repo_versions: skips the toolchain files when the repository is behind the SoT's channel" {
+    _vsv_setup 10.0.404 net10.0 "10.0.404 9.0.300"
+    _vsv_index 10.0:10.0.404 9.0:9.0.300
+    _vrv_repo 9.0.300 net9.0
+    run _vrv
+    assert_success
+    assert_output --partial "is behind the SoT .NET channel version (repository channel: '9.0', SoT channel: '10.0')"
+    refute_output --partial "is not equal to the SoT .NET SDK version"
+    assert_output --partial "rc=0 errors=0 copy=false"
+}
+
+@test "validate_repo_versions: skips the toolchain files when the repository is ahead of the SoT's channel" {
+    _vsv_setup 10.0.404 net10.0 "10.0.404 11.0.100"
+    _vsv_index 10.0:10.0.404
+    _vrv_repo 11.0.100 net11.0
+    run _vrv
+    assert_success
+    assert_output --partial "is ahead of the SoT .NET channel (repository channel: '11.0', SoT channel: '10.0')"
+    refute_output --partial "is not equal to the SoT .NET SDK version"
+    assert_output --partial "rc=0 errors=0 copy=false"
+}
+
+@test "validate_repo_versions: fails when the repository's SDK is not installed" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 10.0:10.0.404
+    _vrv_repo 10.0.300 net10.0
+    run _vrv
+    assert_success
+    assert_output --partial "The .NET SDK version '10.0.300' of the repository 'vm2.Test' is not installed."
+    assert_output --partial "rc=$err_dotnet_version errors=1 copy=false"
+}
+
+@test "validate_repo_versions: fails when the repository's SDK and TFM are on different channels" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 10.0:10.0.404
+    _vrv_repo 10.0.404 net9.0
+    run _vrv
+    assert_success
+    assert_output --partial "must match (repository SDK version: '10.0.404', channel: '9.0')"
+    assert_output --partial "rc=$err_logic_error errors=1 copy=false"
+}
+
+@test "validate_repo_versions: fails when the repository has no Directory.Build.props" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 10.0:10.0.404
+    _vrv_repo 10.0.404 -
+    run _vrv
+    assert_success
+    assert_output --partial "Directory.Build.props"
+    assert_output --partial "rc=$err_not_file errors=1 copy=false"
 }

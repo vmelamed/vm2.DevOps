@@ -26,12 +26,13 @@ declare -x err_dir_with_ci
 declare -x err_argument_type
 declare -x err_not_file
 declare -x err_io_failure
-declare -x rc_equal
-declare -x rc_greater_than
-declare -x rc_less_than
 declare -x err_unexpected_error
 declare -x err_dotnet_version
 declare -x err_dotnet_version
+
+declare -x rc_equal
+declare -x rc_greater_than
+declare -x rc_less_than
 
 # vm2 core lib constants
 declare -x clr_reset
@@ -59,8 +60,8 @@ declare -x sot_tfm
 declare -x sot_chn_ver
 declare -x sot_sdk_ver
 
-declare -xi tfm_maj tfm_min
-declare -xi sdk_maj sdk_min
+declare -xi sot_chn_maj sot_chn_min
+declare -xi sot_sdk_maj sot_sdk_min
 
 
 # follow the git diff and merge commands parameters naming convention
@@ -102,7 +103,7 @@ declare -x shared_end_marker
 declare -xri shared_equal=2
 declare -xri shared_not_equal=3
 
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 # @description Resolves the target repository directory and ensures it is in a valid state.
 #
 # Notes:
@@ -117,7 +118,7 @@ declare -xri shared_not_equal=3
 # @exitcode err_not_directory=17: the target repository directory does not exist or is not a valid git repository with CI configured
 # @exitcode err_logic_error: the target repository is a git repository but is not in a clean working-tree state
 # @exitcode err_tool_error: 'git branch --show-current' failed against the resolved target repository (it appears corrupted)
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 function resolve_target()
 {
     (( $# == 4 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 4 arguments (provided $#):" \
@@ -159,7 +160,7 @@ function resolve_target()
     return "$_rc"
 }
 
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 # @description Locates a single well-formed '$shared_begin_marker'/'$shared_end_marker' pair in the given file
 # and reports their 1-based line numbers via the two nameref output variables.
 #
@@ -174,7 +175,7 @@ function resolve_target()
 #
 # @exitcode positive=0: exactly one well-formed marker pair was found; the two nameref outputs were set.
 # @exitcode negative=1: no well-formed, single marker pair could be found; the nameref outputs were not set.
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 function __find_shared_markers()
 {
     (( $# == 3 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 3 arguments (provided $#):" \
@@ -203,7 +204,7 @@ function __find_shared_markers()
     return "$positive"
 }
 
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 # @description Extracts the content strictly between a single '$shared_begin_marker'/'$shared_end_marker' pair
 # in the given file, via the nameref output variable. The two marker lines themselves are excluded.
 #
@@ -219,7 +220,7 @@ function __find_shared_markers()
 #
 # @example
 #   get_shared_block "$source_file" _shared_content || warning "..."
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 function get_shared_block()
 {
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
@@ -239,7 +240,7 @@ function get_shared_block()
     return "$success"
 }
 
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 # @description Compares two files with a fast whitespace/blank-line-insensitive 'diff -q -w -B'. If they are identical,
 # returns immediately. If they differ, also scans both files for a single '$shared_begin_marker'/'$shared_end_marker'
 # pair and, when both are found and well-formed, compares only the content between them -- letting a caller sync just
@@ -266,7 +267,7 @@ function get_shared_block()
 #
 # @example
 #   are_different "$source_file" "$target_file" false true
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 function are_different()
 {
     (( $# == 4 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 4 arguments (provided $#):" \
@@ -333,7 +334,7 @@ function are_different()
     return "$positive"
 }
 
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 # @description Runs the configured (or default) merge tool via '$merge_command' to merge the SoT file into the target
 # file in place. Follows the Git merge parameter naming convention ('LOCAL', 'REMOTE', 'MERGED', 'BASE') so that
 # '$merge_command' can reference these globals. Detects whether the merge actually changed the target file by comparing
@@ -351,7 +352,7 @@ function are_different()
 #
 # @example
 #   merge "$source_file" "$target_file"
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 function merge()
 {
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
@@ -383,7 +384,7 @@ function merge()
     }
 }
 
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 # @description Copies the source file over the destination file, creating the destination directory first if it does
 # not already exist. Both the directory creation and the copy go through 'execute', so they are skipped (and only
 # printed) in dry-run mode.
@@ -398,7 +399,7 @@ function merge()
 #
 # @example
 #   copy_file "$source_file" "$target_file"
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 function copy_file()
 {
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
@@ -422,16 +423,17 @@ function copy_file()
     return "$_rc"
 }
 
-#-----------------------------------------------------------------------------------------------
-# @description Splices the SoT file's shared block (the content between '$shared_begin_marker' and
-# '$shared_end_marker') into the target file, replacing the target's own shared block in place while leaving
-# everything before and after it untouched. Goes through 'execute', so it is skipped (and only printed) in
-# dry-run mode.
+#---------------------------------------------------------------------------------------------------------------
+# @description Splices the SoT file's shared block (the content between '$shared_begin_marker'
+# and '$shared_end_marker') into the target file, replacing the target's own shared block in
+# place while leaving everything before and after it untouched. Goes through 'execute', so it is
+# skipped (and only printed) in dry-run mode.
 #
 # Notes:
-#   - Callers MUST have already confirmed (e.g. via 'are_different()' returning '$shared_not_equal') that both
-#     files have exactly one well-formed marker pair; at that point a missing/malformed marker is a caller
-#     contract violation, not an expected runtime outcome, so this function bug-exits instead of degrading.
+#   - Callers MUST have already confirmed (e.g. via 'are_different()' returning
+#     '$shared_not_equal') that both files have exactly one well-formed marker pair; at that
+#     point a missing/malformed marker is a caller contract violation, not an expected runtime
+#     outcome, so this function bug-exits instead of degrading.
 #   - Will exit the script if an invalid argument(s) is/are provided with exit codes
 #
 # @arg $1 string SoT (source of truth) file path to copy the shared block from
@@ -441,7 +443,7 @@ function copy_file()
 #
 # @example
 #   copy_shared_block "$source_file" "$target_file"
-#-----------------------------------------------------------------------------------------------
+#---------------------------------------------------------------------------------------------------------------
 function copy_shared_block()
 {
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
@@ -479,25 +481,24 @@ function copy_shared_block()
     return "$_rc"
 }
 
-#-------------------------------------------------------------------------------
-# @description Validates the respective files in the SoT directory contain .NET
-#   versions that are compatible and are actively supported
+#-----------------------------------------------------------------------------------------------
+# @description Validates that the respective files in the SoT directory contain .NET versions
+#   that are compatible with and are actively supported by the .NET releases
 #
 # @arg $1 string vm2_repos The directory - parent to all vm2 repos.
 #
 # @exitcode $success=0 Validation succeeded
-# @exitcode $err_logic_error=68 The major and minor components of the SDK
-#   version and the TFM must match
-# @exitcode $err_dotnet_version=73 A .NET version is invalid, unsupported, or not
-#   installed.
-# @exitcode $err_tool_error=66 Failed to run 'dotnet <option>' or failed to extract
-#   release <field name> versions.
+# @exitcode $err_logic_error=68 The major and minor components of the SDK version and the channel
+#   version must match
+# @exitcode $err_dotnet_version=73 A .NET version is invalid, unsupported, or not installed.
+# @exitcode $err_tool_error=66 Failed to run 'dotnet <option>' or failed to extract release
+#   <field name> versions.
 # @exitcode err_io_error=21 Failed to read from a response
-#-------------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------
 function validate_sot_versions()
 {
-    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#) - the parent directory of all the vm2 repos."
-    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() the argument 1 must be the parent directory of all the vm2 repos (provided '${1-<missing>}')."
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the parent directory of all the vm2 repos."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1, the parent directory of all the vm2 repos, to be an existing directory (provided '${1-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _vm2_repos=$1
@@ -507,126 +508,192 @@ function validate_sot_versions()
     ((_rc!=success)) || get_sot_tfm "$_vm2_repos" sot_tfm                                       || _rc=$?
     ((_rc!=success)) || tfm_to_channel_version "$sot_tfm" sot_chn_ver                           || _rc=$?
 
-    ((_rc!=success)) || [[ $sot_chn_ver =~ $channelVerRegex ]]                                  || bug "$err_unexpected_error" "tfm_to_channel_version() did not convert '$sot_tfm' to a proper channel version '$sot_chn_ver'"
-    ((_rc!=success)) || tfm_maj=${BASH_REMATCH[$channel_major]}
-    ((_rc!=success)) || tfm_min=${BASH_REMATCH[$channel_minor]}
+    ((_rc!=success)) || [[ $sot_chn_ver =~ $channelVerRegex ]]
+    ((_rc!=success)) || sot_chn_maj=${BASH_REMATCH[$channel_major]}
+    ((_rc!=success)) || sot_chn_min=${BASH_REMATCH[$channel_minor]}
 
-    ((_rc!=success)) || [[ $sot_sdk_ver =~ $sdkVerRegex ]]                                      || bug "$err_unexpected_error" "get_sot_sdk_version() did not get a proper SDK version '$sot_sdk_ver'"
-    ((_rc!=success)) || sdk_maj=${BASH_REMATCH[$sdk_ver_major]}
-    ((_rc!=success)) || sdk_min=${BASH_REMATCH[$sdk_ver_minor]}
+    ((_rc!=success)) || [[ $sot_sdk_ver =~ $sdkVerRegex ]]
+    ((_rc!=success)) || sot_sdk_maj=${BASH_REMATCH[$sdk_ver_major]}
+    ((_rc!=success)) || sot_sdk_min=${BASH_REMATCH[$sdk_ver_minor]}
 
-    # the <major>.<minor> of the TFM and the SDK ver. should be the same
-    ((_rc!=success)) || [[ $sdk_maj == "$tfm_maj" &&
-                           $sdk_min == "$tfm_min" ]]                                            || with_error _rc "$err_logic_error" "The major and minor components of the SDK version and the TFM must match (SDK ver: $sot_sdk_ver, TFM: $sot_tfm)."
+    # the <major>.<minor> of the channel ver. and the SDK ver. should be the same
+    ((_rc!=success)) || [[ "$sot_chn_maj" == "$sot_sdk_maj" &&
+                           "$sot_chn_min" == "$sot_sdk_min" ]]                                  || with_error _rc "$err_logic_error" "The SoT channel version and the major and minor components of the SDK version must match (channel version: '$sot_chn_ver', SDK version: '$sot_sdk_ver')."
 
     # make sure the SoT SDK is installed
     local -a _installed_sdks=()
 
     ((_rc!=success)) || get_dotnet_installed 'sdk' _installed_sdks                              || _rc=$?
     ((_rc!=success)) || is_in "$sot_sdk_ver" "${_installed_sdks[@]}"                            || with_error _rc "$err_dotnet_version" "The SoT specified SDK version '$sot_sdk_ver' is not installed."
-                                                                                                exit_if_has_errors # if we cannot read local installations, local files, the files are broken, or the versions are mixed, stop here - this MUST be fixed
+    # if we cannot read local installations, local files, the files are broken, or the versions are mixed-up, stop here - this MUST be fixed first
+                                                                                                exit_if_has_errors
 
     # freeze these - we'll need them for comparing with each repo's
     readonly sot_tfm
     readonly sot_chn_ver
     readonly sot_sdk_ver
 
-    readonly tfm_maj tfm_min
-    readonly sdk_maj sdk_min
+    readonly sot_chn_maj sot_chn_min
+    readonly sot_sdk_maj sot_sdk_min
 #------------------
-    # Compare the SoT TFM with the .NET active channels:
+    # Compare the SoT channel with the .NET active channels:
     local -a _channels=()
-    local _msg_sot_tfm_channel=''
     local -i _i0=0
     local -i _iN=0
 
     ((_rc!=success)) || get_active_channels_field 'channel-version' _channels                   || _rc=$?
     ((_rc!=success)) || (( ${#_channels[@]} != 0 ))                                             || with_error _rc "$err_dotnet_version" "The .NET release index lists no active channels. Something is broken."
     ((_rc!=success)) || _iN=$(( ${#_channels[@]} - 1 ))
-    ((_rc!=success)) || _msg_sot_tfm_channel="SoT TFM: $sot_tfm, latest active .NET channel: ${_channels[_i0]}"
 
-    # compare the SoT TFM to the latest active channel
-    local -i _tfm_cmp0=$rc_equal # SoT TFM compared to the latest channel
+    # compare the SoT channel to the latest active .NET channel version
+    local -i _cmp0=$rc_equal # SoT channel version compared to the latest channel
+    local -i _cmpN=$rc_equal # SoT channel version compared to the earliest channel
 
     # the channels are not semver - they have only <major>.<minor>, so we append .<patch> - '.0' - to leverage compare_semver
-    ((_rc!=success)) || compare_semver "${sot_chn_ver}.0" "${_channels[_i0]}.0" || _tfm_cmp0=$?    # here we expect comparison result, not error
-    ((_rc!=success)) || case $_tfm_cmp0 in
-                    "$rc_greater_than" )
-                        info "SoT TFM is ahead (prerelease?) of the latest active .NET channel ($_msg_sot_tfm_channel)."
-                        ;;
-
-                    "$rc_equal" )
-                        info "SoT TFM is on the latest active .NET channel ($_msg_sot_tfm_channel)."
-                        ;;
-
-                    "$rc_less_than" )
-                        trace "SoT TFM is behind the latest active .NET channel ($_msg_sot_tfm_channel)."
-
-                        # compare the SoT TFM to the earliest active channel
-                        local -i _tfm_cmpN=$rc_equal  # SoT TFM compared to the oldest active active channel
-
-                        compare_semver "$sot_chn_ver.0" "${_channels[_iN]}.0" ||
-                        _tfm_cmpN=$?
-                        case $_tfm_cmpN in
-                            "$rc_equal" )
-                                warning "SoT TFM is the oldest active .NET channel. There is a higher active .NET channel ($_msg_sot_tfm_channel)."
-                                ;;
-
-                            "$rc_greater_than" )
-                                warning "There is a later active .NET channel ($_msg_sot_tfm_channel)."
-                                ;;
-
-                            "$rc_less_than" )
-                                warning "${clr_red}SoT TFM is too old - it is not on an active .NET channel ($_msg_sot_tfm_channel).${clr_reset}"
-                                ;;
-
-                            * )                                                                 bug "$err_unexpected_error" "Comparing SoT TFM and the oldest active channel returned unexpected result - '$_tfm_cmpN' (SoT TFM: '$sot_tfm', oldest channel: '${_channels[_iN]}')."
-                                                                                                ;;
+    ((_rc!=success)) || compare_semver "${sot_chn_ver}.0" "${_channels[_i0]}.0" || _cmp0=$?    # here we expect comparison result, not error
+                        # SoT channel compared to the latest active channel
+    ((_rc!=success)) || case $_cmp0 in
+                            "$rc_greater_than") info "The SoT channel version is ahead (prerelease?) of the latest active .NET channel version (SoT channel version: '$sot_chn_ver', latest active .NET channel version: '${_channels[_i0]}')." ;;
+                            "$rc_equal")        info "The SoT channel version is the same as the latest active .NET channel version (SoT channel version: '$sot_chn_ver', latest active .NET channel version: '${_channels[_i0]}')." ;;
+                            "$rc_less_than")    trace "The SoT channel version is behind the latest active .NET channel version (SoT channel version: '$sot_chn_ver', latest active .NET channel version: '${_channels[_i0]}')."
+                                                # SoT channel compared to the oldest active channel
+                                                compare_semver "$sot_chn_ver.0" "${_channels[_iN]}.0" || _cmpN=$?
+                                                case $_cmpN in
+                                                    "$rc_greater_than") warning "There is a later active .NET channel (SoT channel version: '$sot_chn_ver', latest active .NET channel version: '${_channels[_i0]}').";;
+                                                    "$rc_equal")        warning "The SoT channel version is the oldest active .NET channel. There is a later active .NET channel (SoT channel version: '$sot_chn_ver', latest active .NET channel version: '${_channels[_i0]}')." ;;
+                                                    "$rc_less_than")    warning "${clr_red}The SoT channel version is not on an active .NET channel (SoT channel version: '$sot_chn_ver', latest active .NET channel version: '${_channels[_i0]}').${clr_reset}";;
+                                                    * )                                         bug "$err_unexpected_error" "Comparing the SoT channel version and the oldest active channel version returned unexpected result - '$_cmpN' (SoT channel version: $sot_chn_ver, oldest channel version: '${_channels[_iN]}')." ;;
+                                                esac ;;
+                            * )                                                                 bug "$err_unexpected_error" "Comparing the SoT channel version and the latest active channel version returned unexpected result - '$_cmp0' (SoT channel version: $sot_chn_ver, latest channel version: '${_channels[_i0]}')." ;;
                         esac
-                        ;;
-                    * )                                                                         bug "$err_unexpected_error" "Comparing SoT TFM and the latest active channel returned unexpected result - '$_tfm_cmp0' ($_msg_sot_tfm_channel)."
-                                                                                                ;;
-                esac
                                                                                                 exit_if_has_bugs
 
     #------------------
     # Compare the SoT SDK version with the .NET active SDK versions from the same channel (release)
 
     local -a _sdks=()
-    local _msg_sot_sdk_sdk=''
+
     ((_rc!=success)) || get_active_channels_field 'latest-sdk' _sdks 'channel-version' "$sot_chn_ver" \
                                                                                                 || _rc=$?
     ((_rc!=success)) || (( ${#_sdks[@]} != 0 ))                                                 || return "$success"     # the SoT channel is not active: already reported above
-    ((_rc!=success)) || _msg_sot_sdk_sdk="SoT SDK: $sot_sdk_ver, latest active .NET SDK: ${_sdks[_i0]}"
 
     # compare the SoT SDK to the latest active sdk
-    local -i _sdk_cmp0=$rc_equal # SoT SDK compared to the latest sdk
-    ((_rc!=success)) || compare_semver "$sot_sdk_ver" "${_sdks[_i0]}" || _sdk_cmp0=$?
-    ((_rc!=success)) || case $_sdk_cmp0 in
-                        "$rc_greater_than" )
-                            info "SoT SDK is ahead (prerelease?) of the latest active .NET SDK ($_msg_sot_sdk_sdk)."
-                            ;;
-
-                        "$rc_equal" )
-                            info "SoT SDK is on the latest active .NET SDK ($_msg_sot_sdk_sdk)."
-                            ;;
-
-                        "$rc_less_than" )
-                            warning "A newer .NET SDK '${_sdks[_i0]}' is available ($_msg_sot_sdk_sdk)."
-                            ;;
-
-                        * )
-                                                                                                bug "$err_unexpected_error" "Comparing SoT SDK and the latest active sdk returned unexpected result - '$_sdk_cmp0' ($_msg_sot_sdk_sdk)."
-                                                                                                ;;
-                    esac
+    _cmp0=$rc_equal # SoT SDK compared to the latest sdk
+    ((_rc!=success)) || compare_semver "$sot_sdk_ver" "${_sdks[_i0]}" || _cmp0=$?
+    ((_rc!=success)) || case $_cmp0 in
+                            "$rc_greater_than") info "The SoT SDK version is ahead (prerelease?) of the latest active .NET SDK (SoT SDK version: '$sot_sdk_ver', latest active .NET SDK version: '${_sdks[_i0]}')." ;;
+                            "$rc_equal")        info "The SoT SDK version is on the latest active .NET SDK (SoT SDK version: '$sot_sdk_ver', latest active .NET SDK version: '${_sdks[_i0]}')." ;;
+                            "$rc_less_than")    warning "A newer .NET SDK version is available (SoT SDK version: '$sot_sdk_ver', latest active .NET SDK version: '${_sdks[_i0]}')." ;;
+                            * )                                                                 bug "$err_unexpected_error" "Comparing SoT SDK version and the latest active .NET SDK version returned unexpected result - '$_cmp0' (SoT SDK version: $sot_sdk_ver, latest active .NET SDK version: ${_sdks[_i0]})." ;;
+                        esac
                                                                                                 exit_if_has_bugs
 
     ((_rc==success)) || {
                             warning "It appears that there were problems while obtaining the .NET releases index:" -ec "$_rc"
-                            confirm "Would you like to proceed?" &&
-                            set_errors 0
+                            confirm "Would you like to proceed?" && set_errors 0
                         }
                                                                                                 exit_if_has_errors
 
+    return "$success"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Validates that the respective files in a vm2 repository directory contain .NET
+#   versions that are compatible with and are actively supported by the SoT and the .NET
+#   releases.
+#
+# @arg $1 string target_root The root of the working tree of the repository to be validated.
+#   Should be resolved by 'resolve_target()' ('resolve_repo_root()')
+# @arg $2 string name of a variable that receives 'true' when the SoT and the repository have
+#   the same channel and SDK versions, so the shared section of the toolchain files can be
+#   copied; 'false' otherwise.
+#
+# @exitcode $success=0 Validation succeeded
+# @exitcode $err_logic_error=68 The major and minor components of the SDK version and the
+#   channel version must match
+# @exitcode $err_dotnet_version=73 A .NET version is invalid, unsupported, or not installed.
+# @exitcode $err_tool_error=66 Failed to run 'dotnet <option>' or failed to extract release
+#   <field name> versions.
+# @exitcode err_io_error=21 Failed to read from a response
+#-----------------------------------------------------------------------------------------------
+function validate_repo_versions()
+{
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the target repository working tree root" \
+                                                                                                                                "  - the name of a variable that receives 'true' when the SoT and the repository have the same channel and SDK versions; 'false' otherwise"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory"     "${FUNCNAME[0]}() requires argument 1, the root of the working tree of the repository, to be an existing directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the nameref to a 'true'/'false' variable, to be the name of a writable variable (provided '${2-<missing>}')."
+    [[ -n $sot_chn_ver ]]                                                                       || bug "$err_logic_error"       "${FUNCNAME[0]}() requires 'validate_sot_versions()' to be called first."
+                                                                                                exit_if_has_bugs
+
+    local _repo_root=$1
+    local -n __copy_toolchain_files=$2
+    __copy_toolchain_files=false
+    local _repo=${_repo_root##*/}
+    local -i _rc=$success
+
+    local _tfm
+    local _chn_ver
+    local _sdk_ver
+
+    local -i _chn_maj _chn_min
+    local -i _sdk_maj _sdk_min
+
+    ((_rc!=success)) || get_repo_tfm "$_repo_root" _tfm                                         || _rc=$?
+    ((_rc!=success)) || tfm_to_channel_version "$_tfm" _chn_ver                                 || _rc=$?
+    ((_rc!=success)) || get_repo_sdk_version "$_repo_root" _sdk_ver                             || _rc=$?
+
+    ((_rc!=success)) || [[ $_chn_ver =~ $channelVerRegex ]]
+    ((_rc!=success)) || _chn_maj=${BASH_REMATCH[$channel_major]}
+    ((_rc!=success)) || _chn_min=${BASH_REMATCH[$channel_minor]}
+
+    ((_rc!=success)) || [[ $_sdk_ver =~ $sdkVerRegex ]]
+    ((_rc!=success)) || _sdk_maj=${BASH_REMATCH[$sdk_ver_major]}
+    ((_rc!=success)) || _sdk_min=${BASH_REMATCH[$sdk_ver_minor]}
+
+    # the <major>.<minor> of the channel version and the SDK version should be the same
+    ((_rc!=success)) || [[ "$_chn_maj" == "$_sdk_maj" &&
+                           "$_chn_min" == "$_sdk_min" ]]                                        || with_error _rc "$err_logic_error" "The major and minor components of the channel version and the SDK version of the repository must match (repository SDK version: '$_sdk_ver', channel: '$_chn_ver')."
+
+    # make sure the repo's SDK is installed
+    local -a _installed_sdks=()
+
+    ((_rc!=success)) || get_dotnet_installed 'sdk' _installed_sdks                              || _rc=$?
+    ((_rc!=success)) || is_in "$_sdk_ver" "${_installed_sdks[@]}"                               || with_error _rc "$err_dotnet_version" "The .NET SDK version '$_sdk_ver' of the repository '$_repo' is not installed."
+    # if we cannot read local installations, local files, the files are broken, or the versions are mixed-up, stop here - this repo MUST be fixed first
+    ((_rc==success)) || return "$_rc"
+
+    local -i _cmp
+
+    # compare repo's channel with SoT's channel
+    _cmp=$rc_equal
+    compare_semver "$_chn_ver.0" "${sot_chn_ver}.0" || _cmp=$?
+    case $_cmp in
+        "$rc_equal")        info "The channel version of the repository '${_repo}' is the same as the SoT .NET channel version (channel: '$_chn_ver')."
+                            ;;
+        "$rc_greater_than") warning "The channel version of the repository '${_repo}' is ahead of the SoT .NET channel (repository channel: '$_chn_ver', SoT channel: '$sot_chn_ver')." \
+                            "The SoT shared content of the toolchain files will not be copied from SoT."
+                            return "$success"
+                            ;;
+        "$rc_less_than")    warning "The channel version of the repository '${_repo}' is behind the SoT .NET channel version (repository channel: '$_chn_ver', SoT channel: '$sot_chn_ver')." \
+                            "The SoT shared content of the toolchain files will not be copied from SoT."
+                            return "$success"
+                            ;;
+        * )                                                                                     bug "$err_unexpected_error" "Comparing the repository '${_repo}' channel version and the SoT channel version returned unexpected result - '$_cmp' (repository channel: '$_chn_ver', SoT channel: '$sot_chn_ver')." ;;
+    esac
+                                                                                                exit_if_has_bugs
+
+    # compare repo's SDK version with SoT's SDK version
+    _cmp=$rc_equal
+    compare_semver "$_sdk_ver" "$sot_sdk_ver" || _cmp=$?
+
+    ((_cmp==rc_equal)) ||   {
+                                warning "The repository '${_repo}' .NET SDK version is not equal to the SoT .NET SDK version (repository .NET SDK: '$_sdk_ver', SoT .NET SDK: '$sot_sdk_ver')." \
+                                        "The SoT shared content of the toolchain files will not be copied from SoT."
+                                return "$success"
+                            }
+
+    info "The .NET SDK version of the repository '${_repo}' is the same as the SoT .NET SDK version (.NET SDK: '$_sdk_ver')."
+    __copy_toolchain_files=true
     return "$success"
 }

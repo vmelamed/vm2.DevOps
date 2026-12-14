@@ -63,89 +63,6 @@ dotnet_releases_index_fields_str=$(IFS=,; echo "${dotnet_releases_index_fields[*
 readonly dotnet_releases_index_fields_str
 
 #-----------------------------------------------------------------------------------------------
-# @description Converts a TFM (target framework moniker, e.g. 'net10.0') into a channel version
-#   (e.g. '10.0')
-#
-# @arg $1 string the TFM (target framework moniker, e.g. 'net10.0')
-# @arg $2 string nameref the name of a variable for the channel version in channel-version
-#   format ('10.0')
-#
-# @example
-#   declare _channel_ver
-#   tfm_to_channel_version "net10.0" _channel_ver
-#   echo "The channel version is $_channel_ver"
-#-----------------------------------------------------------------------------------------------
-function tfm_to_channel_version()
-{
-    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                                "  - the target framework moniker (TFM) to convert" \
-                                                                                                                                "  - the name of a variable for the TFM"
-    [[ ! -v 1 || $1 =~ $tfmRegex ]]                                                             || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the target framework moniker (TFM), to be valid (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the channel version, to be the name of a writable variable."
-                                                                                                exit_if_has_bugs
-
-    local _tfm=$1
-    local -n __channel_ver=$2
-
-    [[ $_tfm =~ $tfmRegex ]]
-    local _major=${BASH_REMATCH[$tfm_ver_major]}
-    local _minor=${BASH_REMATCH[$tfm_ver_minor]}
-
-    __channel_ver="${_major}.${_minor}"
-}
-
-#-----------------------------------------------------------------------------------------------
-# @description Queries the file 'global.json' for the current version of the .NET SDK that this
-#   repository is built with.
-#
-# @arg $1 string path to the repository's working tree root where the file 'global.json' is
-#   expected to be found
-# @arg $2 string nameref the name of a variable for the current version of the .NET SDK that the
-#   specified repository is built with
-#
-# @exitcode err_not_file=16 the file global.json does not exist in $1 or is empty
-# @exitcode err_not_found=9 the .NET SDK version string was not found in the global.json file
-# @exitcode err_invalid_semver=71 the .NET SDK value found in 'global.json' is not a valid SemVer
-#
-# @example
-#   declare _dotnet_sdk_version
-#   get_repo_sdk_version "$VM2_REPOS/vm2.Ulid" _dotnet_sdk_version
-#   echo "vm2.Ulid is built with .NET SDK version $_dotnet_sdk_version"
-#-----------------------------------------------------------------------------------------------
-function get_repo_sdk_version()
-{
-    local -gA _repos_sdk_vers
-
-    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                                "  - the resolved absolute path to the root of the repository working tree (use 'resolve_repo_root()')" \
-                                                                                                                                "  - the name of a variable for the current version of the .NET SDK that the specified repository is built with"
-    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the resolved absolute path to the root of the repository working tree, to be a path to a directory resolved by 'resolve_repo_root()' (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
-                                                                                                exit_if_has_bugs
-
-    local _repo_root=$1
-    local -n __dotnet_sdk=$2
-    local _repo_name
-
-    _repo_name=$(basename "$_repo_root")
-    [[ ! -v _repos_sdk_vers[$_repo_name] ]] ||  {
-                                                    # if cached already
-                                                    __dotnet_sdk=${_repos_sdk_vers[$_repo_name]}
-                                                    return "$success"
-                                                }
-
-    local _global_json=$_repo_root/global.json
-    local -i _rc=$success
-
-                        [[ -s $_global_json ]]                                                  || with_error _rc "$err_not_file" "Could not find a non-empty file 'global.json' in the provided directory '${1-<missing>}'."
-    ((_rc!=success)) || jq '.' "$_global_json" &>"$noise_sink"                                  || with_error _rc "$err_invalid_json" "Invalid global.json '$_global_json'. Note: it must be strict JSON (no comments, no trailing commas) despite the fact that Microsoft allows them in 'global.json'."
-    ((_rc!=success)) || __dotnet_sdk=$(jq -r '.sdk.version' "$_global_json" 2>"$noise_sink")    || with_error _rc "$err_not_found" "Failed to query the file 'global.json' for the .NET SDK version that the projects in the repository in '${1-<missing>}' are built with."
-    ((_rc!=success)) || is_sdk_version "$__dotnet_sdk"                                          || with_error _rc "$err_invalid_semver" "Failed to get a valid .NET SDK release version that the projects in the repository '${1-<missing>}' are built with (got '$__dotnet_sdk')."
-    ((_rc!=success)) || _repos_sdk_vers[$_repo_name]=$__dotnet_sdk  # cache it
-    return "$_rc"
-}
-
-#-----------------------------------------------------------------------------------------------
 # @description Queries the file 'Directory.Build.props' for the .NET Target Framework Moniker
 #   (TFM, e.g. 'net10.0') that this repository is built for.
 #
@@ -201,34 +118,83 @@ function get_repo_tfm()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Returns the .NET SDK version of the source of truth (SoT): the version in the
-#   'global.json' of the SoT shared content directory. Reads the file once per process and
-#   caches the version.
+# @description Converts a TFM (target framework moniker, e.g. 'net10.0') into a channel version
+#   (e.g. '10.0')
 #
-# @arg $1 string path to the parent directory of all vm2 repositories (see 'resolve_vm2_repos()')
-# @arg $2 string nameref the name of a variable for the SoT's .NET SDK version
-#
-# @exitcode the error codes of 'get_repo_sdk_version()'
+# @arg $1 string the TFM (target framework moniker, e.g. 'net10.0')
+# @arg $2 string nameref the name of a variable for the channel version in channel-version
+#   format ('10.0')
 #
 # @example
-#   declare sot_sdk
-#   get_sot_sdk_version "$VM2_REPOS" sot_sdk                 # e.g. 10.0.404
+#   declare _channel_ver
+#   tfm_to_channel_version "net10.0" _channel_ver
+#   echo "The channel version is $_channel_ver"
 #-----------------------------------------------------------------------------------------------
-function get_sot_sdk_version()
+function tfm_to_channel_version()
 {
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                                "  - the path to the parent directory of all vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
-                                                                                                                                "  - the name of a variable for the current version of the .NET SDK in the source of truth repository"
-    [[ ! -v 1 ]] || is_path "$1"                                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1, the vm2 repositories parent directory, to be a valid, existing path (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
+                                                                                                                                "  - the target framework moniker (TFM) to convert" \
+                                                                                                                                "  - the name of a variable for the TFM"
+    [[ ! -v 1 ]] || is_tfm "$1"                                                                 || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the target framework moniker (TFM), to be valid (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the channel version, to be the name of a writable variable."
+                                                                                                exit_if_has_bugs
+
+    local _tfm=$1
+    local -n __channel_ver=$2
+
+    [[ $_tfm =~ $tfmRegex ]]
+    __channel_ver="${BASH_REMATCH[$tfm_ver_major]}.${BASH_REMATCH[$tfm_ver_minor]}"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Queries the file 'global.json' for the current version of the .NET SDK that this
+#   repository is built with.
+#
+# @arg $1 string path to the repository's working tree root where the file 'global.json' is
+#   expected to be found
+# @arg $2 string nameref the name of a variable for the current version of the .NET SDK that the
+#   specified repository is built with
+#
+# @exitcode err_not_file=16 the file global.json does not exist in $1 or is empty
+# @exitcode err_not_found=9 the .NET SDK version string was not found in the global.json file
+# @exitcode err_invalid_semver=71 the .NET SDK value found in 'global.json' is not a valid SemVer
+#
+# @example
+#   declare _dotnet_sdk_version
+#   get_repo_sdk_version "$VM2_REPOS/vm2.Ulid" _dotnet_sdk_version
+#   echo "vm2.Ulid is built with .NET SDK version $_dotnet_sdk_version"
+#-----------------------------------------------------------------------------------------------
+function get_repo_sdk_version()
+{
+    local -gA _repos_sdk_vers
+
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the resolved absolute path to the root of the repository working tree (use 'resolve_repo_root()')" \
+                                                                                                                                "  - the name of a variable for the current version of the .NET SDK that the specified repository is built with"
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the resolved absolute path to the root of the repository working tree, to be a path to a directory resolved by 'resolve_repo_root()' (provided '${1-<missing>}')."
     [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
                                                                                                 exit_if_has_bugs
 
-    local _vm2_repos="$1"
-    declare -n __sot_dotnet_sdk=$2
+    local _repo_root=$1
+    local -n __dotnet_sdk=$2
+    local _repo_name
 
-    get_repo_sdk_version "$_vm2_repos/$vm2_sot_repo_name/templates/$default_sot/content" "${!__sot_dotnet_sdk}" \
-                                                                                                || return $?
-    return "$success"
+    _repo_name=$(basename "$_repo_root")
+    [[ ! -v _repos_sdk_vers[$_repo_name] ]] ||  {
+                                                    # if cached already
+                                                    __dotnet_sdk=${_repos_sdk_vers[$_repo_name]}
+                                                    return "$success"
+                                                }
+
+    local _global_json=$_repo_root/global.json
+    local -i _rc=$success
+
+                        [[ -s $_global_json ]]                                                  || with_error _rc "$err_not_file" "Could not find a non-empty file 'global.json' in the provided directory '${1-<missing>}'."
+    ((_rc!=success)) || jq '.' "$_global_json" &>"$noise_sink"                                  || with_error _rc "$err_invalid_json" "Invalid global.json '$_global_json'. Note: it must be strict JSON (no comments, no trailing commas) despite the fact that Microsoft allows them in 'global.json'."
+    ((_rc!=success)) || __dotnet_sdk=$(jq -r '.sdk.version' "$_global_json" 2>"$noise_sink")    || with_error _rc "$err_not_found" "Failed to query the file 'global.json' for the .NET SDK version that the projects in the repository in '${1-<missing>}' are built with."
+    ((_rc!=success)) || is_sdk_version "$__dotnet_sdk"                                          || with_error _rc "$err_invalid_semver" "Failed to get a valid .NET SDK release version that the projects in the repository '${1-<missing>}' are built with (got '$__dotnet_sdk')."
+    ((_rc!=success)) || _repos_sdk_vers[$_repo_name]=$__dotnet_sdk  # cache it
+    return "$_rc"
 }
 
 #-----------------------------------------------------------------------------------------------
@@ -258,6 +224,37 @@ function get_sot_tfm()
     declare -n __sot_dotnet_tfm=$2
 
     get_repo_tfm "$_vm2_repos/$vm2_sot_repo_name/templates/$default_sot/content" "${!__sot_dotnet_tfm}" \
+                                                                                                || return $?
+    return "$success"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Returns the .NET SDK version of the source of truth (SoT): the version in the
+#   'global.json' of the SoT shared content directory. Reads the file once per process and
+#   caches the version.
+#
+# @arg $1 string path to the parent directory of all vm2 repositories (see 'resolve_vm2_repos()')
+# @arg $2 string nameref the name of a variable for the SoT's .NET SDK version
+#
+# @exitcode the error codes of 'get_repo_sdk_version()'
+#
+# @example
+#   declare sot_sdk
+#   get_sot_sdk_version "$VM2_REPOS" sot_sdk                 # e.g. 10.0.404
+#-----------------------------------------------------------------------------------------------
+function get_sot_sdk_version()
+{
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the path to the parent directory of all vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
+                                                                                                                                "  - the name of a variable for the current version of the .NET SDK in the source of truth repository"
+    [[ ! -v 1 ]] || is_path "$1"                                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1, the vm2 repositories parent directory, to be a valid, existing path (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
+                                                                                                exit_if_has_bugs
+
+    local _vm2_repos="$1"
+    declare -n __sot_dotnet_sdk=$2
+
+    get_repo_sdk_version "$_vm2_repos/$vm2_sot_repo_name/templates/$default_sot/content" "${!__sot_dotnet_sdk}" \
                                                                                                 || return $?
     return "$success"
 }
