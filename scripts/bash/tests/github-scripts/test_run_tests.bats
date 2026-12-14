@@ -281,7 +281,7 @@ _run_run_tests() {
         bash -c "cd '$BATS_TEST_TMPDIR/repo' && bash '$_run_tests' --quiet tests/App.Tests/App.Tests.csproj"
     assert_failure
     assert_output --partial "Rebuilding the test project"
-    assert_output --partial "still NOT FOUND"
+    assert_output --partial "Failed to find the test executable"
 
     run cat "$BATS_TEST_TMPDIR/repo/dotnet.log"
     assert_output --partial "clean tests/App.Tests/App.Tests.csproj"
