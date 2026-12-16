@@ -28,6 +28,7 @@ declare -x summary_file
 declare -xi summary_identical_count=0
 declare -xi summary_diff_count=0
 declare -xi summary_ignore_count=0
+declare -xi summary_held_count=0
 
 declare -xi summary_shared_identical_count=0
 declare -xi summary_shared_diff_count=0
@@ -50,7 +51,7 @@ function add_summary_header()
 
     local target_path="$1"
     local target=${target_path#"$vm2_repos/"}
-    local target=${target_path%%/*}
+    local target=${target%%/*}
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
     $diff_only && {
@@ -158,6 +159,7 @@ function summarize()
         --name "Identical"        summary_identical_count
         --name "Different"        summary_diff_count
         --name "Ignored"          summary_ignore_count
+        --name "Held"             summary_held_count
         --blank
         --name "Shared Identical" summary_shared_identical_count
         --name "Shared Different" summary_shared_diff_count

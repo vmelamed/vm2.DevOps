@@ -262,6 +262,19 @@ EOF
     assert_output $'net10.0\nnet10.0'
 }
 
+@test "get_sot_sdk_version / get_sot_tfm: read the SoT template named by argument 3, not the cached default one" {
+    _global_json "$T/vm2/vm2.Templates/templates/AddNewPackage/content" 10.0.404
+    _build_props "$T/vm2/vm2.Templates/templates/AddNewPackage/content" net10.0
+    mkdir -p "$T/vm2/vm2.Templates/templates/Other/content"
+    _global_json "$T/vm2/vm2.Templates/templates/Other/content" 9.0.100
+    _build_props "$T/vm2/vm2.Templates/templates/Other/content" net9.0
+    _lib 'v=""; t=""
+          get_sot_sdk_version "$T/vm2" v;       get_sot_tfm "$T/vm2" t;       echo "$v $t"
+          get_sot_sdk_version "$T/vm2" v Other; get_sot_tfm "$T/vm2" t Other; echo "$v $t"'
+    assert_success
+    assert_output $'10.0.404 net10.0\n9.0.100 net9.0'
+}
+
 # --- get_active_channels_field ------------------------------------------------------------------------------------------------
 
 @test "get_active_channels_field: bug-exits with the wrong argument count" {

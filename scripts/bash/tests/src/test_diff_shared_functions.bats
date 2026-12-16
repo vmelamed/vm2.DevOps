@@ -76,15 +76,15 @@ declare -gx BATS_TEST_TMPDIR
 
 @test "are_different: bug-exits when either file does not exist" {
     touch "$BATS_TEST_TMPDIR/a.txt"
-    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/missing.txt' false true"
+    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/missing.txt' copy false"
     assert_failure "$err_not_file"
 }
 
-@test "are_different: bug-exits on a non-boolean display-diff or warn-no-markers flag" {
+@test "are_different: bug-exits on an unknown action or a non-boolean hold flag" {
     touch "$BATS_TEST_TMPDIR/a.txt" "$BATS_TEST_TMPDIR/b.txt"
-    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' notabool true"
+    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' 'not an action' false"
     assert_failure "$err_argument_type"
-    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' true notabool"
+    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' copy notabool"
     assert_failure "$err_argument_type"
 }
 
@@ -92,7 +92,7 @@ declare -gx BATS_TEST_TMPDIR
     echo "same" > "$BATS_TEST_TMPDIR/a.txt"
     echo "same" > "$BATS_TEST_TMPDIR/b.txt"
     run _ds "declare -i summary_identical_count=0 summary_diff_count=0
-             are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' false true
+             are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' copy false
              echo \"RC=\$?\"
              declare -p summary_identical_count summary_diff_count"
     assert_success
@@ -105,7 +105,7 @@ declare -gx BATS_TEST_TMPDIR
     echo "one" > "$BATS_TEST_TMPDIR/a.txt"
     echo "two" > "$BATS_TEST_TMPDIR/b.txt"
     run _ds "declare -i summary_identical_count=0 summary_diff_count=0
-             are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' false true
+             are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' copy false
              echo \"RC=\$?\"
              declare -p summary_identical_count summary_diff_count"
     assert_success
@@ -117,14 +117,14 @@ declare -gx BATS_TEST_TMPDIR
 @test "are_different: returns \$shared_equal when the files differ but their shared blocks match" {
     printf 'private A\n<<<===\nshared 1\nshared 2\n===>>>\nprivate B\n' > "$BATS_TEST_TMPDIR/a.txt"
     printf 'DIFFERENT private A\n<<<===\nshared 1\nshared 2\n===>>>\nprivate B\n' > "$BATS_TEST_TMPDIR/b.txt"
-    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' false true"
+    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' 'copy shared' false"
     assert_failure 2 # $shared_equal
 }
 
 @test "are_different: returns \$shared_not_equal when the files differ and their shared blocks also differ" {
     printf 'private A\n<<<===\nshared 1\nshared 2\n===>>>\nprivate B\n' > "$BATS_TEST_TMPDIR/a.txt"
     printf 'private A\n<<<===\nCHANGED shared 1\nshared 2\n===>>>\nprivate B\n' > "$BATS_TEST_TMPDIR/b.txt"
-    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' false true"
+    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' 'copy shared' false"
     assert_failure 3 # $shared_not_equal
 }
 
@@ -134,35 +134,51 @@ declare -gx BATS_TEST_TMPDIR
     run _ds "declare -i summary_shared_identical_count=0
              declare vm2_repos=''
              set -u
-             are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' false true"
+             are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' 'copy shared' false"
     assert_failure 2 # $shared_equal
     refute_output --partial "unbound variable"
 }
 
-@test "are_different: falls back to plain \$positive and warns when a marker is missing from either file, if asked to" {
+@test "are_different: falls back to plain \$positive and warns when a marker is missing from either file and the action is 'copy shared'" {
     # $positive is 0/success -- are_different()'s normal "different" outcome -- so, like the
     # existing 'returns success (positive)' test above, this asserts success plus an explicit
     # RC echo, not assert_failure.
     printf 'private A\n<<<===\nshared 1\n===>>>\nprivate B\n' > "$BATS_TEST_TMPDIR/a.txt"
     printf 'no markers at all here\n' > "$BATS_TEST_TMPDIR/b.txt"
-    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' false true
+    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' 'copy shared' false
              echo \"RC=\$?\""
     assert_success
     assert_output --partial "RC=0"
     assert_output --partial "Failed to find a single, well-formed shared-content marker pair"
 }
 
-@test "are_different: falls back to plain \$positive silently (no warning) when told not to warn" {
-    # Actions that don't understand shared blocks at all (plain 'copy'/'merge'/'ignore') pass
-    # warn_no_markers=false, since almost no file has markers and the warning would otherwise
-    # fire on every such file. It still traces at the lower verbosity level, just doesn't warn.
+@test "are_different: falls back to plain \$positive silently (no warning) when the action is not about shared blocks" {
+    # Almost no file has markers, so for the actions that don't understand shared blocks at all
+    # (plain 'copy'/'merge'/'ignore') the warning would otherwise fire on every such file.
     printf 'private A\n<<<===\nshared 1\n===>>>\nprivate B\n' > "$BATS_TEST_TMPDIR/a.txt"
     printf 'no markers at all here\n' > "$BATS_TEST_TMPDIR/b.txt"
-    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' false false
+    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' copy false
              echo \"RC=\$?\""
     assert_success
     assert_output --partial "RC=0"
     refute_output --partial "WARN"
+}
+
+@test "are_different: runs the diff tool only for the actions that ask the user, and never for a held file" {
+    echo "one" > "$BATS_TEST_TMPDIR/a.txt"
+    echo "two" > "$BATS_TEST_TMPDIR/b.txt"
+    run _ds "diff_command='echo DIFF_TOOL'
+             for action in \"\${valid_actions[@]}\"; do
+                 for hold in false true; do
+                     out=\$(are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' \"\$action\" \$hold 2>/dev/null)
+                     [[ \$out != *DIFF_TOOL* ]] || echo \"shown: \$action/\$hold\"
+                 done
+             done"
+    assert_success
+    assert_output "shown: merge or copy/false
+shown: ask to merge/false
+shown: ask to copy/false
+shown: ask to copy shared/false"
 }
 
 # =====================================================================================
@@ -717,4 +733,14 @@ _vrv() {
     assert_success
     assert_output --partial "Directory.Build.props"
     assert_output --partial "rc=$err_not_file errors=1 copy=false"
+}
+
+@test "validate_repo_versions: holds the toolchain files of a repository without any (e.g. vm2.DevOps)" {
+    _vsv_setup 10.0.404 net10.0
+    _vsv_index 10.0:10.0.404
+    mkdir -p "$BATS_TEST_TMPDIR/repos/vm2.Test"
+    run _vrv
+    assert_success
+    assert_output --partial "rc=0 errors=0 copy=false"
+    refute_output --partial "ERROR"
 }

@@ -87,6 +87,7 @@ declare -x config_merge_command
 
 declare -xa config_source_files    # array of the paths of the SoT files
 declare -xa config_file_actions    # array of default action strings corresponding to the SoT files by index
+declare -xa config_is_toolchain
 
 declare -x diff_tool
 declare -x diff_command
@@ -95,7 +96,6 @@ declare -x merge_command
 
 declare source_file
 declare target_file
-declare default_actions
 declare actions
 declare -i difference
 declare file_difference_txt todo_or_done_txt
@@ -122,19 +122,18 @@ configure "$sot_path"                                                           
 trace "Configured from SoT '$sot_path'."
 
 declare copy_toolchain_files
+declare hold_file
 
 # iterate through the target repositories
 for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ )); do
     target_root="${target_roots[targets_index]}"
     target_path="${target_paths[targets_index]}"
 
-    validate_repo_versions "$target_root" copy_toolchain_files                  ||  {
-                                                                                        warning "Skipping repository in '$target_root'."
-                                                                                        reset_errors
-                                                                                        continue
-                                                                                    }
-    # TODO: make use of copy_toolchain_files
-
+    validate_repo_versions "$target_root" copy_toolchain_files                                  ||  {
+                                                                                                        warning "Skipping repository in '$target_root'."
+                                                                                                        reset_errors
+                                                                                                        continue
+                                                                                                    }
     # Re/load tools and model from the global configuration
     diff_tool=$config_diff_tool
     diff_command=$config_diff_command
@@ -160,9 +159,13 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
         # iterate through the source files for the current target repository
         source_file="${source_files[files_index]}"
         target_file="${target_files[files_index]}"
-        default_actions="${file_actions[files_index]}"
+        actions="${file_actions[files_index]}"
 
-        $diff_only && actions=$action_ignore || actions=$default_actions
+        if ! "${config_is_toolchain[files_index]}" || "$copy_toolchain_files"; then
+            hold_file=false
+        else
+            hold_file=true
+        fi
 
         if [[ -z $actions ]]; then
             #  this file was excluded by the parameterize function
@@ -184,8 +187,12 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
 
             if $diff_only; then
                 # no action taken => "to do": $actions
-                todo_or_done_txt=$actions
-            else
+                if $hold_file; then
+                    todo_or_done_txt="hold $actions"            # if different, todo hold the actions
+                else
+                    todo_or_done_txt="$actions"                 # if different, todo the actions
+                fi
+            elif ! $hold_file; then
                 # action taken => "done": ...
                 case $actions in
                     "$action_ignore" )
@@ -213,150 +220,151 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                         press_any_key
                         ;;
                 esac
+            else
+                if [[ $actions == "$action_ignore" ]]; then
+                    (( ++summary_ignore_count ))
+                    todo_or_done_txt="ignored"
+                else
+                    (( ++summary_held_count ))
+                    todo_or_done_txt="held"
+                fi
             fi
 
-            add_summary_line "$source_file" "$target_file" "$default_actions" "$file_difference_txt" "$todo_or_done_txt"
+            add_summary_line "$source_file" "$target_file" "$actions" "$file_difference_txt" "$todo_or_done_txt"
             continue
         fi
 
-        declare show_in_diff_tool=false warn_no_markers=false
-
-        case $actions in
-            "$action_ignore"             ) ;;
-            "$action_merge_or_copy"      ) show_in_diff_tool=true  ;;
-            "$action_ask_to_merge"       ) show_in_diff_tool=true  ;;
-            "$action_merge"              ) ;;
-            "$action_ask_to_copy"        ) show_in_diff_tool=true  ;;
-            "$action_copy"               ) ;;
-            "$action_copy_shared"        ) warn_no_markers=true ;;
-            "$action_ask_to_copy_shared" ) show_in_diff_tool=true
-                                           warn_no_markers=true ;;
-            * ) error "$err_logic_error" "Unknown action '$actions' for files '$source_file' and '$target_file'." ;;
-        esac
-
         # calculate the difference and if required: warn about missing markers and/or show the files in the diff tool
         difference=$positive
-        are_different "$source_file" "$target_file" "$show_in_diff_tool" "$warn_no_markers" || difference=$?
+        are_different "$source_file" "$target_file" "$actions" "$hold_file" || difference=$?
 
-        # are_different() reports four outcomes now: identical, plain different (no usable shared-block
-        # markers), or -- when both files have well-formed markers -- shared_equal/shared_not_equal for
-        # just the marked-off portion. Every non-identical outcome is still "different" for the purposes of
-        # every OTHER action below; only 'copy shared'/'ask to copy shared' branch on the finer-grained code.
-
-        (( difference == negative )) && different=false || different=true
+        # are_different() reports four outcomes:
+        #   - for files with no usable shared-block markers:
+        #       - identical ($negative)
+        #       - plain different ($positive)
+        #   - when both files have well-formed markers, the report is about the marked-off portion only:
+        #       - shared_equal
+        #       - shared_not_equal
+        # Every non-identical outcome is still "different" for the purposes of every OTHER action below;
+        # only 'copy shared'/'ask to copy shared' branch on the finer-grained code.
 
         case $difference in
-            "$positive" )
-                file_difference_txt=" $not_eq_ch different"
-                ;;
-            "$negative" )
-                file_difference_txt=" $equals_ch identical"
-                ;;
-            "$shared_equal" )
-                file_difference_txt=" $check_ch shared identical"
-                ;;
-            "$shared_not_equal" )
-                file_difference_txt=" $cross_ch shared different"
-                ;;
-            * ) error "$err_unexpected_error" "Unexpected return code '$difference'."
-                ;;
+            "$positive" )                                                                       file_difference_txt=" $not_eq_ch different" ;;
+            "$negative" )                                                                       file_difference_txt=" $equals_ch identical" ;;
+            "$shared_equal" )                                                                   file_difference_txt=" $check_ch shared identical" ;;
+            "$shared_not_equal" )                                                               file_difference_txt=" $cross_ch shared different" ;;
+            * )                                                                                 exit_with_bug "$err_unexpected_error" "Unexpected return code '$difference'." ;;
         esac
-
-        if ! $different; then
-            todo_or_done_txt=" --"                          # if not different, done nothing
-        elif $different && $diff_only; then
-            $diff_only && todo_or_done_txt="$actions"       # if different, todo the actions
-        else # $different && ! $diff_only; then             # if different, do the actions
-            case $actions in
-                "$action_ignore" )
-                    (( ++summary_ignore_count ))
-                    todo_or_done_txt="ignored"
-                    ;;
-
-                "$action_merge_or_copy" )
-                    declare choice
-                    choose "What do you want to do?" \
-                        choice \
-                            "Do nothing - continue" \
-                            "Merge the files" \
-                            "Copy '$source_file' file to '$target_file'"
-                    case $choice in
-                        2 ) merge "$source_file" "$target_file"     &&          todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
-                        3 ) copy_file "$source_file" "$target_file" &&          todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
-                        * ) (( ++summary_skipped_count )) &&                    todo_or_done_txt="skipped" ;;
-                    esac
-                    ;;
-
-                "$action_ask_to_merge" )
-                    confirm "Do you want to merge '$source_file' to file '$target_file'?" "n" && {
-                        merge "$source_file" "$target_file" &&                  todo_or_done_txt="merged" || todo_or_done_txt="not merged"
-                    } || {
-                        (( ++summary_skipped_count )) &&                        todo_or_done_txt="skipped"
-                    }
-                    ;;
-
-                "$action_merge" )
-                    merge "$source_file" "$target_file" &&                      todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
-
-                "$action_ask_to_copy" )
-                    confirm "Do you want to copy '$source_file' to file '$target_file'?" "n" && {
-                        copy_file "$source_file" "$target_file" &&              todo_or_done_txt="copied"
-                    } || {
-                        (( ++summary_skipped_count )) &&                        todo_or_done_txt="skipped"
-                    }
-                    ;;
-
-                "$action_copy" )
-                    copy_file "$source_file" "$target_file" &&                  todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
-
-                "$action_copy_shared" )
-                    case $difference in
-                        "$shared_equal" )
-                            (( ++summary_shared_ignore_count )) &&              todo_or_done_txt="ignored shared" ;;
-
-                        "$shared_not_equal" )
-                            copy_shared_block "$source_file" "$target_file" &&  todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared" ;;
-
-                        * ) # shared-block markers missing/malformed in one of the files -- are_different()
-                            # already warned; fall back to merge rather than risk clobbering private content
-                            # with a full-file copy
-                            merge "$source_file" "$target_file" &&              todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
-                    esac
-                    ;;
-
-                "$action_ask_to_copy_shared" )
-                    case $difference in
-                        "$shared_equal" )
-                            (( ++summary_shared_ignore_count )) &&              todo_or_done_txt="ignored shared" ;;
-
-                        "$shared_not_equal" )
-                            # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
-                            confirm "Do you want to copy the shared block from '$source_file' to '$target_file'?" "n" && {
-                                copy_shared_block "$source_file" "$target_file" &&
-                                                                                todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared"
-                            } || {
-                                (( ++summary_shared_skipped_count )) &&         todo_or_done_txt="skipped"
-                            }
-                            ;;
-
-                        # shared-block markers missing/malformed -- fall back to asking to merge
-                        * ) confirm "Do you want to merge '$source_file' to file '$target_file'?" "n" && {
-                                merge "$source_file" "$target_file" &&          todo_or_done_txt="merged" || todo_or_done_txt="not merged"
-                            } || {
-                                (( ++summary_skipped_count )) &&                todo_or_done_txt="skipped"
-                            }
-                            ;;
-                    esac
-                    ;;
-
-                * ) bug "$err_logic_error" "Unknown action '$actions' for files '$source_file' and '$target_file'."
-                                                                                todo_or_done_txt="error!"
-                    press_any_key
-                    ;;
+        if $diff_only; then
+            case $difference in
+                "$positive" )         $hold_file &&                                             todo_or_done_txt="hold $actions" || todo_or_done_txt="$actions" ;;
+                "$negative" )                                                                   todo_or_done_txt=" --" ;;
+                "$shared_equal" )                                                               todo_or_done_txt=" --" ;;
+                "$shared_not_equal" ) $hold_file &&                                             todo_or_done_txt="hold $actions" || todo_or_done_txt="$actions" ;;
+                * )                                                                             exit_with_bug "$err_unexpected_error" "Unexpected return code '$difference'.";;
             esac
+            add_summary_line "$source_file" "$target_file" "$actions" "$file_difference_txt" "$todo_or_done_txt"
+            continue;
         fi
 
-        add_summary_line "$source_file" "$target_file" "$default_actions" "$file_difference_txt" "$todo_or_done_txt"
+        if ((difference == negative)); then                                                     todo_or_done_txt=" --" # if not different, done nothing
+            add_summary_line "$source_file" "$target_file" "$actions" "$file_difference_txt" "$todo_or_done_txt"
+            continue;
+        fi
+
+        if $hold_file; then
+            (( ++summary_held_count )) &&                                                       todo_or_done_txt="held"
+            add_summary_line "$source_file" "$target_file" "$actions" "$file_difference_txt" "$todo_or_done_txt"
+            continue;
+        fi
+
+        case $actions in
+            "$action_ignore" )
+                (( ++summary_ignore_count ))
+                todo_or_done_txt="ignored"
+                ;;
+
+            "$action_merge_or_copy" )
+                declare choice
+                choose "What do you want to do?" \
+                    choice \
+                        "Do nothing - continue" \
+                        "Merge the files" \
+                        "Copy '$source_file' file to '$target_file'"
+                case $choice in
+                    2 ) merge "$source_file" "$target_file"     &&                              todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
+                    3 ) copy_file "$source_file" "$target_file" &&                              todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
+                    * ) (( ++summary_skipped_count )) &&                                        todo_or_done_txt="skipped" ;;
+                esac
+                ;;
+
+            "$action_ask_to_merge" )
+                confirm "Do you want to merge '$source_file' to file '$target_file'?" "n" && {
+                    merge "$source_file" "$target_file" &&                                      todo_or_done_txt="merged" || todo_or_done_txt="not merged"
+                } || {
+                    (( ++summary_skipped_count )) &&                                            todo_or_done_txt="skipped"
+                }
+                ;;
+
+            "$action_merge" )
+                merge "$source_file" "$target_file" &&                                          todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
+
+            "$action_ask_to_copy" )
+                confirm "Do you want to copy '$source_file' to file '$target_file'?" "n" && {
+                    copy_file "$source_file" "$target_file" &&                                  todo_or_done_txt="copied"
+                } || {
+                    (( ++summary_skipped_count )) &&                                            todo_or_done_txt="skipped"
+                }
+                ;;
+
+            "$action_copy" )
+                copy_file "$source_file" "$target_file" &&                                      todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
+
+            "$action_copy_shared" )
+                case $difference in
+                    "$shared_equal" )
+                        (( ++summary_shared_ignore_count )) &&                                  todo_or_done_txt="ignored shared" ;;
+
+                    "$shared_not_equal" )
+                        copy_shared_block "$source_file" "$target_file" &&                      todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared" ;;
+
+                    * ) # shared-block markers missing/malformed in one of the files -- are_different()
+                        # already warned; fall back to merge rather than risk clobbering private content
+                        # with a full-file copy
+                        merge "$source_file" "$target_file" &&                                  todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
+                esac
+                ;;
+
+            "$action_ask_to_copy_shared" )
+                case $difference in
+                    "$shared_equal" )
+                        (( ++summary_shared_ignore_count )) &&                                  todo_or_done_txt="ignored shared" ;;
+
+                    "$shared_not_equal" )
+                        # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
+                        confirm "Do you want to copy the shared block from '$source_file' to '$target_file'?" "n" && {
+                            copy_shared_block "$source_file" "$target_file" &&                  todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared"
+                        } || {
+                            (( ++summary_shared_skipped_count )) &&                             todo_or_done_txt="skipped"
+                        }
+                        ;;
+
+                    # shared-block markers missing/malformed -- fall back to asking to merge
+                    * ) confirm "Do you want to merge '$source_file' to file '$target_file'?" "n" && {
+                            merge "$source_file" "$target_file" &&                              todo_or_done_txt="merged" || todo_or_done_txt="not merged"
+                        } || {
+                            (( ++summary_skipped_count )) &&                                    todo_or_done_txt="skipped"
+                        }
+                        ;;
+                esac
+                ;;
+
+            * ) bug "$err_logic_error" "Unknown action '$actions' for files '$source_file' and '$target_file'."
+                                                                                                todo_or_done_txt="error!"
+                press_any_key
+                ;;
+        esac
+        add_summary_line "$source_file" "$target_file" "$actions" "$file_difference_txt" "$todo_or_done_txt"
 
     done # SoT files loop
 
