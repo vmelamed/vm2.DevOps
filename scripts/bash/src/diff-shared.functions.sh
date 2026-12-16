@@ -29,6 +29,7 @@ declare -x err_io_failure
 declare -x err_unexpected_error
 declare -x err_dotnet_version
 declare -x err_dotnet_version
+declare -x err_invalid_path
 
 declare -x rc_equal
 declare -x rc_greater_than
@@ -38,6 +39,8 @@ declare -x rc_less_than
 declare -x clr_reset
 declare -x clr_red
 
+declare -x vm2_sot_repo_name
+declare -x default_sot
 declare -x tfmRegex
 declare -x channelVerRegex
 declare -x sdkVerRegex
@@ -62,7 +65,6 @@ declare -x sot_sdk_ver
 
 declare -xi sot_chn_maj sot_chn_min
 declare -xi sot_sdk_maj sot_sdk_min
-
 
 # follow the git diff and merge commands parameters naming convention
 declare LOCAL=""
@@ -257,8 +259,8 @@ function get_shared_block()
 #
 # @arg $1 string SoT (source of truth) file path; assigned to the global 'LOCAL' for '$diff_command' to use
 # @arg $2 string target file path; assigned to the global 'REMOTE' for '$diff_command' to use
-# @arg $3 bool _show_in_diff_tool whether to also display the visual diff when the files differ
-# @arg $4 bool _has_shared whether the files contain well-formed shared-block markers
+# @arg $3 string _what actions are requested for the files - determines whether to show visual diff of the files
+# @arg $4 bool _hold_file the actions are held off at the moment
 #
 # @exitcode negative=1: the files are identical
 # @exitcode positive=0: the files differ, and either file lacks a well-formed shared-block marker pair
@@ -273,20 +275,19 @@ function are_different()
     (( $# == 4 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 4 arguments (provided $#):" \
                                                                                                                                 "  - the SoT file" \
                                                                                                                                 "  - the target file" \
-                                                                                                                                "  - the display-diff flag." \
-                                                                                                                                "  - the warning if no shared-block markers flag."
-    [[ ! -v 1 || -s $1 ]]                                                                       || bug "$err_not_file" "${FUNCNAME[0]}() requires argument 1, the SoT file, to be an existing, non-empty file (provided '${1-<missing>}')."
-    [[ ! -v 2 || -s $2 ]]                                                                       || bug "$err_not_file" "${FUNCNAME[0]}() requires argument 2, the target file, to be an existing, non-empty file (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_boolean "$3"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 3, the display-diff flag, to be 'true' or 'false' (provided '${4-<missing>}')."
-    [[ ! -v 4 ]] || is_boolean "$4"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 4, the warn if shared-block markers are missing or malformed flag, to be 'true' or 'false' (provided '${4-<missing>}')."
+                                                                                                                                "  - what actions are requested for the files" \
+                                                                                                                                "  - whether the actions are held"
+    [[ ! -v 1 || -s $1 ]]                                                                       || bug "$err_not_file"          "${FUNCNAME[0]}() requires argument 1, the SoT file, to be an existing, non-empty file (provided '${1-<missing>}')."
+    [[ ! -v 2 || -s $2 ]]                                                                       || bug "$err_not_file"          "${FUNCNAME[0]}() requires argument 2, the target file, to be an existing, non-empty file (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_in "$3" "${valid_actions[@]}"                                            || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 3, what actions are requested for the files, to be one of $valid_actions_str (provided '${3-<missing>}')."
+    [[ ! -v 4 ]] || is_boolean "$4"                                                             || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 4, whether the actions are held for these files, to be 'true' or 'false' (provided '${4-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     # follow the git diff command parameters naming convention, so the eval command can use them correctly
     LOCAL=$1
     REMOTE=$2
-
-    local _show_in_diff_tool=$3
-    local _has_shared=$4
+    local _actions=$3
+    local _hold_file=$4
 
     # compare fast, return fast, if no significant diffs; otherwise continue with the fancy diff tool of choice
     if diff -q -w -B "$LOCAL" "$REMOTE" > "$noise_sink"; then
@@ -296,12 +297,31 @@ function are_different()
     fi
 
     trace_files "different" "$LOCAL" "$REMOTE"
-    $_show_in_diff_tool && eval "$diff_command"
+
+    # the actions for each file determines the visual feedback from the function
+    # 'are_different()' when comparing the current file with the respective one in SoT
+    local _shared_section=false
+
+    if ! $_hold_file; then
+        case $_actions in
+            "$action_ignore"             ) ;;
+            "$action_merge_or_copy"      ) eval "$diff_command" ;;
+            "$action_ask_to_merge"       ) eval "$diff_command" ;;
+            "$action_merge"              ) ;;
+            "$action_ask_to_copy"        ) eval "$diff_command" ;;
+            "$action_copy"               ) ;;
+            "$action_copy_shared"        ) _shared_section=true ;;
+            "$action_ask_to_copy_shared" ) eval "$diff_command"
+                                           _shared_section=true ;;
+            * )                            exit_with_bug "$err_logic_error" "Unknown action '$_actions' for files '$LOCAL' and '$REMOTE'." ;;
+        esac
+    fi
 
     local _source_shared _target_shared
     local -i _rc=$success
 
-    if $_has_shared && get_shared_block "$LOCAL" _source_shared && get_shared_block "$REMOTE" _target_shared; then
+    if $_shared_section && get_shared_block "$LOCAL" _source_shared && get_shared_block "$REMOTE" _target_shared; then
+        # create temporary files for the shared
         local _source_shared_file=''
         local _target_shared_file=''
         _source_shared_file=$(mktemp)                                                           || with_error _rc "$err_io_failure" "Failed to create a temporary file."
@@ -329,7 +349,7 @@ function are_different()
         (( ++summary_diff_count ))
     fi
 
-    $_has_shared && warning "Failed to find a single, well-formed shared-content marker pair ('$shared_begin_marker' / '$shared_end_marker') in '$LOCAL' and/or '$REMOTE' -- falling back to the whole-file result."
+    $_shared_section && warning "Failed to find a single, well-formed shared-content marker pair ('$shared_begin_marker' / '$shared_end_marker') in '$LOCAL' and/or '$REMOTE' -- falling back to the whole-file result."
 
     return "$positive"
 }
@@ -504,7 +524,7 @@ function validate_sot_versions()
     local _vm2_repos=$1
     local -i _rc=$success
 
-    ((_rc!=success)) || get_sot_sdk_version "$_vm2_repos" sot_sdk_ver                           || _rc=$?
+                        get_sot_sdk_version "$_vm2_repos" sot_sdk_ver                           || _rc=$?
     ((_rc!=success)) || get_sot_tfm "$_vm2_repos" sot_tfm                                       || _rc=$?
     ((_rc!=success)) || tfm_to_channel_version "$sot_tfm" sot_chn_ver                           || _rc=$?
 
@@ -629,6 +649,10 @@ function validate_repo_versions()
     local _repo_root=$1
     local -n __copy_toolchain_files=$2
     __copy_toolchain_files=false
+
+    # a repository without a .NET toolchain (e.g. vm2.DevOps) has no versions to compare: only its toolchain files are held
+    [[ -s $_repo_root/global.json || -s $_repo_root/Directory.Build.props ]]                    || return "$success"
+
     local _repo=${_repo_root##*/}
     local -i _rc=$success
 

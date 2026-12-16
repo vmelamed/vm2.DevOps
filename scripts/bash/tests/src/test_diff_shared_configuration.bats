@@ -24,6 +24,7 @@ load '../helpers/setup'
 declare -gx lib_dir
 declare -gx err_invalid_arguments
 declare -gx err_argument_value
+declare -gx err_argument_type
 declare -gx err_invalid_nameref
 declare -gx err_invalid_json
 
@@ -99,7 +100,7 @@ declare -gx BATS_TEST_TMPDIR
 EOF
     run _ds "declare -a source_files=() target_files=() file_actions=(); configure '$BATS_TEST_TMPDIR/sot'"
     assert_failure "$err_argument_value"
-    assert_output --partial "'bogus' is not a valid action"
+    assert_output --partial "Invalid actions value 'bogus'"
 }
 
 @test "configure: fails when a listed source file does not exist" {
@@ -169,6 +170,42 @@ EOF
     assert_output --partial "config_source_files=([0]=\"$BATS_TEST_TMPDIR/sot/a.txt\")"
     assert_output --partial 'config_target_files=([0]="\${target_repo_path}/a.txt")'
     assert_output --partial "config_file_actions=([0]=\"copy\")"
+}
+
+# Writes a config with one entry per argument; each argument is the JSON text that follows "action" in its entry, e.g.
+# ', "isToolchain": true', or '' for an entry without the property.
+_stub_toolchain_config() {
+    local _entry _sep='' _i=0
+    mkdir -p "$BATS_TEST_TMPDIR/sot"
+    _stub_config_schema "$BATS_TEST_TMPDIR/sot"
+    {
+        printf '{"files":['
+        for _entry in "$@"; do
+            echo "x" > "$BATS_TEST_TMPDIR/sot/f$_i.txt"
+            # shellcheck disable=SC2016 # the macros must stay literal: configure() expands them
+            printf '%s{"sourceFile":"$1/f%d.txt","targetFile":"${target_repo_path}/f%d.txt","action":"copy"%s}' "$_sep" "$_i" "$_i" "$_entry"
+            _sep=','
+            _i=$(( _i + 1 ))
+        done
+        printf ']}\n'
+    } > "$BATS_TEST_TMPDIR/sot/diff-shared.config.json"
+}
+
+@test "configure: loads isToolchain by index; a missing or null value is 'false'" {
+    _stub_toolchain_config ', "isToolchain": true' ', "isToolchain": false' '' ', "isToolchain": null' ', "isToolchain": true'
+    run _ds "configure '$BATS_TEST_TMPDIR/sot'; declare -p config_is_toolchain config_file_actions"
+    assert_success
+    assert_output --partial 'config_is_toolchain=([0]="true" [1]="false" [2]="false" [3]="false" [4]="true")'
+    # the flag is the last field of the line: the action before it must not swallow it
+    assert_output --partial 'config_file_actions=([0]="copy" [1]="copy" [2]="copy" [3]="copy" [4]="copy")'
+}
+
+@test "configure: fails on an isToolchain value that is not a boolean" {
+    # no check-jsonschema on the sandboxed PATH, so this exercises configure()'s own check, not the schema's
+    _stub_toolchain_config ', "isToolchain": "yes"'
+    run _ds "configure '$BATS_TEST_TMPDIR/sot'"
+    assert_failure "$err_argument_type"
+    assert_output --partial "Invalid isToolchain value 'yes'"
 }
 
 @test "configure: expands the real \${vm2_repos}/\${vm2_sot_shared} macros used in the production config for the source file (regression)" {

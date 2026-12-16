@@ -70,6 +70,7 @@ declare -x config_merge_command=""
 declare -xa config_source_files    # array of the paths of the SoT files
 declare -xa config_target_files    # array of target paths TEMPLATES corresponding to the SoT files by index
 declare -xa config_file_actions    # array of default action strings corresponding to the SoT files by index
+declare -xa config_is_toolchain    # array of boolean values corresponding to the SoT files by index determining if they are toolchain files
 
 # the fall-back default diff and merge tools
 declare -xr default_diff_tool="delta" # "diff"
@@ -113,7 +114,7 @@ declare -x merge_tool=""
 declare -x merge_command=""
 
 # this is the data model of the script for the current target. It starts with copying the config_* arrays from the main
-# configuration and then get customized from the config and the CLI commands, as needed.
+# configuration and then gets customized from the config and the CLI commands, as needed.
 declare -xa source_files
 declare -xa target_files
 declare -xa file_actions
@@ -307,20 +308,21 @@ function configure()
     # the name "vm2_sot_shared" is used as a macro variable in the source file paths in the json configuration - do not rename!
     # shellcheck disable=SC2034 # Variable was used as an array but is now assigned a string.
     local vm2_sot_shared="$vm2_sot_repo_name/templates/$sot/content"
-    local _source_file _target_file _file_action
+    local _source_file _target_file _file_action _is_toolchain
     local _result
-    _result=$(jq -r '.files[] | (.sourceFile // "") + "=" + (.targetFile // "") + "=" + (.action // "")' "$_config_file") \
+    _result=$(jq -r '.files[] | (.sourceFile // "") + "=" + (.targetFile // "") + "=" + (.action // "") + "=" + (.isToolchain // false | tostring)' "$_config_file") \
                                                                                                 ||  {
                                                                                                         with_error _rc "$err_tool_error" "Parsing configuration file $_config_file failed."
                                                                                                         return "$_rc"
                                                                                                     }
 
     [[ -z $_result ]] ||                                                        # ignore empty results
-    while IFS='=' read -r _source_file _target_file _file_action; do
+    while IFS='=' read -r _source_file _target_file _file_action _is_toolchain; do
         [[ -n "$_source_file" ]]                                                                || with_error _rc "$err_argument_value" "Empty source file path found in '$_config_file'."
         [[ -n "$_target_file" ]]                                                                || with_error _rc "$err_argument_value" "Empty target file path found in '$_config_file'."
         [[ -n "$_file_action" ]]                                                                || with_error _rc "$err_argument_value" "Empty action found in '$_config_file'."
-        is_in "$_file_action" "${valid_actions[@]}"                                             || with_error _rc "$err_argument_value" "'$_file_action' is not a valid action. Must be one of: $valid_actions_str."
+        is_in "$_file_action" "${valid_actions[@]}"                                             || with_error _rc "$err_argument_value" "Invalid actions value '$_file_action' in '$_config_file': must be one of: $valid_actions_str."
+        is_boolean "$_is_toolchain"                                                             || with_error _rc "$err_argument_type"  "Invalid isToolchain value '$_is_toolchain' in '$_config_file': must be 'true' or 'false'."
 
         # EXPAND THE MACRO-VARIABLES "vm2_repos" AND "vm2_sot_shared" IN THE SOURCE FILE PATHS
         # but do not expand the target file path here, it will be expanded later when iterating the targets.
@@ -333,6 +335,7 @@ function configure()
         config_source_files[_index]="$_source_file"
         config_target_files[_index]="$_target_file" # store the target file path as-is - as a template for later expansion
         config_file_actions[_index]=$_file_action
+        config_is_toolchain[_index]=$_is_toolchain
 
         ((++_index)) || true
     done <<< "$_result"
@@ -341,13 +344,15 @@ function configure()
     readonly config_source_files
     readonly config_target_files
     readonly config_file_actions
+    readonly config_is_toolchain
 
     trace "Loaded ${#config_source_files[@]} source files"
     trace "Loaded ${#config_target_files[@]} target file templates"
     trace "Loaded ${#config_file_actions[@]} pre-configured actions."
+    trace "Loaded ${#config_is_toolchain[@]} toolchain flags."
 
     # validate the configuration
-    (( ${#config_source_files[@]} == ${#config_target_files[@]} && ${#config_source_files[@]} == ${#config_file_actions[@]} )) \
+    (( ${#config_source_files[@]} == ${#config_target_files[@]} && ${#config_source_files[@]} == ${#config_file_actions[@]} && ${#config_source_files[@]} == ${#config_is_toolchain[@]} )) \
                                                                                                 || exit_with_error "$err_logic_error" "The data in the config tables does not match."
 
     trace "$script_name was configured successfully with ${#config_source_files[@]} files and actions."

@@ -305,7 +305,7 @@ _make_vm2_repos() {
     assert_output --partial "Invalid source of truth 'bogus'"
 }
 
-@test "resolve_arguments: --diff overrides every file selector's action with 'ignore'" {
+@test "resolve_arguments: --diff keeps every file selector's action, so the report shows what a real run would do" {
     _make_vm2_repos
     run _ds "vm2_repos='$_vm2'
              target_repos=(vm2.Target)
@@ -315,8 +315,8 @@ _make_vm2_repos() {
              resolve_arguments
              declare -p selectors_actions"
     assert_success
-    assert_output --partial '["*.yaml"]="ignore"'
-    assert_output --partial '["*.props"]="ignore"'
+    assert_output --partial '["*.yaml"]="copy"'
+    assert_output --partial '["*.props"]="merge"'
 }
 
 @test "resolve_arguments: keeps a given summary file" {

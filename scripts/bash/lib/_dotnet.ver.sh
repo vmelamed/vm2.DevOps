@@ -89,18 +89,16 @@ function get_repo_tfm()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - the resolved absolute path to the root of the repository working tree (use 'resolve_repo_root()')" \
                                                                                                                                 "  - the name of a variable for the current .NET TFM that the specified repository is built with"
-    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the resolved absolute path to the root of the repository working tree, to be a path to a directory resolved by 'resolve_repo_root()' (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current .NET TFM, to be the name of a writable variable."
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the resolved absolute path to the root of the repository working tree, to be a path to a directory resolved by 'resolve_repo_root()' (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current .NET TFM, to be the name of a writable variable."
                                                                                                 exit_if_has_bugs
 
     local _repo_root=$1
     local -n __tfm=$2
-    local _repo_name
-    _repo_name=$(basename "$_repo_root")
 
-    [[ ! -v _repos_tfms[$_repo_name] ]] ||  {
+    [[ ! -v _repos_tfms[$_repo_root] ]] ||  {
                                                 # if cached - return it
-                                                __tfm=${_repos_tfms[$_repo_name]}
+                                                __tfm=${_repos_tfms[$_repo_root]}
                                                 return "$success"
                                             }
 
@@ -112,7 +110,7 @@ function get_repo_tfm()
                                                                                                 || with_error _rc "$err_tool_error" "Could not obtain the Target Framework Moniker from the file 'Directory.Build.props'."
     ((_rc!=success)) || [[ -n $__tfm ]]                                                         || with_error _rc "$err_not_found"
     ((_rc!=success)) || is_valid_tfm "$__tfm"                                                   || with_error _rc "$err_invalid_tfm"
-    ((_rc!=success)) || _repos_tfms[$_repo_name]=$__tfm     # cache it
+    ((_rc!=success)) || _repos_tfms[$_repo_root]=$__tfm     # cache it
 
     return "$_rc"
 }
@@ -171,29 +169,27 @@ function get_repo_sdk_version()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - the resolved absolute path to the root of the repository working tree (use 'resolve_repo_root()')" \
                                                                                                                                 "  - the name of a variable for the current version of the .NET SDK that the specified repository is built with"
-    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the resolved absolute path to the root of the repository working tree, to be a path to a directory resolved by 'resolve_repo_root()' (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the resolved absolute path to the root of the repository working tree, to be a path to a directory resolved by 'resolve_repo_root()' (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
                                                                                                 exit_if_has_bugs
 
     local _repo_root=$1
     local -n __dotnet_sdk=$2
-    local _repo_name
 
-    _repo_name=$(basename "$_repo_root")
-    [[ ! -v _repos_sdk_vers[$_repo_name] ]] ||  {
+    [[ ! -v _repos_sdk_vers[$_repo_root] ]] ||  {
                                                     # if cached already
-                                                    __dotnet_sdk=${_repos_sdk_vers[$_repo_name]}
+                                                    __dotnet_sdk=${_repos_sdk_vers[$_repo_root]}
                                                     return "$success"
                                                 }
 
     local _global_json=$_repo_root/global.json
     local -i _rc=$success
 
-                        [[ -s $_global_json ]]                                                  || with_error _rc "$err_not_file" "Could not find a non-empty file 'global.json' in the provided directory '${1-<missing>}'."
-    ((_rc!=success)) || jq '.' "$_global_json" &>"$noise_sink"                                  || with_error _rc "$err_invalid_json" "Invalid global.json '$_global_json'. Note: it must be strict JSON (no comments, no trailing commas) despite the fact that Microsoft allows them in 'global.json'."
-    ((_rc!=success)) || __dotnet_sdk=$(jq -r '.sdk.version' "$_global_json" 2>"$noise_sink")    || with_error _rc "$err_not_found" "Failed to query the file 'global.json' for the .NET SDK version that the projects in the repository in '${1-<missing>}' are built with."
+                        [[ -s $_global_json ]]                                                  || with_error _rc "$err_not_file"       "Could not find a non-empty file 'global.json' in the provided directory '${1-<missing>}'."
+    ((_rc!=success)) || jq '.' "$_global_json" &>"$noise_sink"                                  || with_error _rc "$err_invalid_json"   "Invalid global.json '$_global_json'. Note: it must be strict JSON (no comments, no trailing commas) despite the fact that Microsoft allows them in 'global.json'."
+    ((_rc!=success)) || __dotnet_sdk=$(jq -r '.sdk.version' "$_global_json" 2>"$noise_sink")    || with_error _rc "$err_not_found"      "Failed to query the file 'global.json' for the .NET SDK version that the projects in the repository in '${1-<missing>}' are built with."
     ((_rc!=success)) || is_sdk_version "$__dotnet_sdk"                                          || with_error _rc "$err_invalid_semver" "Failed to get a valid .NET SDK release version that the projects in the repository '${1-<missing>}' are built with (got '$__dotnet_sdk')."
-    ((_rc!=success)) || _repos_sdk_vers[$_repo_name]=$__dotnet_sdk  # cache it
+    ((_rc!=success)) || _repos_sdk_vers[$_repo_root]=$__dotnet_sdk  # cache it
     return "$_rc"
 }
 
@@ -204,6 +200,8 @@ function get_repo_sdk_version()
 #
 # @arg $1 string path to the parent directory of all vm2 repositories (see 'resolve_vm2_repos()')
 # @arg $2 string nameref the name of a variable for the SoT's TFM
+# @arg $3 string optional name of the SoT template directory. Default: $default_sot
+#   ('AddNewPackage')
 #
 # @exitcode the error codes of 'get_repo_tfm()'
 #
@@ -213,19 +211,25 @@ function get_repo_sdk_version()
 #-----------------------------------------------------------------------------------------------
 function get_sot_tfm()
 {
-    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                                "  - the path to the parent directory of all vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
-                                                                                                                                "  - the name of a variable for the current .NET TFM in the source of truth repository"
-    [[ ! -v 1 ]] || is_path "$1"                                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1, the vm2 repositories parent directory, to be a valid, existing path (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
-    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for .NET TFM, to be the name of a writable variable."
+    (( $# == 2 || $# == 3 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 or 3 arguments (provided $#):" \
+                                                                                                                                "  - the path to the parent directory of the vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
+                                                                                                                                "  - the name of a variable for the current .NET TFM in the source of truth repository" \
+                                                                                                                                "  - the name of the source of truth template directory. Optional, default '$default_sot'"
+    [[ ! -v 1 || -d "$1" ]]                                                                     || bug "$err_invalid_path"      "${FUNCNAME[0]}() requires argument 1, the path to the parent directory of the vm2 repositories, to be a valid, existing path to a directory (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the name of a variable for .NET TFM, to be the name of a writable variable."
+    [[ ! -v 3 ]] || is_path "$3"                                                                || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 3, if present - the name of the source of truth template directory, to be a valid path (provided '${3-<missing>}')"
                                                                                                 exit_if_has_bugs
 
     local _vm2_repos="$1"
     declare -n __sot_dotnet_tfm=$2
+    local _sot=${3:-$default_sot}
 
-    get_repo_tfm "$_vm2_repos/$vm2_sot_repo_name/templates/$default_sot/content" "${!__sot_dotnet_tfm}" \
-                                                                                                || return $?
-    return "$success"
+    local _sot_path
+    local -i _rc=$success
+
+                        get_vm2_sot_path "$_vm2_repos" _sot_path "$_sot"                        || _rc=$?
+    ((_rc!=success)) || get_repo_tfm "$_sot_path" "${!__sot_dotnet_tfm}"                        || _rc=$?
+    return "$_rc"
 }
 
 #-----------------------------------------------------------------------------------------------
@@ -235,6 +239,7 @@ function get_sot_tfm()
 #
 # @arg $1 string path to the parent directory of all vm2 repositories (see 'resolve_vm2_repos()')
 # @arg $2 string nameref the name of a variable for the SoT's .NET SDK version
+# @arg $3 string optional name of the SoT template directory. Default: 'AddNewPackage'
 #
 # @exitcode the error codes of 'get_repo_sdk_version()'
 #
@@ -244,19 +249,25 @@ function get_sot_tfm()
 #-----------------------------------------------------------------------------------------------
 function get_sot_sdk_version()
 {
-    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
-                                                                                                                                "  - the path to the parent directory of all vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
-                                                                                                                                "  - the name of a variable for the current version of the .NET SDK in the source of truth repository"
-    [[ ! -v 1 ]] || is_path "$1"                                                                || bug "$err_invalid_path" "${FUNCNAME[0]}() requires argument 1, the vm2 repositories parent directory, to be a valid, existing path (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
-    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
+    (( $# == 2 || $# == 3 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 or 3 arguments (provided $#):" \
+                                                                                                                                "  - the path to the parent directory of the vm2 repositories (use resolve_vm2_repos function, usually \$VM2_REPOS)" \
+                                                                                                                                "  - the name of a variable for the current version of the .NET SDK in the source of truth repository" \
+                                                                                                                                "  - the name of the source of truth template directory. Optional, default '$default_sot'"
+    [[ ! -v 1 || -d "$1" ]]                                                                     || bug "$err_invalid_path"      "${FUNCNAME[0]}() requires argument 1, the path to the parent directory of the vm2 repositories, to be a valid, existing path to a directory  (provided '${1-<missing>}'). Use the function resolve_vm2_repos()."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the name of a variable for the current version of the .NET SDK, to be the name of a writable variable."
+    [[ ! -v 3 ]] || is_path "$3"                                                                || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 3, if present - the name of the source of truth template directory, to be a valid path (provided '${3-<missing>}')"
                                                                                                 exit_if_has_bugs
 
     local _vm2_repos="$1"
     declare -n __sot_dotnet_sdk=$2
+    local _sot=${3:-$default_sot}
 
-    get_repo_sdk_version "$_vm2_repos/$vm2_sot_repo_name/templates/$default_sot/content" "${!__sot_dotnet_sdk}" \
-                                                                                                || return $?
-    return "$success"
+    local _sot_path
+    local -i _rc=$success
+
+                        get_vm2_sot_path "$_vm2_repos" _sot_path "$_sot"                        || _rc=$?
+    ((_rc!=success)) || get_repo_sdk_version "$_sot_path" "${!__sot_dotnet_sdk}"                || _rc=$?
+    return "$_rc"
 }
 
 declare _releases_index=''

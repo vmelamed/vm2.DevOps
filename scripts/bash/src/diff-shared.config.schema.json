@@ -90,10 +90,10 @@
                     "minLength": 1,
                     "description": "Path to the corresponding file in the target repository, may contain ${variable} placeholders resolved by diff-shared.sh."
                 },
-                "is_toolchain": {
+                "isToolchain": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Qualifies the file as a \"toolchain\" file. Copying the shared content for these files depend on the versions of the .NET release and the .NET SDK specified in the repository the SoT, and available release bundles."
+                    "description": "Qualifies the file as a \"toolchain\" file. Copying the shared content for these files depends on the versions of the .NET release and the .NET SDK specified in the repository, the SoT, and the available release bundles."
                 },
                 "action": {
                     "type": "string",

@@ -600,7 +600,7 @@ function get_vm2_sot_path()
     local _source="${3:-$default_sot}"
     local _sot_dir="$_vm2_repos/$vm2_sot_repo_name/templates/$_source/content"
 
-    [[ -d "$_sot_dir" ]]                                                                        || with_error _rc "$err_not_directory" "The SoT shared content directory is not found at the expected conventional location '$_sot_dir'. Make sure it exists or correct the parameter/environment variable."
+                        [[ -d "$_sot_dir" ]]                                                    || with_error _rc "$err_not_directory" "The SoT shared content directory is not found at the expected conventional location '$_sot_dir'. Make sure it exists or correct the parameter/environment variable."
     ((_rc!=success)) || __vm2_sot=$_sot_dir
 
     return "$_rc"

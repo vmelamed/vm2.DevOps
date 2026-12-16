@@ -179,13 +179,6 @@ function resolve_arguments()
         target_paths+=("$_target_path")
     done
 
-    if $diff_only; then
-        local _selector
-        for _selector in "${!selectors_actions[@]}"; do
-            selectors_actions["$_selector"]="$action_ignore"   # diff only
-        done
-    fi
-
     has_errors || [[ -n $summary_file ]] || {
         local _temp_file_template
 
