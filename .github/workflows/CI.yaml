@@ -1,15 +1,161 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2025-2026 Val Melamed
 
-name: "CI: For now just ping"
+name: "CI: Commits, Lint, Tests"
 
-# vm2DevOps does not have a true CI workflow yet. This is just a placeholder for future CI jobs.
-# For now it is just calling the _ping.yaml reusable workflow.
+# vm2.DevOps's own CI: it has no .NET projects to build, so it does not call _ci.yaml. Instead, it lints the bash scripts
+# and the workflows, and runs the bats tests. diff-shared.custom.json excludes this file from the sync with the canonical
+# CI.yaml in vm2.Templates.
+#
+# - No 'push' trigger: main accepts only pull requests, so every change is checked here once, and there is no second run
+#   to de-dupe.
+# - No 'paths:' filter: a workflow skipped by a filter never reports the required check, and the pull request would wait
+#   for it forever.
+# - The scripts under test come from the checkout, never from '@main': a pull request must test its own code.
 
 on:
+  pull_request:
+    branches:
+      - main
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow_ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The scripts lint cleanly with this version; the runner image ships an older one (0.9.0) with different findings.
+  SHELLCHECK_VERSION: 0.11.0
+  BATS_VERSION: 1.11.1
+  CHECK_JSONSCHEMA_VERSION: 0.38.0
+
 jobs:
-  call_ping:
-    name: "Call Ping"
-    uses: vmelamed/vm2.DevOps/.github/workflows/_ping.yaml@main
+  commits:
+    name: Validate commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # The head of the pull request, not the merge commit that GitHub checks out by default
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate Conventional Commits
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: ./.github/scripts/validate-commits.sh --base-ref "$BASE_REF"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install ShellCheck
+        run: |
+          curl -fsSL "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.linux.x86_64.tar.xz" |
+              tar -xJ -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/shellcheck-v$SHELLCHECK_VERSION/shellcheck" /usr/local/bin/shellcheck
+          shellcheck --version
+
+      - name: Lint the bash scripts
+        run: ./scripts/bash/src/lint-vm2.sh
+
+      # Checks the workflow syntax, the expressions, and the inputs of the called workflows and actions. Its ShellCheck
+      # integration is off for now: the 'run:' blocks were never linted.
+      - name: Lint the workflows
+        if: ${{ !cancelled() }}
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color -shellcheck=
+
+  test:
+    name: Test ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - lib
+          - src
+          - github-scripts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: true # bats-support, bats-assert, and bats-file
+          persist-credentials: false
+
+      - name: Setup jq
+        uses: ./.github/actions/setup-jq
+
+      - name: Install bats
+        run: |
+          git clone --quiet --depth 1 --branch "v$BATS_VERSION" https://github.com/bats-core/bats-core.git "$RUNNER_TEMP/bats-core"
+          sudo "$RUNNER_TEMP/bats-core/install.sh" /usr/local
+          bats --version
+
+      # What the tests take for granted on a workstation:
+      - name: Prepare the environment of the tests
+        run: |
+          # the fixtures create repositories and push their 'main' branch
+          git config --global init.defaultBranch main
+          # the tests of the JSON schema validation need it
+          sudo python3 -m venv /opt/check-jsonschema
+          sudo /opt/check-jsonschema/bin/pip install --quiet "check-jsonschema==$CHECK_JSONSCHEMA_VERSION"
+          sudo ln -s /opt/check-jsonschema/bin/check-jsonschema /usr/local/bin/check-jsonschema
+          check-jsonschema --version
+          # the first SDK command prints a welcome banner, which would end up in the output that a test captures
+          dotnet new list > /dev/null
+
+      - name: Run the tests
+        env:
+          SUITE: ${{ matrix.suite }}
+        # no terminal input: a test that prompts must fail, not wait
+        run: bats --print-output-on-failure --timing "scripts/bash/tests/$SUITE" < /dev/null
+
+  postrun-ci:
+    # The gate: the only check that the branch ruleset requires. setup-repo.sh finds the job by its key and registers its
+    # name.
+    name: Postrun-CI
+    needs:
+      - commits
+      - lint
+      - test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate CI result
+        env:
+          COMMITS_RESULT: ${{ needs.commits.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          EVENT_NAME: ${{ github.event_name }}
+        # Plain bash, without the library: the gate must work even when the pull request breaks the library.
+        run: |
+          rc=0
+          [[ $LINT_RESULT == success ]]    || { echo "::error::The 'Lint' job did not succeed: $LINT_RESULT.";  rc=1; }
+          [[ $TEST_RESULT == success ]]    || { echo "::error::The 'Test' jobs did not succeed: $TEST_RESULT."; rc=1; }
+          # a manual run has no pull request, so it has no commits to validate
+          [[ $COMMITS_RESULT == success || ( $EVENT_NAME != pull_request && $COMMITS_RESULT == skipped ) ]] ||
+                                              { echo "::error::The 'Validate commits' job did not succeed: $COMMITS_RESULT."; rc=1; }
+          (( rc != 0 )) || echo "✅ CI completed."
+          exit $rc

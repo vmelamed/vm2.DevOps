@@ -238,8 +238,11 @@ postrun-ci:
 - Branch rulesets match against the bare check-run name (Postrun-CI), not the UI-decorated form
   (CI: Build, Test, Benchmark, Pack / Postrun-CI (pull_request))
 - The gate job name is extracted by `setup-repo.sh` → `list_required_checks()` which parses the consumer's CI.yaml for the
-  gate job's name: property and registers it in the branch ruleset. A consumer repo with no gate job yet (vm2.DevOps itself,
-  at present) is a silent no-op — `required_checks` stays empty rather than reporting an error.
+  gate job's name: property and registers it in the branch ruleset. A repo with no gate job yet is a silent
+  no-op — `required_checks` stays empty rather than reporting an error.
+- vm2.DevOps has no .NET projects, so its own `CI.yaml` does not call `_ci.yaml`. The jobs validate the commit messages,
+  lint the scripts and the workflows (`lint-vm2.sh`, `actionlint`), and run the Bats suites; the gate job has the same
+  name, `Postrun-CI`.
 
 #### Prerelease (`_prerelease.yaml`)
 
@@ -377,8 +380,8 @@ one pulls in every `_*.sh` module, so there is no need to source additional modu
 Tests live in `scripts/bash/tests/` (`lib/` for the library, `src/` for dev utilities, `github-scripts/` for the
 `.github/scripts/` action scripts), run with [Bats-core](https://github.com/bats-core/bats-core). `bats-support`,
 `bats-assert`, and `bats-file` are Git submodules under `scripts/bash/tests/libs/` — a plain clone leaves them empty;
-`setup-repo.sh` runs `git submodule update --init --recursive` to populate them (a clean CI checkout that ever runs
-`bats` will need the equivalent `submodules: true` on its own `actions/checkout` step).
+`setup-repo.sh` runs `git submodule update --init --recursive` to populate them (in CI, the
+`test` job of vm2.DevOps's own `CI.yaml` sets `submodules: true` on its `actions/checkout` step).
 
 Two conventions worth calling out, both learned from real, previously-passing-for-the-wrong-reason tests:
 

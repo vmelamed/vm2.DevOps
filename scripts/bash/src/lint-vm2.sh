@@ -234,8 +234,8 @@ info "vm2.DevOps/scripts/bash/lib/*.sh loaded fine!"
 
 # 10) ShellCheck, last: it is the slowest check, and its findings matter only once the library loads.
 #     Each file picks up the repository's .shellcheckrc, as in the VSCode extension, so the results match.
-#     Report only, for now: the findings do not change the exit code, so the library checks above stay
-#     usable while older findings remain. Make it an error once ShellCheck is clean.
+#     A finding, or a run that did not finish, is an error: CI.yaml gates the pull requests on this script's exit code.
+#     A missing ShellCheck is only a warning, for the local runs; CI.yaml installs it.
 #     ShellCheck runs from the repository root, as the VSCode extension does. Its result depends on the current
 #     directory: for `source "$lib_dir/_x.sh"` it also tries `_x.sh` relative to it, so started from
 #     scripts/bash/lib it follows every source line into the whole library, for each of the ~100 files, and takes
@@ -253,10 +253,12 @@ if command -v shellcheck > "$noise_sink"; then
     if (( shellcheck_rc == 0 )); then
         info "ShellCheck found nothing in ${#shellcheck_files[@]} files."
     elif (( shellcheck_rc == 124 )); then # timeout's exit code when it stops the command
-        warning "ShellCheck did not finish in ${shellcheck_timeout} seconds and was stopped."
+        error "$err_tool_error" "ShellCheck did not finish in ${shellcheck_timeout} seconds and was stopped."
     else
-        warning "ShellCheck reported the findings above, in ${#shellcheck_files[@]} files."
+        error "$err_tool_error" "ShellCheck reported the findings above, in ${#shellcheck_files[@]} files."
     fi
 else
     warning "ShellCheck is not installed, so it was skipped."
 fi
+
+exit_if_has_errors false
