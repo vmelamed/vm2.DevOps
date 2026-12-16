@@ -32,6 +32,7 @@ _copy_library()
         cp -r "$lib_dir/../src/." "$_repo/scripts/bash/src/"
         mkdir -p "$_repo/.github"
         cp -r "$lib_dir/../../../.github/scripts" "$_repo/.github/scripts"
+        cp "$lib_dir/../../../.shellcheckrc" "$_repo/"
     fi
     git -C "$_repo" init -q
     git -C "$_repo" add -A
@@ -39,7 +40,18 @@ _copy_library()
     _copy="$_repo/scripts/bash"
 }
 
+# Runs the copy with a stand-in 'shellcheck' that exits with $1 (default 0) and prints "fake shellcheck". The tests of
+# the checks 1 to 9 feed the script probe code that the real ShellCheck would reject, and that is now an error.
 _run_copy()
+{
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    printf '#!/usr/bin/env bash\necho "fake shellcheck"\nexit %d\n' "${1:-0}" > "$BATS_TEST_TMPDIR/bin/shellcheck"
+    chmod +x "$BATS_TEST_TMPDIR/bin/shellcheck"
+    run env -i HOME="$HOME" PATH="$BATS_TEST_TMPDIR/bin:$PATH" bash "$_copy/src/lint-vm2.sh"
+}
+
+# Runs the copy with the ShellCheck installed on the machine, if any.
+_run_copy_with_real_shellcheck()
 {
     run env -i HOME="$HOME" PATH="$PATH" bash "$_copy/src/lint-vm2.sh"
 }
@@ -51,7 +63,7 @@ _run_copy()
 # bats test_tags=time:6
 @test "lint-vm2: passes on the real library" {
     _copy_library --all-scripts
-    _run_copy
+    _run_copy_with_real_shellcheck
     assert_success
     assert_output --partial "loaded fine"
 }
@@ -360,4 +372,33 @@ function is_probe_keywords_as_arguments()
     _run_copy
     assert_success
     refute_output --partial "Predicates and assert_* functions that report"
+}
+
+# --- check 10: ShellCheck --------------------------------------------------------------------
+
+@test "lint-vm2: fails when ShellCheck reports findings" {
+    _copy_library
+    _run_copy 1
+    assert_failure
+    assert_output --partial "fake shellcheck"
+    assert_output --partial "ShellCheck reported the findings above"
+}
+
+@test "lint-vm2: fails when ShellCheck is stopped by the timeout, because nothing was verified" {
+    _copy_library
+    _run_copy 124
+    assert_failure
+    assert_output --partial "ShellCheck did not finish in"
+}
+
+@test "lint-vm2: only warns when ShellCheck is not installed" {
+    _copy_library
+    # every command on the standard PATH except shellcheck
+    mkdir -p "$BATS_TEST_TMPDIR/no-shellcheck"
+    ln -s /usr/bin/* "$BATS_TEST_TMPDIR/no-shellcheck/"
+    ln -sf /usr/local/bin/* "$BATS_TEST_TMPDIR/no-shellcheck/" 2>/dev/null || true
+    rm -f "$BATS_TEST_TMPDIR/no-shellcheck/shellcheck"
+    run env -i HOME="$HOME" PATH="$BATS_TEST_TMPDIR/no-shellcheck" bash "$_copy/src/lint-vm2.sh"
+    assert_success
+    assert_output --partial "ShellCheck is not installed"
 }

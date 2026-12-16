@@ -29,6 +29,10 @@
 #     wrong, since there's no real script file), and replaying them would clobber the correct
 #     values this file sets up for the actual test run.
 
+# In GitHub Actions these variables would switch the library to its CI defaults (quiet mode, no prompts, output to the step
+# summary), and the tests would behave differently than on a workstation. The tests of the CI behavior set them themselves.
+unset CI TF_BUILD "${!GITHUB_@}"
+
 _setup_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Plain assignment, not `declare` -- see note above: `declare` here would scope these to bats'
