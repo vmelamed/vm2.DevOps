@@ -56,6 +56,7 @@ declare -x sdk_ver_minor
 declare -x noise_sink
 
 # this script variables
+declare -x diff_only
 declare -x diff_command
 declare -x merge_command
 
@@ -248,27 +249,30 @@ function get_shared_block()
 # pair and, when both are found and well-formed, compares only the content between them -- letting a caller sync just
 # the "shared" portion of an otherwise private/local file (see 'copy_shared_block()'). If either file's markers are
 # missing or malformed, falls back to the plain whole-file result, so a broken marker never blocks the file --
-# warning about it only when 'warn_no_markers' is true (callers whose action doesn't understand shared blocks at
-# all, e.g. plain 'copy'/'merge'/'ignore', pass false, since most files have no markers and a warning on every one
-# of them would be noise; it still traces at the lower verbosity level either way).
-# If 'show_diff' is true and the whole files differ, also launches the configured (or default) visual diff tool via
-# '$diff_command' against the global 'LOCAL'/'REMOTE' variables, which this function sets before evaluating it.
+# warning about it only for the 'copy shared' and 'ask to copy shared' actions: the other actions do not understand shared
+# blocks, and most files have no markers, so a warning on every one of them would be noise.
+# A held file is compared only as a whole, by design: its action does not apply until the .NET versions of the repository
+# match the SoT's, so there is no point in looking into its shared block.
+# If the files differ, also launches the configured (or default) visual diff tool via '$diff_command' against the global
+# 'LOCAL'/'REMOTE' variables, which this function sets before evaluating it -- but only for the actions that ask the user
+# what to do, and never for a held file or with '--diff' ('$diff_only').
 #
 # Notes:
 #   - Will exit the script if an invalid argument(s) is/are provided with exit codes
 #
 # @arg $1 string SoT (source of truth) file path; assigned to the global 'LOCAL' for '$diff_command' to use
 # @arg $2 string target file path; assigned to the global 'REMOTE' for '$diff_command' to use
-# @arg $3 string _what actions are requested for the files - determines whether to show visual diff of the files
-# @arg $4 bool _hold_file the actions are held off at the moment
+# @arg $3 string what action is requested for the files; must be one of 'valid_actions'
+# @arg $4 bool whether the action is held
 #
 # @exitcode negative=1: the files are identical
-# @exitcode positive=0: the files differ, and either file lacks a well-formed shared-block marker pair
+# @exitcode positive=0: the files differ; their shared blocks were not compared: the action is not about shared blocks, the
+#   file is held, or either file lacks a well-formed marker pair
 # @exitcode $shared_equal=2: the files differ, but their shared blocks (between the markers) are identical
 # @exitcode $shared_not_equal=3: the files differ, and their shared blocks also differ
 #
 # @example
-#   are_different "$source_file" "$target_file" false true
+#   are_different "$source_file" "$target_file" "$action_copy_shared" false
 #---------------------------------------------------------------------------------------------------------------
 function are_different()
 {
@@ -303,18 +307,10 @@ function are_different()
     local _shared_section=false
 
     if ! $_hold_file; then
-        case $_actions in
-            "$action_ignore"             ) ;;
-            "$action_merge_or_copy"      ) eval "$diff_command" ;;
-            "$action_ask_to_merge"       ) eval "$diff_command" ;;
-            "$action_merge"              ) ;;
-            "$action_ask_to_copy"        ) eval "$diff_command" ;;
-            "$action_copy"               ) ;;
-            "$action_copy_shared"        ) _shared_section=true ;;
-            "$action_ask_to_copy_shared" ) eval "$diff_command"
-                                           _shared_section=true ;;
-            * )                            exit_with_bug "$err_logic_error" "Unknown action '$_actions' for files '$LOCAL' and '$REMOTE'." ;;
-        esac
+        [[ $_actions == "$action_copy_shared" || $_actions == "$action_ask_to_copy_shared" ]] &&
+            _shared_section=true
+        ! $diff_only && is_in "$_actions" "$action_merge_or_copy" "$action_ask_to_merge" "$action_ask_to_copy" "$action_ask_to_copy_shared" &&
+            eval "$diff_command"
     fi
 
     local _source_shared _target_shared
@@ -439,7 +435,7 @@ function copy_file()
                              [[ -d "$_dest_dir" ]] || execute mkdir -p "$_dest_dir"             || with_error _rc "$err_io_failure" "Failed to create the directory '$_dest_dir'."
     ((_rc!=success))      || execute cp "$_src_file" "$_dest_file"                              || with_error _rc "$err_io_failure" "Failed to copy file '$_src_file' over '$_dest_file'"
     ((_rc!=success))      || trace_files "copied" "$_src_file" "$_dest_file"
-    (( ++summary_copied_count ))
+    ((_rc!=success))      || (( ++summary_copied_count ))
     return "$_rc"
 }
 

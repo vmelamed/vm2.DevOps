@@ -17,6 +17,7 @@ source "$lib_dir/core.sh"
 
 # vm2 core lib exit codes
 declare -x success
+declare -x failure
 declare -x positive
 declare -x negative
 declare -x err_logic_error
@@ -123,39 +124,44 @@ trace "Configured from SoT '$sot_path'."
 
 declare copy_toolchain_files
 declare hold_file
+declare -i rc=$success
+declare -i repo_errors=0
+declare -i file_errors=0
+declare choice
 
 # iterate through the target repositories
 for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ )); do
+    ! has_errors || ((++repo_errors))
+    reset_errors
+    rc=$success
     target_root="${target_roots[targets_index]}"
     target_path="${target_paths[targets_index]}"
 
-    validate_repo_versions "$target_root" copy_toolchain_files                                  ||  {
-                                                                                                        warning "Skipping repository in '$target_root'."
-                                                                                                        reset_errors
-                                                                                                        continue
-                                                                                                    }
+    validate_repo_versions "$target_root" copy_toolchain_files                                  ||  rc=$?
+
     # Re/load tools and model from the global configuration
-    diff_tool=$config_diff_tool
-    diff_command=$config_diff_command
-    merge_tool=$config_merge_tool
-    merge_command=$config_merge_command
+                        diff_tool=$config_diff_tool
+                        diff_command=$config_diff_command
+                        merge_tool=$config_merge_tool
+                        merge_command=$config_merge_command
 
-    configure_target_files "$target_root" target_files
-    source_files=("${config_source_files[@]}")
-    file_actions=("${config_file_actions[@]}")
+    ((rc!=success)) ||  configure_target_files "$target_root" target_files                      || rc=$?
+                        source_files=("${config_source_files[@]}")
+                        file_actions=("${config_file_actions[@]}")
 
-    customize "$sot_path" "$target_root"
+    ((rc!=success)) || customize "$sot_path" "$target_root"                                     || rc=$?
 
-    if ! is_empty_array selectors_actions; then
-        parameterize "$diff_only"
-        trace "Parameterized for ${#source_files[@]} files with ${#selectors_actions[@]} actions."
-    fi
-    exit_if_has_errors
+    ((rc!=success)) || if ! is_empty_array selectors_actions; then
+                            parameterize "$diff_only"
+                            trace "Parameterized for ${#source_files[@]} files with ${#selectors_actions[@]} actions."
+                       fi
+    ((rc==success)) || { warning "Skipping repository in '$target_root'."; continue; }
 
     add_summary_header "$target_path"
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
     for (( files_index=0; files_index < ${#source_files[@]}; files_index++ )); do
+        rc=$success
         # iterate through the source files for the current target repository
         source_file="${source_files[files_index]}"
         target_file="${target_files[files_index]}"
@@ -202,7 +208,8 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
 
                     "$action_merge_or_copy" | "$action_ask_to_merge" | "$action_ask_to_copy" | "$action_ask_to_copy_shared")
                         confirm "Target file '$target_file' does not exist. Do you want to copy it from '$source_file'?" "y" && {
-                            copy_file "$source_file" "$target_file" && todo_or_done_txt="copied" || todo_or_done_txt="copy failed"
+                            copy_file "$source_file" "$target_file"                             || { rc=$?; todo_or_done_txt="copy failed"; }
+                            ((rc!=success)) || todo_or_done_txt="copied"
                         } || {
                             (( ++summary_skipped_count ))
                             todo_or_done_txt="skipped"
@@ -212,12 +219,13 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                     "$action_merge" | "$action_copy" | "$action_copy_shared" )
                         # a missing target has no shared-block markers of its own to preserve -- bootstrap it
                         # with the whole SoT file, same as 'merge'/'copy' already do
-                        copy_file "$source_file" "$target_file" && todo_or_done_txt="copied" || todo_or_done_txt="copy failed"
+                        copy_file "$source_file" "$target_file"                                 || { rc=$?; todo_or_done_txt="copy failed"; }
+                        ((rc!=success)) || todo_or_done_txt="copied"
                         ;;
 
-                    * ) error "$err_logic_error" "Unknown action '$actions' for files '$source_file' and '$target_file'."
-                        todo_or_done_txt="error"
-                        press_any_key
+                    * )                                                                         error "$err_logic_error" "Unknown action '$actions' for files '$source_file' and '$target_file'."
+                                                                                                todo_or_done_txt="error"
+                                                                                                press_any_key
                         ;;
                 esac
             else
@@ -231,6 +239,7 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
             fi
 
             add_summary_line "$source_file" "$target_file" "$actions" "$file_difference_txt" "$todo_or_done_txt"
+            ((rc==success)) || ((++file_errors))
             continue
         fi
 
@@ -267,13 +276,15 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
             continue;
         fi
 
-        if ((difference == negative)); then                                                     todo_or_done_txt=" --" # if not different, done nothing
+        if ((difference == negative)); then
+            todo_or_done_txt=" --" # if not different, done nothing
             add_summary_line "$source_file" "$target_file" "$actions" "$file_difference_txt" "$todo_or_done_txt"
             continue;
         fi
 
         if $hold_file; then
-            (( ++summary_held_count )) &&                                                       todo_or_done_txt="held"
+            (( ++summary_held_count )) &&
+            todo_or_done_txt="held"
             add_summary_line "$source_file" "$target_file" "$actions" "$file_difference_txt" "$todo_or_done_txt"
             continue;
         fi
@@ -285,75 +296,105 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                 ;;
 
             "$action_merge_or_copy" )
-                declare choice
                 choose "What do you want to do?" \
                     choice \
                         "Do nothing - continue" \
                         "Merge the files" \
                         "Copy '$source_file' file to '$target_file'"
                 case $choice in
-                    2 ) merge "$source_file" "$target_file"     &&                              todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
-                    3 ) copy_file "$source_file" "$target_file" &&                              todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
-                    * ) (( ++summary_skipped_count )) &&                                        todo_or_done_txt="skipped" ;;
+                    2 ) merge "$source_file" "$target_file" &&
+                            todo_or_done_txt="merged" ||
+                            todo_or_done_txt="not merged"
+                        ;;
+                    3 ) copy_file "$source_file" "$target_file"                                 || { rc=$?; todo_or_done_txt="copy failed"; }
+                        ((rc!=success)) || todo_or_done_txt="copied"
+                        ;;
+                    * ) (( ++summary_skipped_count ))
+                        todo_or_done_txt="skipped"
+                        ;;
                 esac
                 ;;
 
             "$action_ask_to_merge" )
                 confirm "Do you want to merge '$source_file' to file '$target_file'?" "n" && {
-                    merge "$source_file" "$target_file" &&                                      todo_or_done_txt="merged" || todo_or_done_txt="not merged"
+                    merge "$source_file" "$target_file" &&
+                        todo_or_done_txt="merged" ||
+                        todo_or_done_txt="not merged"
                 } || {
-                    (( ++summary_skipped_count )) &&                                            todo_or_done_txt="skipped"
+                    (( ++summary_skipped_count ))
+                    todo_or_done_txt="skipped"
                 }
                 ;;
 
             "$action_merge" )
-                merge "$source_file" "$target_file" &&                                          todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
+                merge "$source_file" "$target_file" &&
+                    todo_or_done_txt="merged" ||
+                    todo_or_done_txt="not merge"
+                ;;
 
             "$action_ask_to_copy" )
                 confirm "Do you want to copy '$source_file' to file '$target_file'?" "n" && {
-                    copy_file "$source_file" "$target_file" &&                                  todo_or_done_txt="copied"
+                    copy_file "$source_file" "$target_file"                                     || { rc=$?; todo_or_done_txt="copy failed"; }
+                    ((rc!=success)) || todo_or_done_txt="copied"
                 } || {
-                    (( ++summary_skipped_count )) &&                                            todo_or_done_txt="skipped"
+                    (( ++summary_skipped_count ))
+                    todo_or_done_txt="skipped"
                 }
                 ;;
 
             "$action_copy" )
-                copy_file "$source_file" "$target_file" &&                                      todo_or_done_txt="copied" || todo_or_done_txt="failed to copy" ;;
+                copy_file "$source_file" "$target_file"                                         || { rc=$?; todo_or_done_txt="copy failed"; }
+                ((rc!=success)) || todo_or_done_txt="copied"
+                ;;
 
             "$action_copy_shared" )
                 case $difference in
                     "$shared_equal" )
-                        (( ++summary_shared_ignore_count )) &&                                  todo_or_done_txt="ignored shared" ;;
+                        (( ++summary_shared_ignore_count ))
+                        todo_or_done_txt="ignored shared"
+                        ;;
 
                     "$shared_not_equal" )
-                        copy_shared_block "$source_file" "$target_file" &&                      todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared" ;;
+                        copy_shared_block "$source_file" "$target_file"                         || { rc=$?; todo_or_done_txt="copy shared failed"; }
+                        ((rc!=success)) || todo_or_done_txt="copied shared"
+                        ;;
 
                     * ) # shared-block markers missing/malformed in one of the files -- are_different()
                         # already warned; fall back to merge rather than risk clobbering private content
                         # with a full-file copy
-                        merge "$source_file" "$target_file" &&                                  todo_or_done_txt="merged" || todo_or_done_txt="not merged" ;;
+                        merge "$source_file" "$target_file" &&
+                            todo_or_done_txt="merged" ||
+                            todo_or_done_txt="not merged"
+                        ;;
                 esac
                 ;;
 
             "$action_ask_to_copy_shared" )
                 case $difference in
                     "$shared_equal" )
-                        (( ++summary_shared_ignore_count )) &&                                  todo_or_done_txt="ignored shared" ;;
+                        (( ++summary_shared_ignore_count ))
+                        todo_or_done_txt="ignored shared"
+                        ;;
 
                     "$shared_not_equal" )
                         # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
                         confirm "Do you want to copy the shared block from '$source_file' to '$target_file'?" "n" && {
-                            copy_shared_block "$source_file" "$target_file" &&                  todo_or_done_txt="copied shared" || todo_or_done_txt="failed to copy shared"
+                            copy_shared_block "$source_file" "$target_file"                     || { rc=$?; todo_or_done_txt="copy shared failed"; }
+                            ((rc!=success)) || todo_or_done_txt="copied shared"
                         } || {
-                            (( ++summary_shared_skipped_count )) &&                             todo_or_done_txt="skipped"
+                            (( ++summary_shared_skipped_count ))
+                            todo_or_done_txt="skipped"
                         }
                         ;;
 
                     # shared-block markers missing/malformed -- fall back to asking to merge
                     * ) confirm "Do you want to merge '$source_file' to file '$target_file'?" "n" && {
-                            merge "$source_file" "$target_file" &&                              todo_or_done_txt="merged" || todo_or_done_txt="not merged"
+                            merge "$source_file" "$target_file" &&
+                                todo_or_done_txt="merged" ||
+                                todo_or_done_txt="not merged"
                         } || {
-                            (( ++summary_skipped_count )) &&                                    todo_or_done_txt="skipped"
+                            (( ++summary_skipped_count ))
+                            todo_or_done_txt="skipped"
                         }
                         ;;
                 esac
@@ -365,7 +406,7 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                 ;;
         esac
         add_summary_line "$source_file" "$target_file" "$actions" "$file_difference_txt" "$todo_or_done_txt"
-
+        ((rc==success)) || ((++file_errors))
     done # SoT files loop
 
     echo "" >> "$summary_file"
@@ -380,5 +421,8 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
     fi
 
 done # repositories loop
+! has_errors || ((++repo_errors))
 
 summarize
+
+((repo_errors==0 && file_errors==0)) || exit "$failure"
