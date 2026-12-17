@@ -46,6 +46,7 @@ _ds() {
         source '$_src_dir/diff-shared.configuration.sh'
         source '$_src_dir/diff-shared.functions.sh'
         source '$_src_dir/diff-shared.summary.sh'
+        diff_only=false     # as diff-shared.args.sh initializes it
         $1
     "
 }
@@ -164,21 +165,33 @@ declare -gx BATS_TEST_TMPDIR
     refute_output --partial "WARN"
 }
 
-@test "are_different: runs the diff tool only for the actions that ask the user, and never for a held file" {
+@test "are_different: runs the diff tool only for the actions that ask the user, and never for a held file or with --diff" {
     echo "one" > "$BATS_TEST_TMPDIR/a.txt"
     echo "two" > "$BATS_TEST_TMPDIR/b.txt"
     run _ds "diff_command='echo DIFF_TOOL'
-             for action in \"\${valid_actions[@]}\"; do
-                 for hold in false true; do
-                     out=\$(are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' \"\$action\" \$hold 2>/dev/null)
-                     [[ \$out != *DIFF_TOOL* ]] || echo \"shown: \$action/\$hold\"
+             for diff_only in false true; do
+                 for action in \"\${valid_actions[@]}\"; do
+                     for hold in false true; do
+                         out=\$(are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' \"\$action\" \$hold 2>/dev/null)
+                         [[ \$out != *DIFF_TOOL* ]] || echo \"shown: \$action/hold=\$hold/diff_only=\$diff_only\"
+                     done
                  done
              done"
     assert_success
-    assert_output "shown: merge or copy/false
-shown: ask to merge/false
-shown: ask to copy/false
-shown: ask to copy shared/false"
+    assert_output "shown: merge or copy/hold=false/diff_only=false
+shown: ask to merge/hold=false/diff_only=false
+shown: ask to copy/hold=false/diff_only=false
+shown: ask to copy shared/hold=false/diff_only=false"
+}
+
+@test "are_different: compares a held file only as a whole, even when its shared block matches (by design)" {
+    printf 'private A\n<<<===\nshared 1\n===>>>\n' > "$BATS_TEST_TMPDIR/a.txt"
+    printf 'DIFFERENT private A\n<<<===\nshared 1\n===>>>\n' > "$BATS_TEST_TMPDIR/b.txt"
+    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' 'copy shared' false"
+    assert_failure 2 # $shared_equal: the fixture's shared blocks do match
+    run _ds "are_different '$BATS_TEST_TMPDIR/a.txt' '$BATS_TEST_TMPDIR/b.txt' 'copy shared' true"
+    assert_success   # $positive: different
+    refute_output --partial "marker"
 }
 
 # =====================================================================================

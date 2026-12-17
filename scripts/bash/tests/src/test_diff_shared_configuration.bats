@@ -31,13 +31,16 @@ declare -gx err_invalid_json
 _src_dir="$(cd "$lib_dir/../src" && pwd)"
 
 # Sources core.sh, then diff-shared.configuration.sh, diff-shared.functions.sh, and diff-shared.summary.sh inside a fresh
-# env -i subshell, then runs the caller-supplied bash snippet.
+# env -i subshell, then runs the caller-supplied bash snippet. 'check-jsonschema' is optional, and some tests need JSON that the
+# schema rejects, to reach the script's own checks behind it. So the snippet always runs as if the tool were not installed,
+# whether or not it is on the PATH.
 _ds() {
     env -i HOME="$HOME" PATH="/usr/local/bin:/usr/bin:/bin" bash -c "
         source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1
         source '$_src_dir/diff-shared.configuration.sh'
         source '$_src_dir/diff-shared.functions.sh'
         source '$_src_dir/diff-shared.summary.sh'
+        function verify_check_jsonschema() { return 1; }
         $1
     "
 }
@@ -89,7 +92,7 @@ declare -gx BATS_TEST_TMPDIR
 }
 
 @test "configure: fails on an invalid action for a file entry" {
-    # This sandboxed test PATH has no check-jsonschema, so real schema enforcement of the
+    # _ds hides check-jsonschema, so real schema enforcement of the
     # "action" enum never runs here -- this exercises the redundant runtime
     # 'is_in "$_file_action" ...' check inside configure()'s own per-file loop instead.
     mkdir -p "$BATS_TEST_TMPDIR/sot" "$BATS_TEST_TMPDIR/target"
@@ -192,6 +195,7 @@ _stub_toolchain_config() {
 }
 
 @test "configure: loads isToolchain by index; a missing or null value is 'false'" {
+    # the schema rejects null, but without check-jsonschema (see _ds) it reaches the parser
     _stub_toolchain_config ', "isToolchain": true' ', "isToolchain": false' '' ', "isToolchain": null' ', "isToolchain": true'
     run _ds "configure '$BATS_TEST_TMPDIR/sot'; declare -p config_is_toolchain config_file_actions"
     assert_success
@@ -201,7 +205,7 @@ _stub_toolchain_config() {
 }
 
 @test "configure: fails on an isToolchain value that is not a boolean" {
-    # no check-jsonschema on the sandboxed PATH, so this exercises configure()'s own check, not the schema's
+    # _ds hides check-jsonschema, so this exercises configure()'s own check, not the schema's
     _stub_toolchain_config ', "isToolchain": "yes"'
     run _ds "configure '$BATS_TEST_TMPDIR/sot'"
     assert_failure "$err_argument_type"

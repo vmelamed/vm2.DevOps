@@ -172,6 +172,9 @@ function summarize()
         --name "Shared Skipped"   summary_shared_skipped_count
         --name "Shared Copied"    summary_shared_copied_count
         --name "Shared Ignored"   summary_shared_ignore_count
+        --header "  Errors:"
+        --name "Failed Repos"     repo_errors
+        --name "Failed Files"     file_errors
     )
     dump_vars "${args[@]}" >> "$summary_file"
 
