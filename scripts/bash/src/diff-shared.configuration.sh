@@ -557,7 +557,8 @@ function parameterize()
         elif (( _cnt_matching_actions > 1 )); then
             # multiple different actions matched - this is a CLI error, report it and skip the file (clear the action, as we are not certain what to do) and report as a warning
             file_actions[_index]=""
-            warning "Multiple patterns matched for '${source_files[_index]#"$vm2_repos/"}' resulting in different actions: ${_matching_actions[*]}. Refine your file selectors so that each matches at most one file. The file will not be processed."
+            warning "Multiple patterns matched for '${source_files[_index]#"$vm2_repos/"}' resulting in different actions: ${_matching_actions[*]}." \
+                    "Refine your file selectors so that each matches at most one file. The file will not be processed."
         else
             # no patterns matched - clear the action for that file (clear the action, as we are not certain what to do) and report as a warning
             file_actions[_index]=""
@@ -566,7 +567,7 @@ function parameterize()
     done
 
     if (( _count > 0 )); then
-        trace "Parameterized actions for $_count files based on the provided command line arguments."
+        trace "Parameterized $_count files with ${#selectors_actions[@]} actions based on the provided command line arguments."
     else
         warning "No files were matched by the provided command line arguments." -ec "$err_argument_value"
     fi

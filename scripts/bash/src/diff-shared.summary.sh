@@ -18,6 +18,7 @@ declare -x clr_red
 declare -x clr_green
 declare -x clr_yellow
 declare -x clr_blue
+declare -x clr_light_grey
 
 # this script variables
 declare -x diff_only
@@ -32,7 +33,6 @@ declare -xi summary_held_count=0
 
 declare -xi summary_shared_identical_count=0
 declare -xi summary_shared_diff_count=0
-declare -xi summary_shared_ignore_count=0
 
 # Actions taken:
 declare -xi summary_skipped_count=0
@@ -112,9 +112,7 @@ function add_summary_line()
 # @description Traces the status of files (identical, different, etc.) with color-coded output.
 #
 # @arg $1 string status of the file (identical, different, etc.)
-#
 # @arg $2 string path to the file
-#
 # @arg $3 string additional information (optional)
 #
 # @exitcode 0: the status was successfully traced.
@@ -122,24 +120,36 @@ function add_summary_line()
 function trace_files()
 {
     local _format
+    local _clr
+
     case "${1,,}" in
         identical )
-            _format="%-84s ${clr_green}==== Identical ====${clr_reset} %-s\n"
+            _clr=$clr_green
+            _format="%-84s ${_clr}==== Identical ====${clr_reset} %-s\n"
+            ;;
+        ignored )
+            _clr=$clr_light_grey
+            _format="%-84s ${_clr}~~~~ Ignored ~~~~${clr_reset} %-s\n"
             ;;
         different )
-            _format="%-84s ${clr_red}≠≠≠≠ Different ≠≠≠≠${clr_reset} %-s\n"
+            _clr=$clr_red
+            _format="%-84s ${_clr}≠≠≠≠ Different ≠≠≠≠${clr_reset} %-s\n"
             ;;
         not_changed )
-            _format="%-84s ${clr_yellow}→←→← No change →←→←${clr_reset} %-s\n"
+            _clr=$clr_yellow
+            _format="%-84s ${_clr}←→←→ No change ←→←→${clr_reset} %-s\n"
             ;;
         merged )
-            _format="%-84s ${clr_blue}→←→← Merged    →←→←${clr_reset} %-s\n"
+            _clr=$clr_blue
+            _format="%-84s ${_clr}→←→← Merged    →←→←${clr_reset} %-s\n"
             ;;
         copied )
-            _format="%-84s ${clr_green}→→→→ Copied    →→→→${clr_reset} %-s\n"
+            _clr=$clr_green
+            _format="%-84s ${_clr}→→→→ Copied    →→→→${clr_reset} %-s\n"
             ;;
         skipped )
-            _format="%-84s ${clr_yellow}---- Skipping  ----${clr_reset} %-s\n"
+            _clr=$clr_yellow
+            _format="%-84s ${_clr}---- Skipping  ----${clr_reset} %-s\n"
             ;;
         * )
             _format="%-84s ??????????????????? %-s\n"
@@ -164,14 +174,13 @@ function summarize()
         --name "Shared Identical" summary_shared_identical_count
         --name "Shared Different" summary_shared_diff_count
         --header "  Actions:"
+        --name "Copied"           summary_copied_count
+        --name "Merged"           summary_merged_count
         --name "Skipped"          summary_skipped_count
         --name "Not Merged"       summary_not_merged_count
-        --name "Merged"           summary_merged_count
-        --name "Copied"           summary_copied_count
         --blank
-        --name "Shared Skipped"   summary_shared_skipped_count
         --name "Shared Copied"    summary_shared_copied_count
-        --name "Shared Ignored"   summary_shared_ignore_count
+        --name "Shared Skipped"   summary_shared_skipped_count
         --header "  Errors:"
         --name "Failed Repos"     repo_errors
         --name "Failed Files"     file_errors

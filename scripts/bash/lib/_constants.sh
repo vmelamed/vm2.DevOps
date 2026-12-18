@@ -235,6 +235,9 @@ declare -xr trace_em='🐾'
 if [[ -t 1 ]]; then
     declare -xr clr_reset=$'\033[0m'
     declare -xr clr_bold=$'\033[1m'
+    declare -xr clr_black=$'\033[0;30m'
+    declare -xr clr_dark_grey=$'\033[1;30m'
+    declare -xr clr_light_grey=$'\033[0;37m'
     declare -xr clr_red=$'\033[0;31m'
     declare -xr clr_green=$'\033[0;32m'
     declare -xr clr_yellow=$'\033[1;33m'
@@ -246,6 +249,9 @@ if [[ -t 1 ]]; then
 else
     declare -xr clr_reset=''
     declare -xr clr_bold=''
+    declare -xr clr_black=''
+    declare -xr clr_dark_grey=''
+    declare -xr clr_light_grey=''
     declare -xr clr_red=''
     declare -xr clr_green=''
     declare -xr clr_yellow=''
@@ -259,6 +265,9 @@ fi
 declare -xra all_colors=(
     "$clr_reset"
     "$clr_bold"
+    "$clr_black"
+    "$clr_dark_grey"
+    "$clr_light_grey"
     "$clr_red"
     "$clr_green"
     "$clr_yellow"

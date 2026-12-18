@@ -222,3 +222,28 @@ SoT a.txt"
     assert_output ""
     [[ ! -e $_tmp/diff-tool.log ]]
 }
+
+# Writes a file with a shared block: $1 - the path, $2 - the content of the block, $3 - the content outside of it.
+_shared() {
+    mkdir -p "$(dirname "$1")"
+    printf '%s\n# <<<=== shared\n%s\n# ===>>> shared\n' "$3" "$2" > "$1"
+}
+
+@test "diff-shared: counts a declined copy of a shared block as 'Shared Skipped', not as 'Shared Copied'" {
+    _shared "$_content/a.txt" "SoT block" "SoT own"
+    _shared "$_content/b.txt" "SoT block" "SoT own"
+    _config "a.txt:ask to copy shared" "b.txt:ask to copy shared"
+    _shared "$_vm2/vm2.A/a.txt" "old block" "A own"
+    _shared "$_vm2/vm2.A/b.txt" "old block" "A own"
+    _target vm2.A 10.0.404
+    _answers=$'n\ny\n' _run vm2.A
+    assert_success
+    _assert_result a.txt "skipped shared"
+    _assert_result b.txt "copied shared"
+    _assert_count "Shared Skipped" 1
+    _assert_count "Shared Copied" 1
+    _assert_count "Skipped" 0
+    run grep -c "old block" "$_vm2/vm2.A/a.txt" "$_vm2/vm2.A/b.txt"
+    assert_output "$_vm2/vm2.A/a.txt:1
+$_vm2/vm2.A/b.txt:0"
+}
