@@ -219,7 +219,7 @@ function act_on_missing_target()
 
     local _is_toolchain=${config_is_toolchain[_files_index]}
     local _hold_file=false
-    $_is_toolchain && ! $_copy_toolchain_files && _hold_file=true
+    [[ $_actions != "$action_ignore" ]] && $_is_toolchain && ! $_copy_toolchain_files && _hold_file=true
 
     local _file_difference_txt=" ✗ missing"
     local _todo_or_done_txt=$_actions
@@ -308,12 +308,12 @@ function act_on_present_target()
 
     local _is_toolchain=${config_is_toolchain[_files_index]}
     local _hold_file=false
-    $_is_toolchain && ! $_copy_toolchain_files && _hold_file=true
+    [[ $_actions != "$action_ignore" ]] && $_is_toolchain && ! $_copy_toolchain_files && _hold_file=true
 
     local _file_difference_txt=''
     local _todo_or_done_txt=''
     local -i _rc=$success
-    local -i _choice=0
+    local _choice=0
 
     # calculate the difference and if required: warn about missing markers and/or show the files in the diff tool
     local _difference=$positive
@@ -353,9 +353,10 @@ function act_on_present_target()
         # Ask the user (if in the actions) and reduce all actions to '$action_copy', '$action_merge', and '$action_copy_shared'
         # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
         case $_actions in
+            "$action_ignore" ) __ignore ;;
              # we'll do it below in the second case
             "$action_merge" | "$action_copy" ) ;;
-            "$action_ignore" ) __ignore ;;
+
             "$action_merge_or_copy" )
                 choose "What do you want to do?" \
                     _choice \
@@ -366,8 +367,7 @@ function act_on_present_target()
                     2 ) _reduced_actions=$action_merge ;;
                     3 ) _reduced_actions=$action_copy ;;
                     * ) __skip ;;
-                esac
-                ;;
+                esac ;;
             "$action_ask_to_merge" )    confirm "Do you want to merge '$_source_file' to file '$_target_file'?" "n" && _reduced_actions=$action_merge || __skip ;;
             "$action_ask_to_copy" )     confirm "Do you want to copy '$_source_file' to file '$_target_file'?" "n"  && _reduced_actions=$action_copy  || __skip ;;
             "$action_copy_shared" )
@@ -389,8 +389,7 @@ function act_on_present_target()
                     * ) confirm "Do you want to merge '$_source_file' to file '$_target_file'?" "n" && _reduced_actions=$action_merge || __skip ;;
                 esac ;;
 
-            * )                                                                                 exit_with_bug "$err_logic_error" "Unknown action '$_actions' for files '$_source_file' and '$_target_file'."
-                ;;
+            * )                                                                                 exit_with_bug "$err_logic_error" "Unknown action '$_actions' for files '$_source_file' and '$_target_file'." ;;
         esac
 
         # do the actual actions
