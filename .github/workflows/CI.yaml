@@ -35,7 +35,9 @@ env:
   SHELLCHECK_VERSION: 0.11.0
   BATS_VERSION: 1.11.1
   CHECK_JSONSCHEMA_VERSION: 0.38.0
-
+  ACTIONLINT_VERSION: 1.7.12
+  GIT_CLIFF_VERSION: 2.12.0
+  
 jobs:
   commits:
     name: Validate commits
@@ -80,9 +82,10 @@ jobs:
       # integration is off for now: the 'run:' blocks were never linted.
       - name: Lint the workflows
         if: ${{ !cancelled() }}
-        uses: docker://rhysd/actionlint:1.7.12
-        with:
-          args: -color -shellcheck=
+        run: |
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" |
+              tar -xz -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color -shellcheck=
 
   test:
     name: Test ${{ matrix.suite }}
@@ -111,6 +114,18 @@ jobs:
           git clone --quiet --depth 1 --branch "v$BATS_VERSION" https://github.com/bats-core/bats-core.git "$RUNNER_TEMP/bats-core"
           sudo "$RUNNER_TEMP/bats-core/install.sh" /usr/local
           bats --version
+
+      # The tests run the real tools, with the PATH reset to the system directories
+      - name: Install ShellCheck and git-cliff
+        run: |
+          curl -fsSL "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.linux.x86_64.tar.xz" |
+              tar -xJ -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/shellcheck-v$SHELLCHECK_VERSION/shellcheck" /usr/local/bin/shellcheck
+          shellcheck --version
+          curl -fsSL "https://github.com/orhun/git-cliff/releases/download/v$GIT_CLIFF_VERSION/git-cliff-$GIT_CLIFF_VERSION-x86_64-unknown-linux-musl.tar.gz" |
+              tar -xz -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/git-cliff-$GIT_CLIFF_VERSION/git-cliff" /usr/local/bin/git-cliff
+          git-cliff --version
 
       # What the tests take for granted on a workstation:
       - name: Prepare the environment of the tests
