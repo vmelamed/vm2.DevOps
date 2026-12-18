@@ -30,6 +30,7 @@ declare -x err_unexpected_error
 declare -x err_dotnet_version
 declare -x err_dotnet_version
 declare -x err_invalid_path
+declare -x err_invalid_file
 
 declare -x rc_equal
 declare -x rc_greater_than
@@ -38,6 +39,11 @@ declare -x rc_less_than
 # vm2 core lib constants
 declare -x clr_reset
 declare -x clr_red
+
+declare -x not_eq_ch
+declare -x equals_ch
+declare -x check_ch
+declare -x cross_ch
 
 declare -x vm2_sot_repo_name
 declare -x default_sot
@@ -106,6 +112,12 @@ declare -x shared_end_marker
 declare -xri shared_equal=2
 declare -xri shared_not_equal=3
 
+declare -x config_is_toolchain  # array of boolean flags - true if the resp. SoT and target files are toolchain files
+
+declare -x source_files         # array of the paths of the SoT files
+declare -x target_files         # array of target paths corresponding to the SoT files by index
+declare -x file_actions         # array of default action strings corresponding to the SoT files by index
+
 #---------------------------------------------------------------------------------------------------------------
 # @description Resolves the target repository directory and ensures it is in a valid state.
 #
@@ -129,10 +141,10 @@ function resolve_target()
                                                                                                                                 "  - the directory name of the target repository" \
                                                                                                                                 "  - the name of the variable to store the absolute path of the root of the target repository" \
                                                                                                                                 "  - the name of the variable to store the absolute path of the target repository directory"
-    [[ ! -v 1 || -n $1 && -d $1 ]]                                                              || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1, the directory of the vm2 repositories, to be an existing directory (provided '${1-<missing>}')."
-    [[ ! -v 2 || -n $2 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the directory name of the target repository, to be an existing directory (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the root of the target repository's working tree (provided '${3-<missing>}')."
-    [[ ! -v 4 ]] || is_mutable "$4"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 4 to name a writable variable for the path of the target repository directory (provided '${4-<missing>}')."
+    [[ ! -v 1 || -n $1 && -d $1 ]]                                                              || bug "$err_not_directory"     "${FUNCNAME[0]}() requires argument 1, the directory of the vm2 repositories, to be an existing directory (provided '${1-<missing>}')."
+    [[ ! -v 2 || -n $2 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 2, the directory name of the target repository, to be an existing directory (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the root of the target repository's working tree (provided '${3-<missing>}')."
+    [[ ! -v 4 ]] || is_mutable "$4"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 4 to name a writable variable for the path of the target repository directory (provided '${4-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _repos="$1"
@@ -160,6 +172,238 @@ function resolve_target()
                                                                                                                                      "Commit or stash your changes."
 
     ((_rc!=success)) || trace "The Git working tree root of the target repository is '$__target_root', on a branch '$_branch'."
+    return "$_rc"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description deals with the case where there is a source file but the target file is missing.
+#   For most cases it copies the source file over the target file unless:
+#     - the script is invoked with '--diff' option
+#     - it is a toolchain file and the validation of the target repo vs the SoT suppressed
+#       copying toolchain files
+#     - the action is an empty string, i.e. only a subset of files is processed (determined by
+#       the CLI arguments) and this file is not in the subset
+#
+# @arg $1 non-negative integer _files_index - index of the files, actions, and configs
+# @arg $2 boolean _copy_toolchain_files - whether actions on the toolchain files are allowed
+#   (the repository's .NET versions match the SoT's)
+#
+# @exitcode $success=0
+# @exitcode the result from copy
+#-----------------------------------------------------------------------------------------------
+function act_on_missing_target()
+{
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the index of the files in the 'source_files'/'target_files'/'actions'/'config_is_toolchain' arrays" \
+                                                                                                                                "  - a boolean flag indicating that copying toolchain files is allowed or not"
+    [[ ! -v 1 ]] || is_non_negative "$1"                                                        || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 1, the index of the files, to be a non-negative integer (provided '$1')."
+    [[ ! -v 1 ]] || ! is_non_negative "$1" || (( $1 < ${#source_files[@]} ))                    || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the index of the files, to be less than the number of the files (provided '$1')."
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 2, the boolean flag indicating that copying toolchain files is allowed or not, to be 'true' or 'false' (provided '$2')."
+                                                                                                exit_if_has_bugs
+
+    local -i _files_index=$1
+    local _copy_toolchain_files=$2
+    local _target_file=${target_files[_files_index]}
+
+    [[ ! -s "$_target_file" ]]                                                                  || exit_with_bug "$err_invalid_file" "${FUNCNAME[0]}() requires that the target file '$_target_file' does not exist or is empty."
+
+    trace "$(printf "%-s does not exist\n" "${_target_file#"$vm2_repos"/}")"
+    local _source_file=${source_files[_files_index]}
+    local _actions=${file_actions[_files_index]}
+
+    if [[ -z $_actions ]]; then
+        #  this file was excluded by the parameterize function
+        trace_files 'skipped' "$_source_file" "$_target_file"
+        return "$success"
+    fi
+
+    local _is_toolchain=${config_is_toolchain[_files_index]}
+    local _hold_file=false
+    $_is_toolchain && ! $_copy_toolchain_files && _hold_file=true
+
+    local _file_difference_txt=" ✗ missing"
+    local _todo_or_done_txt=$_actions
+    local -i _rc=$success
+
+    if $diff_only; then
+        # no action to be taken => "to do": $actions
+        ! $_hold_file                                                                           || _todo_or_done_txt="hold $_actions" # if different, todo/hold the actions
+    elif $_hold_file; then
+        (( ++summary_held_count ))                                                              && _todo_or_done_txt="held"
+    else
+        # action taken => "done": ...
+        # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
+        case $_actions in
+            "$action_ignore" )
+                (( ++summary_ignore_count ))                                                    && _todo_or_done_txt="ignored"
+                ;;
+
+            # if the target file does not exist - copy it or ask the user; if they say yes, then copy it
+            # do not show visual diff for the actions that are not asking the user anything
+
+            "$action_merge_or_copy" | \
+            "$action_ask_to_merge"  | \
+            "$action_ask_to_copy"   | \
+            "$action_ask_to_copy_shared" )
+                confirm "Target file '$_target_file' does not exist. Do you want to copy it from '$_source_file'?" "y" && {
+                    copy_file "$_source_file" "$_target_file"                                   && _todo_or_done_txt="copied" || { _rc=$?; _todo_or_done_txt="copy failed"; }
+                } || {
+                    (( ++summary_skipped_count ))                                               && _todo_or_done_txt="skipped"
+                }
+                ;;
+
+            "$action_merge" | \
+            "$action_copy"  | \
+            "$action_copy_shared" )
+                # a missing target has no shared-block markers of its own to preserve --
+                # bootstrap it with the whole SoT file, same as 'merge'/'copy' already do
+                copy_file "$_source_file" "$_target_file"                                       && _todo_or_done_txt="copied" || { _rc=$?; _todo_or_done_txt="copy failed"; }
+                ;;
+
+            * )                                                                                 exit_with_bug "$err_logic_error" "Unknown action '$_actions' for files '$_source_file' and '$_target_file'."
+                ;;
+        esac
+    fi
+    add_summary_line "$_source_file" "$_target_file" "$_actions" "$_file_difference_txt" "$_todo_or_done_txt"
+    return "$_rc"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description deals with the case where there are a source file and target file present.
+#   The function asks the user (if required by the respective actions); reduces all actions
+#   to just the three essentials: '$action_copy', '$action_merge', and '$action_copy_shared'.
+#
+# @arg $1 non-negative integer _files_index - index of the files, actions, and configs
+# @arg $2 boolean _copy_toolchain_files - whether actions on the toolchain files are allowed
+#   (the repository's .NET versions match the SoT's)
+#
+# @exitcode $success=0
+# @exitcode the result from copy or copy_shared
+#-----------------------------------------------------------------------------------------------
+function act_on_present_target()
+{
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the index of the files in the 'source_files'/'target_files'/'actions'/'config_is_toolchain' arrays" \
+                                                                                                                                "  - a boolean flag indicating that copying toolchain files is allowed or not"
+    [[ ! -v 1 ]] || is_non_negative "$1"                                                        || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 1, the index of the files, to be a non-negative integer (provided '$1')."
+    [[ ! -v 1 ]] || ! is_non_negative "$1" || (( $1 < ${#source_files[@]} ))                    || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the index of the files, to be less than the number of the files (provided '$1')."
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 2, the boolean flag indicating that copying toolchain files is allowed or not, to be 'true' or 'false' (provided '$2')."
+                                                                                                exit_if_has_bugs
+
+    local -i _files_index=$1
+    local _copy_toolchain_files=$2
+    local _target_file=${target_files[_files_index]}
+
+    [[ -s "$_target_file" ]]                                                                    || exit_with_bug "$err_not_file" "${FUNCNAME[0]}() requires that the target file '$_target_file' exists and is not empty."
+
+    local _source_file=${source_files[_files_index]}
+    local _actions=${file_actions[_files_index]}
+    local _reduced_actions=$_actions
+
+    if [[ -z $_actions ]]; then
+        #  this file was excluded by the parameterize function
+        trace_files 'skipped' "$_source_file" "$_target_file"
+        return "$success"
+    fi
+
+    local _is_toolchain=${config_is_toolchain[_files_index]}
+    local _hold_file=false
+    $_is_toolchain && ! $_copy_toolchain_files && _hold_file=true
+
+    local _file_difference_txt=''
+    local _todo_or_done_txt=''
+    local -i _rc=$success
+    local -i _choice=0
+
+    # calculate the difference and if required: warn about missing markers and/or show the files in the diff tool
+    local _difference=$positive
+    are_different "$_source_file" "$_target_file" "$_actions" "$_hold_file" || _difference=$?
+    # are_different() reports four outcomes:
+    #   - for files with no usable shared-block markers:
+    #       - different ($positive - are different)
+    #       - identical ($negative - are not different)
+    #   - when both files have well-formed markers, the report is about the marked-off portion only:
+    #       - shared different ($shared_not_equal - shared are different)
+    #       - shared identical  ($shared_equal - shared are not different)
+    case $_difference in
+        "$positive" )                                                                           _file_difference_txt=" $not_eq_ch different" ;;
+        "$negative" )                                                                           _file_difference_txt=" $equals_ch identical" ;;
+        "$shared_not_equal" )                                                                   _file_difference_txt=" $cross_ch shared different" ;;
+        "$shared_equal" )                                                                       _file_difference_txt=" $check_ch shared identical" ;;
+        * )                                                                                     exit_with_bug "$err_unexpected_error" "Unexpected return code from 'are_different()': '$_difference'." ;;
+    esac
+
+    function __hold()           { (( ++summary_held_count ));            _todo_or_done_txt="held"; }
+    function __ignore()         { (( ++summary_ignore_count ));          _todo_or_done_txt="ignored"; }
+    function __skip()           { (( ++summary_skipped_count ));         _todo_or_done_txt="skipped"; }
+    function __skip_shared()    { (( ++summary_shared_skipped_count ));  _todo_or_done_txt="skipped shared"; }
+
+    if is_in "$_difference" "$negative" "$shared_equal"; then
+        # nothing to do here
+        _todo_or_done_txt=" --"
+    elif $diff_only; then
+        case $_difference in
+            "$positive" )         $_hold_file &&                                                _todo_or_done_txt="hold $_actions" || _todo_or_done_txt="$_actions" ;;
+            "$shared_not_equal" ) $_hold_file &&                                                _todo_or_done_txt="hold $_actions" || _todo_or_done_txt="$_actions" ;;
+            * )                                                                                 exit_with_bug "$err_unexpected_error" "Unexpected return code '$_difference'.";;
+        esac
+    elif $_hold_file; then
+        __hold
+    else
+        # Ask the user (if in the actions) and reduce all actions to '$action_copy', '$action_merge', and '$action_copy_shared'
+        # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
+        case $_actions in
+             # we'll do it below in the second case
+            "$action_merge" | "$action_copy" ) ;;
+            "$action_ignore" ) __ignore ;;
+            "$action_merge_or_copy" )
+                choose "What do you want to do?" \
+                    _choice \
+                        "Do nothing - continue" \
+                        "Merge the files" \
+                        "Copy '$_source_file' file to '$_target_file'"
+                case $_choice in
+                    2 ) _reduced_actions=$action_merge ;;
+                    3 ) _reduced_actions=$action_copy ;;
+                    * ) __skip ;;
+                esac
+                ;;
+            "$action_ask_to_merge" )    confirm "Do you want to merge '$_source_file' to file '$_target_file'?" "n" && _reduced_actions=$action_merge || __skip ;;
+            "$action_ask_to_copy" )     confirm "Do you want to copy '$_source_file' to file '$_target_file'?" "n"  && _reduced_actions=$action_copy  || __skip ;;
+            "$action_copy_shared" )
+                case $_difference in
+                    # we'll do it below in the second case
+                    "$shared_not_equal" ) ;;
+
+                    # shared-block markers missing/malformed in one of the files -- are_different()
+                    # already warned; fall back to merge rather than risk clobbering private content
+                    # with a full-file copy
+                    * ) _reduced_actions=$action_merge ;;
+                esac ;;
+
+            "$action_ask_to_copy_shared" )
+                case $_difference in
+                    "$shared_not_equal" )   confirm "Do you want to copy the shared block from '$_source_file' to '$_target_file'?" "n" && _reduced_actions=$action_copy_shared || __skip_shared ;;
+
+                    # shared-block markers missing/malformed -- fall back to asking to merge
+                    * ) confirm "Do you want to merge '$_source_file' to file '$_target_file'?" "n" && _reduced_actions=$action_merge || __skip ;;
+                esac ;;
+
+            * )                                                                                 exit_with_bug "$err_logic_error" "Unknown action '$_actions' for files '$_source_file' and '$_target_file'."
+                ;;
+        esac
+
+        # do the actual actions
+        # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
+        case $_reduced_actions in
+            "$action_merge" )       merge "$_source_file" "$_target_file"                       && _todo_or_done_txt="merged"        || _todo_or_done_txt="not merged" ;;
+            "$action_copy" )        copy_file "$_source_file" "$_target_file"                   && _todo_or_done_txt="copied"        || { _rc=$?; _todo_or_done_txt="copy failed"; } ;;
+            "$action_copy_shared" ) copy_shared_block "$_source_file" "$_target_file"           && _todo_or_done_txt="copied shared" || { _rc=$?; _todo_or_done_txt="copy shared failed"; } ;;
+            * ) ;;
+        esac
+    fi
+
+    add_summary_line "$_source_file" "$_target_file" "$_actions" "$_file_difference_txt" "$_todo_or_done_txt"
     return "$_rc"
 }
 
@@ -713,7 +957,8 @@ function validate_repo_versions()
                                 return "$success"
                             }
 
-    info "The .NET SDK version of the repository '${_repo}' is the same as the SoT .NET SDK version (.NET SDK: '$_sdk_ver')."
     __copy_toolchain_files=true
+    info "The .NET SDK version of the repository '${_repo}' is the same as the SoT .NET SDK version (.NET SDK: '$_sdk_ver')." \
+         "The SoT shared content of the toolchain files will be copied from SoT."
     return "$success"
 }
