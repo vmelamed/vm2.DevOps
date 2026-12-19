@@ -35,7 +35,6 @@ declare -xr dpp_file_name="Directory.Packages.props"
 declare -r diff_shared_script="${UPDATE_PACKAGES_DIFF_SHARED:-$script_dir/diff-shared.sh}"      # overridable so the tests can replace the fan-out step with a fake
 
 source "$script_dir/update-packages.functions.sh"
-source "$script_dir/update-packages.repos.sh"
 source "$script_dir/update-packages.args.sh"
 source "$script_dir/update-packages.usage.sh"
 

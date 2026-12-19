@@ -256,7 +256,6 @@ _refresh() {
         export PATH='$BATS_TEST_TMPDIR/bin':\"\$PATH\"
         source '$lib_dir/core.sh' --no-trap >/dev/null 2>&1
         source '$_src_dir/update-packages.functions.sh'
-        source '$_src_dir/update-packages.repos.sh'
         ${REFRESH_DRY_RUN:+set_dry_run}
         refresh_repo_lock_files '$BATS_TEST_TMPDIR/repo'
     "
