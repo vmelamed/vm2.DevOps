@@ -44,7 +44,7 @@ get_arguments "$@"
 declare -x vm2_repos            # the path to the folder containing all vm2 repositories, usually '$VM2_REPOS'
 declare -x sot                  # the source of truth name, usually 'AddNewPackages'
 declare -x sot_path             # the path to the source of truth folder, usually '$VM2_REPOS/vm2.Templates/templates/<sot>/content'
-declare -A target_repos         # dictionary: repo name => repo path
+declare -x target_repos         # dictionary: repo name => repo path
 declare -x summary_file         # the path to the summary file for the update operation(s)
 
 # timing variables for performance measurement. us stands for microseconds.
@@ -109,7 +109,7 @@ trace "Creating branch '$new_branch' in the repositories marked for publishing..
 
 for repo in "${!target_repos[@]}"; do
     [[ ${modes[$repo]} == publish ]] || continue
-    if ! start_publish_branch "${target_repos[$repo]}" "$new_branch"; then
+    if ! switch_or_create_branch "${target_repos[$repo]}" "$new_branch"; then
         modes[$repo]=inplace
         reasons[$repo]="could not create branch '$new_branch'; edited in place, nothing committed"
     fi
@@ -189,6 +189,9 @@ lock_us=$(( lock_1 - lock_0 ))
 (( publish_count > 0 )) && info "Committing, pushing, and opening pull requests for $publish_count repositor$([[ $publish_count == 1 ]] && echo y || echo ies)..."
 commit_0=$(now_us)
 declare _pr_link
+declare -r commit_message="chore(deps): update NuGet package versions in '$dpp_file_name'"
+declare -r pr_title="chore(deps): update NuGet package versions in $dpp_file_name"
+declare -r pr_body="Automated dependency upgrade (stable versions only, never a downgrade) by '$script_name'."
 for repo in "${!target_repos[@]}"; do
     [[ ${modes[$repo]} == publish ]] || continue
     info "  $repo: committing, pushing, and opening a pull request..."
@@ -200,7 +203,7 @@ for repo in "${!target_repos[@]}"; do
 
     declare -i _commit_rc=$success
 
-    commit_package_versions "$repo_path" "chore(deps): update NuGet package versions in '$dpp_file_name'" "${paths[@]}" || _commit_rc=$?
+    commit_paths "$repo_path" "$commit_message" "${paths[@]}" || _commit_rc=$?
 
     if (( _commit_rc == negative )); then
         is_dry_run &&
@@ -217,7 +220,7 @@ for repo in "${!target_repos[@]}"; do
                                                                                                         continue
                                                                                                     }
 
-    if open_pull_request "$repo_path" "$new_branch" _pr_link; then
+    if open_pull_request "$repo_path" "$new_branch" "$pr_title" "$pr_body" _pr_link; then
         is_dry_run &&
             reasons[$repo]="📬 would open a PR for '$new_branch'" ||
             reasons[$repo]="📬 PR opened: $_pr_link -- please see it through"

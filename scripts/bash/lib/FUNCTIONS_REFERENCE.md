@@ -152,6 +152,8 @@
     - [ensure\_fresh\_git\_state()](#ensure_fresh_git_state)
     - [get\_latest\_stable\_tag\_hash()](#get_latest_stable_tag_hash)
     - [verify\_after\_latest\_stable\_tag() / verify\_on\_or\_after\_latest\_stable\_tag()](#verify_after_latest_stable_tag--verify_on_or_after_latest_stable_tag)
+    - [switch\_or\_create\_branch()](#switch_or_create_branch)
+    - [commit\_paths()](#commit_paths)
   - [\_git.gh.sh](#_gitghsh)
     - [is\_gh\_repo\_owner() / is\_gh\_repo\_name() / is\_gh\_repo\_full\_name() / is\_gh\_repo\_description()](#is_gh_repo_owner--is_gh_repo_name--is_gh_repo_full_name--is_gh_repo_description)
     - [is\_valid\_gh\_repo\_owner() / is\_valid\_gh\_repo\_name() / is\_valid\_gh\_repo\_description()](#is_valid_gh_repo_owner--is_valid_gh_repo_name--is_valid_gh_repo_description)
@@ -162,6 +164,7 @@
     - [is\_valid\_gh\_secret\_name()](#is_valid_gh_secret_name)
     - [gh\_failure()](#gh_failure)
     - [get\_gh\_repo\_property()](#get_gh_repo_property)
+    - [open\_pull\_request()](#open_pull_request)
   - [\_git.state.sh](#_gitstatesh)
     - [is\_repo\_state\_initialized()](#is_repo_state_initialized)
     - [initialize\_repo\_state()](#initialize_repo_state)
@@ -177,6 +180,7 @@
     - [\_\_search\_repo\_dir()](#__search_repo_dir)
     - [resolve\_repo\_root()](#resolve_repo_root)
     - [get\_vm2\_sot\_path()](#get_vm2_sot_path)
+    - [classify\_repo()](#classify_repo)
   - [\_xml.sh](#_xmlsh)
     - [get\_xml\_value()](#get_xml_value)
   - [\_dotnet.constants.sh](#_dotnetconstantssh)
@@ -231,7 +235,7 @@
     - [gh\_escape()](#gh_escape)
     - [args\_to\_github\_output()](#args_to_github_output)
   - [Summary](#summary)
-    - [Total Functions: 237](#total-functions-237)
+    - [Total Functions: 241](#total-functions-241)
     - [Usage Pattern](#usage-pattern)
     - [Key Design Principles](#key-design-principles)
 
@@ -915,6 +919,15 @@ Gets the commit hash of the latest stable tag in a repository.
 
 Verifies that the current commit is strictly after / on-or-after the latest stable tag.
 
+### switch_or_create_branch()
+
+Switches a repository to a branch: the existing local one, else the one on `origin` (tracking it), else a new one from `HEAD`.
+
+### commit_paths()
+
+Commits the given paths or patterns of a repository, skipping the ones that match no change. Returns `$negative` when there is
+nothing to commit.
+
 ---
 
 ## _git.gh.sh
@@ -961,6 +974,11 @@ that, the message (a rate limit, a timeout, the connection, the network, ...) ma
 ### get_gh_repo_property()
 
 Prints the value of one property of a GitHub repository (e.g. `default_branch`), from the GitHub API.
+
+### open_pull_request()
+
+Opens a pull request for an already pushed branch, or finds the one that is open for it, and returns its URL in a nameref.
+Requests no review.
 
 ---
 
@@ -1032,6 +1050,11 @@ Finds the root of a Git repository (or nearest ancestor with CI configuration) b
 ### get_vm2_sot_path()
 
 Resolves the path to the Source-of-Truth shared-content directory inside vm2.Templates.
+
+### classify_repo()
+
+Decides how a repository may be changed, after a fetch: `publish` (clean, on `main`, identical to `origin/main`), `inplace`
+(clean, but on another branch or not in sync), or `skip` (uncommitted changes), with a human-readable reason.
 
 ---
 
@@ -1290,7 +1313,7 @@ Outputs a `key=value` pair (kebab-case key) for each named variable to `$GITHUB_
 
 ## Summary
 
-### Total Functions: 237
+### Total Functions: 241
 
 | File                     | Functions |
 |--------------------------|----------:|
@@ -1307,10 +1330,10 @@ Outputs a `key=value` pair (kebab-case key) for each named variable to `$GITHUB_
 | _sanitize.sh             |        15 |
 | _dump_vars.sh            |         3 |
 | _user.sh                 |         5 |
-| _git.sh                  |        12 |
-| _git.gh.sh               |        14 |
+| _git.sh                  |        14 |
+| _git.gh.sh               |        15 |
 | _git.state.sh            |         9 |
-| _git.vm2.sh              |         6 |
+| _git.vm2.sh              |         7 |
 | _xml.sh                  |         1 |
 | _dotnet.constants.sh     |         1 |
 | _dotnet.predicates.sh    |        17 |
