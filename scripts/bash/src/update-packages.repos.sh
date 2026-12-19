@@ -9,7 +9,6 @@ declare -x negative
 declare -x err_invalid_arguments
 declare -x err_argument_value
 declare -x err_tool_error
-declare -x err_not_found
 declare -x err_invalid_nameref
 declare -x err_not_directory
 declare -x err_invalid_branch_name
@@ -24,7 +23,6 @@ declare -x noise_sink
 
 # timing variables for performance measurement. us stands for microseconds.
 declare -x search_us
-declare -x restore_us
 declare -x search_count
 
 #-----------------------------------------------------------------------------------------------
@@ -242,47 +240,6 @@ function update_section_versions()
         fi
         __rows_ref+=("$_label|$_id|$_current|$_selected|$_result")
     done
-}
-
-
-#-----------------------------------------------------------------------------------------------
-# @description Deletes every 'packages.lock.json' in a repository and runs
-#   'dotnet restore --force-evaluate' to regenerate them. The lock files are generated, never
-#   hand-edited, so their previous state does not matter. Nothing is committed. What is
-#   restored: every '*.csproj' outside a '/templates/' directory. File-based apps (e.g.
-#   'examples/*.cs') are deliberately not restored: their lock files are not committed, and
-#   their packages are declared in their own source, which this script does not change.
-#
-# @arg $1 string Path to the repository's working tree.
-#
-# @exitcode success=0: the lock files were regenerated.
-# @exitcode err_not_found=9: no project was found.
-# @exitcode err_tool_error=66: the deletion failed, or the restore failed.
-#-----------------------------------------------------------------------------------------------
-function refresh_lock_files()
-{
-    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the repository path."
-    [[ ! -v 1 || -d "$1" ]]                                                                     || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be a valid repository path (provided '${1-<missing>}')."
-                                                                                                exit_if_has_bugs
-
-    local _repo=$1
-    local -a _projects=()
-    local -i _rc=$success
-
-    find_files_by_precedence "$_repo" _projects '*.csproj'                                      || _rc=$?
-
-    local _project _t0 _t1
-
-    _t0=$(now_us)
-    ((_rc!=success)) || for _project in "${_projects[@]}"; do
-                            # '--force-evaluate' overrides dotnet_restore's own '--locked-mode': it re-resolves every dependency and
-                            # rewrites an existing lock file instead of failing with NU1004 (verified with dotnet 10)
-                            dotnet_restore "$_project" --force-evaluate                         || with_error _rc $? "Failed to restore '$_project'."
-                        done
-    _t1=$(now_us)
-    restore_us=$(( restore_us + _t1 - _t0 ))
-
-    return "$_rc"
 }
 
 #-----------------------------------------------------------------------------------------------

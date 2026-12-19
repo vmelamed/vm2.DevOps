@@ -137,6 +137,15 @@ _make_vm2_repos() {
     assert_output --partial 'target_repos=()'
 }
 
+@test "parse_arguments: --no-restore turns off restoring the lock files, which is on by default" {
+    run _ds "declare -p restore_lock_files
+             parse_arguments --no-restore
+             declare -p restore_lock_files"
+    assert_success
+    assert_output --partial 'restore_lock_files="true"'
+    assert_output --partial 'restore_lock_files="false"'
+}
+
 @test "parse_arguments: matches the script's own option names case-insensitively" {
     run _ds "parse_arguments --DIFF --Current-Branch
              declare -p diff_only current_branch"

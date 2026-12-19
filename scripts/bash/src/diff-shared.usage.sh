@@ -72,6 +72,8 @@ Switches:
   -cb, --current-branch         This script requires both vm2.DevOps and SoT repositories to be on their respective 'main'
                                 branches. This option relaxes the requirement to allow their respective current branches.
                                 USE WITH CAUTION! Something may break (vm2.DevOps) or invalid text may get copied to the target.
+  --no-restore                  Do not regenerate the lock files when 'Directory.Build.props' or 'Directory.Packages.props'
+                                changes. Intended for scripts that regenerate them later themselves, e.g. update-packages.sh.
 
 Environment Variables:
   VM2_REPOS                     The directory where all vm2 repositories are cloned into.

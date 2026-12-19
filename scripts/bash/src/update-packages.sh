@@ -49,7 +49,6 @@ declare -x summary_file         # the path to the summary file for the update op
 
 # timing variables for performance measurement. us stands for microseconds.
 declare -xi search_us=0
-declare -xi restore_us=0
 declare -xi search_count=0
 
 declare -a summary_rows=()
@@ -144,9 +143,10 @@ if $include_sot_repo; then
 
     if (( ${#fan_out_names[@]} > 0 )); then
         diff_shared_args=(
-            "--vm2-repos" "$vm2_repos"
-            "--current-branch"
+            --vm2-repos "$vm2_repos"
+            --current-branch
             --file "$dpp_file_name"
+            --no-restore
             "${fan_out_names[@]}"
             --summary-file "$summary_file"
             --quiet
@@ -179,7 +179,7 @@ lock_0=$(now_us)
 for repo in "${!target_repos[@]}"; do
     [[ ${modes[$repo]} == skip ]] && continue
     info "  $repo: running dotnet restore --force-evaluate..."
-    refresh_lock_files "${target_repos[$repo]}"                                                 || error "$err_tool_error" "Failed to regenerate packages.lock.json in '$repo'."
+    refresh_repo_lock_files "${target_repos[$repo]}"                                            || error "$err_tool_error" "Failed to regenerate packages.lock.json in '$repo'."
 done
 lock_1=$(now_us)
 lock_us=$(( lock_1 - lock_0 ))
@@ -290,7 +290,7 @@ ms() { local _us=$1; printf '%d.%01ds' $(( _us / 1000000 )) $(( (_us % 1000000) 
     echo "| phase 1 (SoT) | $(ms "$phase1_us") |"
     echo "| fan-out (diff-shared) | $(ms "$fanout_us") |"
     echo "| phase 2 (repos) | $(ms "$phase2_us") |"
-    echo "| lock refresh (of which \`dotnet restore\`) | $(ms "$lock_us") ($(ms "$restore_us")) |"
+    echo "| lock refresh | $(ms "$lock_us") |"
     echo "| commit and push | $(ms "${commit_us:-0}") |"
     echo "| package searches | $search_count calls, $(ms "$search_us") total |"
 } >> "$summary_file"
@@ -305,7 +305,7 @@ trace "  total                 $(ms $(( $(now_us) - run_started_us )))"
 trace "  phase 1 (SoT)         $(ms "$phase1_us")"
 trace "  fan-out (diff-shared) $(ms "$fanout_us")"
 trace "  phase 2 (repos)       $(ms "$phase2_us")"
-trace "  lock refresh          $(ms "$lock_us")  (of which dotnet restore: $(ms "$restore_us"))"
+trace "  lock refresh          $(ms "$lock_us")"
 trace "  commit and push       $(ms "${commit_us:-0}")"
 trace "  package searches      $search_count calls, $(ms "$search_us") total"
 

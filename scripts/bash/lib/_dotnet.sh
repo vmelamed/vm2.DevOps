@@ -17,6 +17,7 @@ declare -x err_missing_argument
 declare -x err_tool_error
 declare -x err_not_file
 declare -x err_io_failure
+declare -x err_not_directory
 
 # vm2 core lib known `dotnet` return codes
 declare -x dotnet_success
@@ -42,6 +43,8 @@ declare -x minver_tag_prefix
 declare -x minver_prerelease_id
 declare -x gh_nuget_username
 declare -x gh_nuget_password
+
+declare -x noise_sink
 
 #-----------------------------------------------------------------------------------------------
 # @description Updates the NuGet sources with GitHub Packages from vm2.
@@ -169,6 +172,55 @@ function dotnet_restore()
 
     # RESTORE
     execute --quiet dotnet restore "${_dotnet_args[@]}"                                         || with_error _rc "$err_tool_error" "Restoring '$_project' failed." -dc $?
+    return "$_rc"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Regenerates every 'packages.lock.json' in a repository with
+#   'dotnet restore --force-evaluate'. The lock files are generated, never hand-edited, so
+#   their previous state does not matter. Nothing is committed. What is restored: every
+#   '*.csproj' outside a 'templates' directory. File-based apps (e.g. 'examples/*.cs') are
+#   deliberately not restored: their lock files are not committed, and their packages are
+#   declared in their own source.
+#
+# @arg $1 string Path to the repository's working tree.
+#
+# @exitcode success=0: the lock files were regenerated.
+# @exitcode err_not_found=9: no project was found.
+# @exitcode err_io_failure=21: failed to switch to the directory of the repository, or back from it.
+# @exitcode err_tool_error=66: a restore failed.
+#-----------------------------------------------------------------------------------------------
+function refresh_repo_lock_files()
+{
+    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the repository path."
+    [[ ! -v 1 || -d "$1" ]]                                                                     || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be a valid repository path (provided '${1-<missing>}')."
+                                                                                                exit_if_has_bugs
+
+    local _repo=$1
+    local -a _projects=()
+    local -i _rc=$success
+
+    # dotnet picks the SDK from the current directory (whatever that is), not from the repo,
+    # so switch first to the repo and use the .NET tooling defined in global.json there
+                                                                                                # this would be a bizarre error, something bad is going on
+    pushd "$_repo" > "$noise_sink"                                                              ||  {
+                                                                                                        with_error _rc "$err_io_failure" "Failed to change the current working directory to the repo's root of the working tree '$_repo'."
+                                                                                                        return "$_rc"
+                                                                                                    }
+
+    find_files_by_precedence "$PWD" _projects '*.csproj'                                        || _rc=$?
+
+    local _project
+    ((_rc!=success)) || for _project in "${_projects[@]}"; do
+                            # '--force-evaluate' overrides dotnet_restore's own '--locked-mode': it re-resolves every dependency and
+                            # rewrites an existing lock file instead of failing with NU1004 (verified with dotnet 10)
+                            dotnet_restore "$_project" --force-evaluate                         || with_error _rc $? "Failed to restore '$_project'."
+                        done
+
+    # switch back the $PWD
+                                                                                                # this would be even more bizarre error, something bad is going on
+    popd > "$noise_sink"                                                                        || with_error _rc "$err_io_failure" "Failed to change the current working directory back from the repo's root of the working tree '$_repo'."
+
     return "$_rc"
 }
 

@@ -381,6 +381,11 @@ The script accepts one or more target repository paths as positional arguments:
 - `--diff` (`-d`) — compare files and display differences and equalities without taking any action. Can be combined with
   `--all-repositories`.
 
+- `--no-restore` — do not regenerate the lock files. By default, when the script changes `Directory.Build.props` or
+  `Directory.Packages.props` in a repository, it regenerates the repository's `packages.lock.json` files with
+  `dotnet restore --force-evaluate`. The option is intended for scripts that regenerate them themselves later, e.g.
+  `update-packages.sh`.
+
 ### Usage Examples
 
 Assuming `diff-shared.sh` is on `$PATH` and the current directory is inside any of the vm2 repositories, here are some example

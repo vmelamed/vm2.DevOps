@@ -36,6 +36,8 @@ declare -x diff_only=false              # if true, only show the differences wit
 declare -x current_branch=false         # both vm2.DevOps and SoT repositories must be on the main branch by default, otherwise on their respective current branches
 declare -xa target_repos=()             # the target repositories specified as arguments. If not specified, the current directory is used as the only target repo.
 declare -x sot=$default_sot             # at the moment we support only one source of truth @ "$vm2_repos/$vm2_sot_repo_name/templates/$default_sot/content - $VM2_REPOS/templates/AddNewPackage/content
+declare -x sot_path=''                  # SoT is validated and resolved to sot_path
+declare -x restore_lock_files=true      # do restore the lock files when DPp or DBp change
 declare -xa arguments=(                 # array of all arguments for logging and debugging purposes
     vm2_repos
     selectors_actions
@@ -46,10 +48,9 @@ declare -xa arguments=(                 # array of all arguments for logging and
     --line
     sot
     sot_path
+    restore_lock_files
 )
 
-# SoT is validated and resolved to sot_path
-declare -x sot_path=''
 # target_repos are validated and resolved to target roots and target paths:
 declare -a target_roots=()
 declare -a target_paths=()
@@ -107,6 +108,10 @@ function parse_arguments()
 
             --current-branch|-cb )
                 current_branch=true
+                ;;
+
+            --no-restore )
+                restore_lock_files=false
                 ;;
 
             # -s|--source-of-truth )
@@ -198,6 +203,7 @@ function resolve_arguments()
     readonly target_paths
     readonly diff_only
     readonly summary_file
+    readonly restore_lock_files
 
     return "$success"
 }

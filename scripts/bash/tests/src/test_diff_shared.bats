@@ -32,6 +32,12 @@ echo '{"releases-index":[{"channel-version":"10.0","latest-sdk":"10.0.404","supp
 STUB
     cat > "$_tmp/bin/dotnet" <<'STUB'
 #!/bin/bash
+if [[ $1 == restore ]]; then
+    here=$(dirname "$(dirname "$(realpath "$0")")")
+    echo "$PWD: $2" >> "$here/restored.log"
+    [[ ! -e $here/fail-restore || $PWD != */"$(cat "$here/fail-restore")" ]]
+    exit
+fi
 [[ $1 == --list-sdks ]] || exit 1
 echo '10.0.404 [/usr/share/dotnet/sdk]'
 STUB
@@ -246,4 +252,112 @@ _shared() {
     run grep -c "old block" "$_vm2/vm2.A/a.txt" "$_vm2/vm2.A/b.txt"
     assert_output "$_vm2/vm2.A/a.txt:1
 $_vm2/vm2.A/b.txt:0"
+}
+
+# --- regenerating the lock files ------------------------------------------------------------------
+
+# Creates a target repository with one project: $1 - its name, $2... - files with their own content.
+_target_with_project() {
+    mkdir -p "$_vm2/$1/src/App"
+    echo '<Project />' > "$_vm2/$1/src/App/App.csproj"
+    _target "$1" 10.0.404 "${@:2}"
+}
+
+# Asserts the restores that ran, in the form '<current directory>: <project>', for the repositories in the arguments.
+_assert_restored() {
+    local _repo _expected=''
+    for _repo in "$@"; do
+        _expected+="$_vm2/$_repo: $_vm2/$_repo/src/App/App.csproj"$'\n'
+    done
+    run cat "$_tmp/restored.log"
+    assert_success
+    assert_output "${_expected%$'\n'}"
+}
+
+@test "diff-shared: copying a file that affects the lock files restores the projects, from the repository's own directory" {
+    _config Directory.Packages.props:copy:true
+    _target_with_project vm2.A Directory.Packages.props
+    _run --quiet vm2.A
+    assert_success
+    _assert_restored vm2.A      # 'dotnet' picks the SDK from the global.json of the current directory
+}
+
+@test "diff-shared: copying a missing file that affects the lock files restores the projects" {
+    _config Directory.Packages.props:copy:true
+    _target_with_project vm2.A
+    _run --quiet vm2.A
+    assert_success
+    _assert_restored vm2.A
+}
+
+@test "diff-shared: copying the shared block of a file that affects the lock files restores the projects" {
+    _shared "$_content/Directory.Packages.props" "SoT block" "SoT own"
+    _config "Directory.Packages.props:copy shared:true"
+    _shared "$_vm2/vm2.A/Directory.Packages.props" "old block" "A own"
+    _target_with_project vm2.A
+    _run --quiet vm2.A
+    assert_success
+    _assert_result Directory.Packages.props "copied shared"
+    _assert_restored vm2.A
+}
+
+@test "diff-shared: merging a file that affects the lock files restores the projects" {
+    _config Directory.Packages.props:merge:true
+    _target_with_project vm2.A Directory.Packages.props
+    touch "$_tmp/do-merge"
+    _run --quiet vm2.A
+    assert_success
+    _assert_result Directory.Packages.props merged
+    _assert_restored vm2.A
+}
+
+@test "diff-shared: restores nothing when no file that affects the lock files changes" {
+    _config a.txt:copy Directory.Packages.props:copy:true
+    _target_with_project vm2.A a.txt
+    cp "$_content/Directory.Packages.props" "$_vm2/vm2.A/"
+    _run --quiet vm2.A
+    assert_success
+    _assert_result a.txt copied
+    [[ ! -e $_tmp/restored.log ]]
+}
+
+@test "diff-shared: restores only the repositories that changed, not the ones after them" {
+    _config Directory.Packages.props:copy:true
+    _target_with_project vm2.A Directory.Packages.props
+    _target_with_project vm2.B
+    cp "$_content/Directory.Packages.props" "$_vm2/vm2.B/"
+    _run --quiet vm2.A vm2.B
+    assert_success
+    _assert_restored vm2.A
+}
+
+@test "diff-shared: a failed restore fails the run, but not the repositories after it" {
+    _config Directory.Packages.props:copy:true
+    _target_with_project vm2.A Directory.Packages.props
+    _target_with_project vm2.B Directory.Packages.props
+    echo vm2.A > "$_tmp/fail-restore"
+    _run --quiet vm2.A vm2.B
+    assert_failure 1
+    assert_output --regexp "Failed to regenerate the lock files in '[^']*vm2\.A'"
+    refute_output --regexp "Failed to regenerate the lock files in '[^']*vm2\.B'"
+    _assert_count "Failed Repos" 1
+    _assert_restored vm2.A vm2.B
+}
+
+@test "diff-shared: --no-restore copies the files but does not restore the projects" {
+    _config Directory.Packages.props:copy:true
+    _target_with_project vm2.A Directory.Packages.props
+    _run --quiet --no-restore vm2.A
+    assert_success
+    _assert_result Directory.Packages.props copied
+    [[ ! -e $_tmp/restored.log ]]
+}
+
+@test "diff-shared: --dry-run reports the restore without running it" {
+    _config Directory.Packages.props:copy:true
+    _target_with_project vm2.A Directory.Packages.props
+    _run --quiet --dry-run vm2.A
+    assert_success
+    assert_output --partial "dotnet restore $_vm2/vm2.A/src/App/App.csproj"
+    [[ ! -e $_tmp/restored.log ]]
 }
