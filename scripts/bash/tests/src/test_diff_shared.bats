@@ -361,3 +361,16 @@ _assert_restored() {
     assert_output --partial "dotnet restore $_vm2/vm2.A/src/App/App.csproj"
     [[ ! -e $_tmp/restored.log ]]
 }
+
+@test "diff-shared: --dry-run reports a merge, and the restore after it, without running them" {
+    _config Directory.Packages.props:merge:true
+    _target_with_project vm2.A Directory.Packages.props
+    touch "$_tmp/do-merge"
+    _run --quiet --dry-run vm2.A
+    assert_success
+    assert_output --partial "dotnet restore $_vm2/vm2.A/src/App/App.csproj"
+    _assert_result Directory.Packages.props merged
+    [[ ! -e $_tmp/restored.log ]]
+    run cat "$_vm2/vm2.A/Directory.Packages.props"
+    assert_output "target Directory.Packages.props"
+}

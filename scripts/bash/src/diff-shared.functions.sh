@@ -635,7 +635,7 @@ function merge()
     after=$(sha256sum "$MERGED")
 
     # shellcheck disable=SC2015 # Suppress warnings about using '&&' and '||' for control flow instead of 'if' statements
-    [[ "$before" == "$after" ]] && {
+    ! is_dry_run && [[ "$before" == "$after" ]] && {
         trace_files "not_changed" "$REMOTE" "$LOCAL"
         (( ++summary_not_merged_count ))
         return "$failure"
