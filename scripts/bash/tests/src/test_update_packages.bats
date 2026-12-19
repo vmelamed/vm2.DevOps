@@ -222,7 +222,7 @@ FAKE
     assert_output --partial "1.0.9"
 }
 
-# --- refresh_lock_files (temporary git repo, fake dotnet) ----------------------------------------
+# --- refresh_repo_lock_files (temporary git repo, fake dotnet) ----------------------------------------
 
 _lock_repo() {
     local _repo="$BATS_TEST_TMPDIR/repo"
@@ -258,11 +258,11 @@ _refresh() {
         source '$_src_dir/update-packages.functions.sh'
         source '$_src_dir/update-packages.repos.sh'
         ${REFRESH_DRY_RUN:+set_dry_run}
-        refresh_lock_files '$BATS_TEST_TMPDIR/repo'
+        refresh_repo_lock_files '$BATS_TEST_TMPDIR/repo'
     "
 }
 
-@test "refresh_lock_files: restores every project, nested ones included, and not the solution" {
+@test "refresh_repo_lock_files: restores every project, nested ones included, and not the solution" {
     _lock_repo
     mkdir -p "$BATS_TEST_TMPDIR/repo/tests/T"
     echo '<Project />' > "$BATS_TEST_TMPDIR/repo/tests/T/T.csproj"
@@ -275,7 +275,7 @@ _refresh() {
     assert_output --partial '"regenerated":true'
 }
 
-@test "refresh_lock_files: skips projects under 'templates', 'bin', and 'obj' directories" {
+@test "refresh_repo_lock_files: skips projects under 'templates', 'bin', and 'obj' directories" {
     _lock_repo
     mkdir -p "$BATS_TEST_TMPDIR/repo/templates/T/content/src/P" "$BATS_TEST_TMPDIR/repo/src/App/bin" "$BATS_TEST_TMPDIR/repo/src/App/obj"
     echo '<Project />' > "$BATS_TEST_TMPDIR/repo/templates/T/content/src/P/P.csproj"
@@ -287,7 +287,7 @@ _refresh() {
     assert_output "$BATS_TEST_TMPDIR/repo/src/App/App.csproj"
 }
 
-@test "refresh_lock_files: fails with err_not_found, restoring nothing, when the repository has no projects" {
+@test "refresh_repo_lock_files: fails with err_not_found, restoring nothing, when the repository has no projects" {
     _lock_repo
     rm "$BATS_TEST_TMPDIR/repo/src/App/App.csproj"
     _refresh
@@ -295,7 +295,7 @@ _refresh() {
     [[ ! -e "$BATS_TEST_TMPDIR/restored.txt" ]]
 }
 
-@test "refresh_lock_files: in dry-run mode, restores nothing and reports the restore" {
+@test "refresh_repo_lock_files: in dry-run mode, restores nothing and reports the restore" {
     _lock_repo
     REFRESH_DRY_RUN=1 _refresh
     assert_success
@@ -305,7 +305,7 @@ _refresh() {
     [[ ! -e "$BATS_TEST_TMPDIR/restored.txt" ]]
 }
 
-@test "refresh_lock_files: regenerates the lock file in place and commits nothing" {
+@test "refresh_repo_lock_files: regenerates the lock file in place and commits nothing" {
     _lock_repo
     _refresh
     assert_success
@@ -315,7 +315,7 @@ _refresh() {
     assert_output --partial '"regenerated":true'
 }
 
-@test "refresh_lock_files: regenerates lock files even when they had uncommitted changes" {
+@test "refresh_repo_lock_files: regenerates lock files even when they had uncommitted changes" {
     _lock_repo
     echo '{"local-edit":true}' > "$BATS_TEST_TMPDIR/repo/src/App/packages.lock.json"
     _refresh
@@ -324,7 +324,7 @@ _refresh() {
     assert_output --partial '"regenerated":true'
 }
 
-@test "refresh_lock_files: a repository without lock files is left without any" {
+@test "refresh_repo_lock_files: a repository without lock files is left without any" {
     _lock_repo
     # Replace the project with one that does not use a lock file (the fake 'dotnet' writes one only for App.csproj):
     # deleting every project instead would now fail with err_not_found -- see the test above.

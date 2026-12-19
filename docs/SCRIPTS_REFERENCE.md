@@ -234,6 +234,7 @@ files and actions to take if the source and the target are different.
 | `--all-repositories`, `--all-repos`   | `-all`  | —            | Compare all pre-defined vm2 repositories under `$VM2_REPOS` (set in `_constants.sh`)     |
 | `--diff`                              | `-d`    | —            | Compare and display differences only, taking no action                                   |
 | `--current-branch`                    | `-cb`   | —            | Use the current branch of vm2.DevOps/the SoT repo instead of `main`                      |
+| `--no-restore`                        | —       | —            | Do not regenerate the lock files when `Directory.Build.props`/`.Packages.props` change   |
 <!-- | `--file-ask-to-copy-shared <pattern>` | `-facs` | —            | Like `--file` but forces the action to `ask to copy shared`                              | -->
 
 There is no `--files` (comma-separated list) or `--minver-tag-prefix` option.

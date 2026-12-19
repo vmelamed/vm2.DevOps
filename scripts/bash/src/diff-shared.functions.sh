@@ -77,6 +77,9 @@ declare -xi sot_sdk_maj sot_sdk_min
 declare LOCAL=""
 declare REMOTE=""
 
+declare -x update_lock_files=false
+declare -xra require_update_lock_files=("Directory.Build.props" "Directory.Packages.props")
+
 declare -xr action_ignore="ignore"
 declare -xr action_merge_or_copy="merge or copy"
 declare -xr action_ask_to_merge="ask to merge"
@@ -638,6 +641,7 @@ function merge()
         return "$failure"
     } || {
         trace_files "merged" "$REMOTE" "$LOCAL"
+        is_in "$(basename "$MERGED")" "${require_update_lock_files[@]}" && update_lock_files=true
         (( ++summary_merged_count ))
         return "$success"
     }
@@ -678,6 +682,10 @@ function copy_file()
                              [[ -d "$_dest_dir" ]] || execute mkdir -p "$_dest_dir"             || with_error _rc "$err_io_failure" "Failed to create the directory '$_dest_dir'."
     ((_rc!=success))      || execute cp "$_src_file" "$_dest_file"                              || with_error _rc "$err_io_failure" "Failed to copy file '$_src_file' over '$_dest_file'"
     ((_rc!=success))      || trace_files "copied" "$_src_file" "$_dest_file"
+    ((_rc!=success))      || {
+                                is_in "$(basename "$_dest_file")" "${require_update_lock_files[@]}" &&
+                                update_lock_files=true
+                             }
     ((_rc!=success))      || (( ++summary_copied_count ))
     return "$_rc"
 }
@@ -734,6 +742,8 @@ function copy_shared_block()
     ((_rc!=success)) || execute cp "$_tmp_file" "$_dest_file"                                   || with_error _rc "$err_io_failure" "Failed to copy the temporary file '$_tmp_file' over '$_dest_file'"
     ((_rc!=success)) || {
                             trace_files "copied" "$_src_file" "$_dest_file"
+                            is_in "$(basename "$_dest_file")" "${require_update_lock_files[@]}" &&
+                            update_lock_files=true
                             (( ++summary_shared_copied_count ))
                         }
     rm -f "$_tmp_file"

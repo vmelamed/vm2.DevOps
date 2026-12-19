@@ -220,6 +220,7 @@
     - [update\_nuget\_sources\_with\_github\_vm2()](#update_nuget_sources_with_github_vm2)
     - [dotnet\_clean()](#dotnet_clean)
     - [dotnet\_restore()](#dotnet_restore)
+    - [refresh\_repo\_lock\_files()](#refresh_repo_lock_files)
     - [dotnet\_build()](#dotnet_build)
     - [dotnet\_pack()](#dotnet_pack)
     - [list\_solution\_projects()](#list_solution_projects)
@@ -230,7 +231,7 @@
     - [gh\_escape()](#gh_escape)
     - [args\_to\_github\_output()](#args_to_github_output)
   - [Summary](#summary)
-    - [Total Functions: 236](#total-functions-236)
+    - [Total Functions: 237](#total-functions-237)
     - [Usage Pattern](#usage-pattern)
     - [Key Design Principles](#key-design-principles)
 
@@ -1237,6 +1238,11 @@ Cleans a .NET project or solution using the common dotnet arguments.
 
 Restores a .NET project's dependencies (`--locked-mode`) using the common dotnet arguments.
 
+### refresh_repo_lock_files()
+
+Regenerates every `packages.lock.json` in a repository (`dotnet restore --force-evaluate` on each project), running from the
+repository's directory, so that its own `global.json` selects the SDK.
+
 ### dotnet_build()
 
 Builds a .NET project or solution (no restore) and captures build output information.
@@ -1284,7 +1290,7 @@ Outputs a `key=value` pair (kebab-case key) for each named variable to `$GITHUB_
 
 ## Summary
 
-### Total Functions: 236
+### Total Functions: 237
 
 | File                     | Functions |
 |--------------------------|----------:|
@@ -1311,7 +1317,7 @@ Outputs a `key=value` pair (kebab-case key) for each named variable to `$GITHUB_
 | _dotnet.args.sh          |         2 |
 | _dotnet.msbuild.sh       |         7 |
 | _dotnet.ver.sh           |         8 |
-| _dotnet.sh               |         7 |
+| _dotnet.sh               |         8 |
 | gh_core.sh               |         5 |
 
 Counts include internal (`__`-prefixed) helper functions that are not part of the public library surface but are still documented

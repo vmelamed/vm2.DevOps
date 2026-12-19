@@ -22,6 +22,7 @@ declare -x positive
 declare -x negative
 declare -x err_logic_error
 declare -x err_unexpected_error
+declare -x err_tool_error
 
 # vm2 core lib constants
 declare -x cross_ch
@@ -51,6 +52,7 @@ declare -x selectors_actions
 declare -x diff_only
 declare -x summary_file
 declare -x sot_path
+declare -x restore_lock_files
 
 # this script variables
 declare -x action_ignore
@@ -89,6 +91,8 @@ declare -xa config_source_files    # array of the paths of the SoT files
 declare -xa config_file_actions    # array of default action strings corresponding to the SoT files by index
 declare -xa config_is_toolchain
 
+declare -x update_lock_files
+
 declare -x diff_tool
 declare -x diff_command
 declare -x merge_tool
@@ -125,6 +129,7 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
     ! has_errors || ((++repo_errors))
     reset_errors
     rc=$success
+    update_lock_files=false
     target_root="${target_roots[targets_index]}"
     target_path="${target_paths[targets_index]}"
 
@@ -166,6 +171,11 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
                 "Any vm2 script that works on all vm2 repositories or uses the '--all-repositories' switch will ignore the '$repo_name' in their operations." \
                 "If it SHOULD be included, ensure that '$repo_name' is added to the 'vm2_repositories' list."
         press_any_key
+    fi
+
+    if $update_lock_files && $restore_lock_files; then
+        info "Updating the lock-files in repository '$target_root'"
+        refresh_repo_lock_files "$target_root"                                                  || with_error rc "$err_tool_error" "Failed to regenerate the lock files in '$target_root'."
     fi
 
 done # repositories loop
