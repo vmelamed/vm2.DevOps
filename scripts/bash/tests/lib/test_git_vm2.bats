@@ -17,6 +17,7 @@ bats_require_minimum_version 1.5.0
 load '../libs/bats-support/load'
 load '../libs/bats-assert/load'
 load '../helpers/setup'
+load '../helpers/clone_repo'
 
 # ShellCheck can't see that '../helpers/setup' transplants these into this file's scope at load
 # time. '-g' is required (see feedback_bats_declare_g_readonly memory for the root cause).
@@ -363,4 +364,76 @@ _make_local_repo() {
     assert_success
     assert_line --index 0 "$(dirname "$_repo_root")"
     assert_line --index 1 "$(dirname "$_repo_root")"
+}
+
+# --- classify_repo ----------------------------------------------------------------------------------
+
+_classify() {
+    local mode='' reason=''
+    classify_repo "$BATS_TEST_TMPDIR/clone" mode reason
+    echo "$mode"
+}
+
+@test "classify_repo: publish for a clean repository on main, identical to origin/main" {
+    _clone_repo
+    run _classify
+    assert_success
+    assert_output "publish"
+}
+
+@test "classify_repo: skip when there are uncommitted changes" {
+    _clone_repo
+    echo dirty >> "$BATS_TEST_TMPDIR/clone/file.txt"
+    run _classify
+    assert_output "skip"
+}
+
+@test "classify_repo: inplace when the current branch is not main" {
+    _clone_repo
+    git -C "$BATS_TEST_TMPDIR/clone" switch -q -c feature
+    run _classify
+    assert_output "inplace"
+}
+
+@test "classify_repo: inplace when main has a local commit that origin does not have" {
+    _clone_repo
+    echo two > "$BATS_TEST_TMPDIR/clone/other.txt"
+    git -C "$BATS_TEST_TMPDIR/clone" add -A && git -C "$BATS_TEST_TMPDIR/clone" commit -q -m local
+    run _classify
+    assert_output "inplace"
+}
+
+@test "classify_repo: inplace when there is no origin remote" {
+    _clone_repo
+    git -C "$BATS_TEST_TMPDIR/clone" remote remove origin
+    run _classify
+    assert_output "inplace"
+}
+
+@test "classify_repo: skip when there is an untracked file" {
+    _clone_repo
+    echo new > "$BATS_TEST_TMPDIR/clone/new.txt"
+    run _classify
+    assert_output "skip"
+}
+
+@test "classify_repo: inplace when origin/main has a commit that main does not have" {
+    _clone_repo
+    git -C "$BATS_TEST_TMPDIR/seed" commit -q --allow-empty -m remote
+    git -C "$BATS_TEST_TMPDIR/seed" push -q "$BATS_TEST_TMPDIR/origin.git" main
+    run _classify
+    assert_output "inplace"
+}
+
+@test "classify_repo: the reason names the current branch" {
+    _clone_repo
+    git -C "$BATS_TEST_TMPDIR/clone" switch -q -c feature
+    local mode='' reason=''
+    classify_repo "$BATS_TEST_TMPDIR/clone" mode reason
+    assert_equal "$reason" "on branch 'feature', not 'main'; edited in place, nothing committed"
+}
+
+@test "classify_repo: bug-exits with the wrong argument count" {
+    run classify_repo "$BATS_TEST_TMPDIR"
+    assert_failure "$err_invalid_arguments"
 }

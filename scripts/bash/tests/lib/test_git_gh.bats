@@ -14,6 +14,7 @@ bats_require_minimum_version 1.5.0
 load '../libs/bats-support/load'
 load '../libs/bats-assert/load'
 load '../helpers/setup'
+load '../helpers/clone_repo'
 
 # ShellCheck can't see that '../helpers/setup' transplants these into this file's scope at load
 # time. '-g' is required (see feedback_bats_declare_g_readonly memory for the root cause).
@@ -861,4 +862,73 @@ _run_get_repo_state_full() {
         assert_failure "$err_argument_value"
         assert_output --partial "Invalid secret name '$name':"
     done
+}
+
+# --- open_pull_request ----------------------------------------------------------------------------
+
+# A fake 'gh' that records its arguments, answers 'pr list' with $1, and 'pr create' with $2; an empty $2 makes it fail.
+_fake_gh_pr() {
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    cat > "$BATS_TEST_TMPDIR/bin/gh" <<FAKE
+#!/usr/bin/env bash
+printf '%s\n' "\$@" >> '$BATS_TEST_TMPDIR/gh.txt'
+case "\$2" in
+    list   ) echo '$1' ;;
+    create ) [[ -n '$2' ]] && echo '$2' || { echo 'no permission' >&2; exit 1; } ;;
+esac
+FAKE
+    chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+    PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+_open_pr() {
+    local url='unset' _rc=0
+    open_pull_request "$BATS_TEST_TMPDIR" deps/test "the title" "the body" url || _rc=$?
+    echo "url=$url"
+    return "$_rc"
+}
+
+@test "open_pull_request: creates the pull request with the title and the body, and returns its URL" {
+    _fake_gh_pr "" "https://github.com/o/r/pull/1"
+    run _open_pr
+    assert_success
+    assert_line "url=https://github.com/o/r/pull/1"
+    run cat "$BATS_TEST_TMPDIR/gh.txt"
+    assert_line "create"
+    assert_line "the title"
+    assert_line "the body"
+    refute_line "--reviewer"
+}
+
+@test "open_pull_request: returns the open pull request of the branch instead of creating another one" {
+    _fake_gh_pr "https://github.com/o/r/pull/7" "https://github.com/o/r/pull/8"
+    run _open_pr
+    assert_success
+    assert_line "url=https://github.com/o/r/pull/7"
+    run cat "$BATS_TEST_TMPDIR/gh.txt"
+    refute_line "create"
+}
+
+@test "open_pull_request: fails, and shows why, when 'gh' cannot create the pull request" {
+    _fake_gh_pr "" ""
+    run _open_pr
+    assert_failure "$err_tool_error"
+    assert_line --partial "no permission"
+    assert_line "url="
+}
+
+@test "open_pull_request: a dry run prints the command and creates nothing" {
+    _fake_gh_pr "" "https://github.com/o/r/pull/1"
+    set_dry_run
+    run _open_pr
+    assert_success
+    assert_output --partial "gh pr create --head deps/test"
+    assert_line "url="
+    run cat "$BATS_TEST_TMPDIR/gh.txt"
+    refute_line "create"
+}
+
+@test "open_pull_request: bug-exits with the wrong argument count" {
+    run open_pull_request "$BATS_TEST_TMPDIR" deps/test
+    assert_failure "$err_invalid_arguments"
 }

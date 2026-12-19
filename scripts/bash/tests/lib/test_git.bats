@@ -12,11 +12,13 @@ bats_require_minimum_version 1.5.0
 load '../libs/bats-support/load'
 load '../libs/bats-assert/load'
 load '../helpers/setup'
+load '../helpers/clone_repo'
 
 # ShellCheck can't see that '../helpers/setup' transplants these into this file's scope at load
 # time. '-g' is required (see feedback_bats_declare_g_readonly memory for the root cause).
 declare -gx lib_dir
 declare -gx failure
+declare -gx negative
 declare -gx err_invalid_arguments
 declare -gx err_invalid_nameref
 declare -gx err_argument_value
@@ -296,4 +298,90 @@ setup() {
 @test "ensure_fresh_git_state: bug-exits on an invalid branch name (via should_fetch_for_latest_stable_tag)" {
     run ensure_fresh_git_state "$_repo_root" "..bad..branch.."
     assert_failure "$err_argument_value"
+}
+
+# --- switch_or_create_branch ----------------------------------------------------------------------
+
+@test "switch_or_create_branch: creates the branch from the current HEAD" {
+    _clone_repo
+    local _head
+    _head=$(git -C "$BATS_TEST_TMPDIR/clone" rev-parse HEAD)
+    run switch_or_create_branch "$BATS_TEST_TMPDIR/clone" deps/test
+    assert_success
+    assert_equal "$(git -C "$BATS_TEST_TMPDIR/clone" branch --show-current)" "deps/test"
+    assert_equal "$(git -C "$BATS_TEST_TMPDIR/clone" rev-parse HEAD)" "$_head"
+}
+
+@test "switch_or_create_branch: reuses an existing local branch, with its commits" {
+    _clone_repo
+    git -C "$BATS_TEST_TMPDIR/clone" switch -q -c deps/test
+    git -C "$BATS_TEST_TMPDIR/clone" commit -q --allow-empty -m earlier
+    git -C "$BATS_TEST_TMPDIR/clone" switch -q main
+    run switch_or_create_branch "$BATS_TEST_TMPDIR/clone" deps/test
+    assert_success
+    assert_equal "$(git -C "$BATS_TEST_TMPDIR/clone" log -1 --format=%s)" "earlier"
+}
+
+@test "switch_or_create_branch: tracks an existing branch on origin" {
+    _clone_repo
+    git -C "$BATS_TEST_TMPDIR/clone" push -q origin main:deps/test
+    run switch_or_create_branch "$BATS_TEST_TMPDIR/clone" deps/test
+    assert_success
+    assert_equal "$(git -C "$BATS_TEST_TMPDIR/clone" rev-parse --abbrev-ref '@{upstream}')" "origin/deps/test"
+}
+
+@test "switch_or_create_branch: a dry run prints the command and stays on the current branch" {
+    _clone_repo
+    set_dry_run
+    run switch_or_create_branch "$BATS_TEST_TMPDIR/clone" deps/test
+    assert_success
+    assert_output --partial "switch -c deps/test"
+    assert_equal "$(git -C "$BATS_TEST_TMPDIR/clone" branch --show-current)" "main"
+}
+
+@test "switch_or_create_branch: bug-exits on an invalid branch name" {
+    run switch_or_create_branch "$BATS_TEST_TMPDIR" "..bad..name"
+    assert_failure "$err_invalid_branch_name"
+}
+
+# --- commit_paths ---------------------------------------------------------------------------------
+
+@test "commit_paths: commits the matching changed, new, and deleted files, and nothing else" {
+    _clone_repo
+    local _repo="$BATS_TEST_TMPDIR/clone"
+    mkdir "$_repo/src"
+    echo two >> "$_repo/file.txt"
+    echo lock > "$_repo/src/packages.lock.json"
+    echo other > "$_repo/other.txt"
+    run commit_paths "$_repo" "chore: test" file.txt "*packages.lock.json" no-such-file
+    assert_success
+    assert_equal "$(git -C "$_repo" log -1 --format=%s)" "chore: test"
+    assert_equal "$(git -C "$_repo" show --name-only --format= HEAD | sort)" "file.txt"$'\n'"src/packages.lock.json"
+    assert_equal "$(git -C "$_repo" status --porcelain)" "?? other.txt"
+    rm "$_repo/file.txt"
+    run commit_paths "$_repo" "chore: delete" file.txt
+    assert_success
+    assert_equal "$(git -C "$_repo" show --name-status --format= HEAD)" "D"$'\t'"file.txt"
+}
+
+@test "commit_paths: returns 'negative' and makes no commit when nothing changed" {
+    _clone_repo
+    run commit_paths "$BATS_TEST_TMPDIR/clone" "chore: test" file.txt
+    assert_failure "$negative"
+    assert_equal "$(git -C "$BATS_TEST_TMPDIR/clone" log -1 --format=%s)" "init"
+}
+
+@test "commit_paths: a dry run prints the command, stages nothing, and returns 'negative'" {
+    _clone_repo
+    echo two >> "$BATS_TEST_TMPDIR/clone/file.txt"
+    set_dry_run
+    run commit_paths "$BATS_TEST_TMPDIR/clone" "chore: test" file.txt
+    assert_failure "$negative"
+    assert_output --partial "add -A -- file.txt"
+    assert_equal "$(git -C "$BATS_TEST_TMPDIR/clone" status --porcelain)" " M file.txt"
+}
+
+@test "commit_paths: bug-exits with too few arguments" {
+    run commit_paths "$BATS_TEST_TMPDIR" "chore: test"
+    assert_failure "$err_invalid_arguments"
 }

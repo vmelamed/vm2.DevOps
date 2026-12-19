@@ -569,8 +569,8 @@ function get_gh_repo_property()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - repo: the full name of the repository (<repo owner>/<repo name>)" \
                                                                                                                                 "  - property: the name of a property to get"
-    [[ ! -v 1 ]] || is_gh_repo_full_name "$1"                                                   || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a full name (<repo owner>/<repo name>) of a GitHub repository (provided '${1-<missing>}')."
-    [[ ! -v 2 || "$2" =~ ^[a-z][a-z_.]*$ ]]                                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be the name of a property to get (provided '${2-<missing>}')."
+    [[ ! -v 1 ]] || is_gh_repo_full_name "$1"                                                   || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1 to be a full name (<repo owner>/<repo name>) of a GitHub repository (provided '${1-<missing>}')."
+    [[ ! -v 2 || "$2" =~ ^[a-z][a-z_.]*$ ]]                                                     || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 2 to be the name of a property to get (provided '${2-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _repo_full_name=$1
@@ -581,4 +581,61 @@ function get_gh_repo_property()
         gh api --paginate "repos/$_repo_full_name" -q ".$_property_name"                        || with_error _rc "$err_tool_error" "Failed to get the property '$_property_name' of the repository '$_repo_full_name' from GitHub."
 
     return "$_rc"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Opens a pull request for a branch, or finds the one already open for it. The branch must already be pushed.
+#   No review is requested.
+#
+# @arg $1 string Path to the repository's working tree.
+# @arg $2 string The branch (already pushed to 'origin').
+# @arg $3 string The title of the pull request.
+# @arg $4 string The body of the pull request (Markdown).
+# @arg $5 nameref Receives the PR's URL on success; left empty on failure, and in a dry run that would create one.
+#
+# @exitcode success=0: a PR is open for the branch (found or created).
+# @exitcode err_tool_error: 'gh' failed to find or create one.
+#
+# @example
+#   open_pull_request "$repo" "$branch" "chore: sync the shared files" "Created by '$script_name'." url
+#-----------------------------------------------------------------------------------------------
+function open_pull_request()
+{
+    (( $# == 5 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 5 arguments (provided $#):" \
+                                                                                                                                "  - the repository path" \
+                                                                                                                                "  - the branch" \
+                                                                                                                                "  - the title" \
+                                                                                                                                "  - the body" \
+                                                                                                                                "  - the URL output."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1 to be a valid repository path (provided '${1-<missing>}')."
+    [[ ! -v 2 || -n $2 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 2, the branch name, to be non-empty."
+    [[ ! -v 3 || -n $3 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 3, the title, to be non-empty."
+    [[ ! -v 4 || -n $4 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 4, the body, to be non-empty."
+    [[ ! -v 5 ]] || is_mutable "$5"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 5 to name a writable variable for the URL of the pull request (provided '${5-<missing>}')."
+                                                                                                exit_if_has_bugs
+
+    local _repo=$1
+    local _branch=$2
+    local _title=$3
+    local _body=$4
+    local -n __url_ref=$5
+    __url_ref=''
+
+    __url_ref=$(cd "$_repo" && execute_with_retry --query --classify gh_failure \
+                                    gh pr list \
+                                        --head "$_branch" \
+                                        --state open \
+                                        --json url \
+                                        --jq '.[0].url // empty' 2>/dev/null)                   || true
+    [[ -n $__url_ref ]] && return "$success"
+
+    # stderr is not suppressed: it carries the dry-run line, or the reason why 'gh' failed
+    __url_ref=$(cd "$_repo" &&
+                execute_with_retry --classify gh_failure \
+                        gh pr create --head "$_branch" \
+                            --title "$_title" \
+                            --body "$_body")                                                    || true
+    is_dry_run && return "$success" # the PR was only printed: there is no URL to report
+    [[ -n $__url_ref ]]                                                                         || return "$err_tool_error"
+    return "$success"
 }

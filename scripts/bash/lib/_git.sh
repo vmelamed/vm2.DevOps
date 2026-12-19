@@ -191,7 +191,7 @@ function is_valid_branch_name()
 function is_inside_work_tree()
 {
     (( $# == 0 || $# == 1 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 0 or 1 arguments (provided $#): path to a directory."
-    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires optional argument 1 to be an existing directory (provided '${1-<missing>}')."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory"     "${FUNCNAME[0]}() requires optional argument 1 to be an existing directory (provided '${1-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _path="${1:-$initial_cwd}"
@@ -221,8 +221,8 @@ function root_working_tree()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - a directory inside a Git working tree" \
                                                                                                                                 "  - the name of the variable to store the absolute path of the root of the Git working tree containing the found directory"
-    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the root of the Git working tree (provided '${2-<missing>}')."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory"     "${FUNCNAME[0]}() requires argument 1 to be an existing directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the root of the Git working tree (provided '${2-<missing>}')."
                                                                                                 exit_if_has_bugs # gate here: $2 must be validated before creating a nameref from it below
 
     local _path=$1
@@ -264,8 +264,8 @@ function should_fetch_for_latest_stable_tag()
     (( $# <= 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at most 2 arguments (provided $#):" \
                                                                                                                                 "  - path to an existing directory (Git repository) (optional if the remaining parameters are not provided, default: current working directory)" \
                                                                                                                                 "  - the branch name to compare against (optional, default: main)"
-    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires optional argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_branch_name "$2"                                                         || bug "$err_argument_value" "${FUNCNAME[0]}() requires optional argument 2 to be a valid Git branch name (provided '${2-<missing>}')."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory"     "${FUNCNAME[0]}() requires optional argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_branch_name "$2"                                                         || bug "$err_argument_value"    "${FUNCNAME[0]}() requires optional argument 2 to be a valid Git branch name (provided '${2-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _dir=${1:-$initial_cwd}
@@ -374,9 +374,9 @@ function get_latest_stable_tag_hash()
                                                                                                                                 "  - a directory" \
                                                                                                                                 "  - flag whether to fetch the latest changes in main from remote" \
                                                                                                                                 "  - the name of a variable to receive the hash at the tag of the latest stable release"
-    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
-    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the hash of the tag of the latest stable release (provided '${3-<missing>}')."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory"     "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the hash of the tag of the latest stable release (provided '${3-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _dir=$1
@@ -434,8 +434,8 @@ function verify_after_latest_stable_tag()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - a directory" \
                                                                                                                                 "  - flag whether to fetch the latest changes in main from remote"
-    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory"     "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _latest_stable_hash
@@ -479,8 +479,8 @@ function verify_on_or_after_latest_stable_tag()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - a directory" \
                                                                                                                                 "  - flag whether to fetch the latest changes in main from remote"
-    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory" "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory"     "${FUNCNAME[0]}() requires argument 1 to be an existing Git repository directory (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_boolean "$2"                                                             || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 2, the fetch flag, to be 'true' or 'false' (provided '${2-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local -i _rc=$success
@@ -498,4 +498,84 @@ function verify_on_or_after_latest_stable_tag()
                                                                                                             with_error _rc "$err_tool_error" "Failed to query Git if the merge base is an ancestor."
                                                                                                     }
     return "$_rc"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Switches a repository to a branch: to the existing local one, else to the existing one on 'origin' (as a
+#   tracking branch), else to a new one created from the current HEAD. Reusing an existing branch, rather than recreating
+#   it, avoids a later non-fast-forward push.
+#
+# @arg $1 string Path to the repository's working tree.
+# @arg $2 string Name of the branch.
+#
+# @exitcode success=0: the branch is checked out (new, or an existing local/remote one).
+# @exitcode err_tool_error: git failed.
+#
+# @example
+#   switch_or_create_branch "$repo" "deps/update-packages-$(date +%Y-%m-%d-%H-%M-%S)"
+#-----------------------------------------------------------------------------------------------
+function switch_or_create_branch()
+{
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the repository path" \
+                                                                                                                                "  - the branch name"
+    [[ ! -v 1 || -d "$1" ]]                                                                     || bug "$err_not_directory"     "${FUNCNAME[0]}() requires argument 1 to be a valid repository path (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_branch_name "$2"                                                         || bug "$err_invalid_branch_name" "${FUNCNAME[0]}() requires argument 2 to be a valid branch name (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
+
+    if git -C "$1" show-ref --verify --quiet "$git_heads_ns$2"; then
+        execute --quiet git -C "$1" switch "$2"                                                 || return "$err_tool_error"
+        trace "Switched to the existing local branch '$2' in '$1'."
+        return "$success"
+    fi
+
+    if git -C "$1" show-ref --verify --quiet "${git_remotes_ns}origin/$2"; then
+        execute --quiet git -C "$1" switch -c "$2" --track "origin/$2"                          || return "$err_tool_error"
+        trace "Checked out the existing remote branch '$2' in '$1'."
+        return "$success"
+    fi
+
+    execute --quiet git -C "$1" switch -c "$2"                                                  || return "$err_tool_error"
+
+    trace "Created and switched to branch '$2' in '$1'."
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Commits the given paths on the current branch of a repository. A path pattern is staged only when it matches
+#   something that changed (modified, deleted, or new), so a pattern such as '*packages.lock.json' is harmless when no
+#   lock file changed. In a dry run nothing is staged, so the result is 'nothing had changed'.
+#
+# @arg $1 string Path to the repository's working tree.
+# @arg $2 string Commit message.
+# @arg $3..$@ string Paths or patterns to commit, relative to the repository root.
+#
+# @exitcode success=0: a new commit was made.
+# @exitcode negative=1: nothing had changed; no commit was made. The caller MUST NOT push or open a PR in this case.
+# @exitcode err_tool_error: git failed.
+#
+# @example
+#   commit_paths "$repo" 'chore: update the lock files' '*packages.lock.json'
+#-----------------------------------------------------------------------------------------------
+function commit_paths()
+{
+    (( $# >= 3 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 3 arguments (provided $#):" \
+                                                                                                                                "  - the repository path" \
+                                                                                                                                "  - the commit message" \
+                                                                                                                                "  - the paths or patterns to commit"
+    [[ ! -v 1 || -d $1 ]]                                                                       || bug "$err_not_directory"     "${FUNCNAME[0]}() requires argument 1, the repository path, to be an existing directory (provided '${1-<missing>}')."
+    [[ ! -v 2 || -n $2 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 2, the commit message, to be non-empty."
+                                                                                                exit_if_has_bugs
+
+    local _repo=$1
+    local _message=$2
+    local _pathspec
+
+    shift 2
+    for _pathspec in "$@"; do
+        if [[ -n $(git -C "$_repo" ls-files --modified --deleted --others --exclude-standard -- "$_pathspec") ]]; then
+            execute git -C "$_repo" add -A -- "$_pathspec"                                      || return "$err_tool_error"
+        fi
+    done
+    git -C "$_repo" diff --cached --quiet && return "$negative"
+    execute git -C "$_repo" commit --quiet -m "$_message"                                       || return "$err_tool_error"
 }
