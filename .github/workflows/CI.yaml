@@ -37,7 +37,7 @@ env:
   CHECK_JSONSCHEMA_VERSION: 0.38.0
   ACTIONLINT_VERSION: 1.7.12
   GIT_CLIFF_VERSION: 2.12.0
-  
+
 jobs:
   commits:
     name: Validate commits
@@ -144,8 +144,8 @@ jobs:
         env:
           SUITE: ${{ matrix.suite }}
         # no terminal input: a test that prompts must fail, not wait
-        run: bats --print-output-on-failure --timing "scripts/bash/tests/$SUITE" < /dev/null
-
+        run: bats --jobs "$(nproc)" --print-output-on-failure --timing "scripts/bash/tests/$SUITE" < /dev/null
+        
   postrun-ci:
     # The gate: the only check that the branch ruleset requires. setup-repo.sh finds the job by its key and registers its
     # name.
