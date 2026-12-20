@@ -163,7 +163,7 @@ each runner gets exactly the SDK that the repository pins.
 - Solutions: **`.slnx` format** (Visual Studio 2022+ and Visual Studio Code)
 - `global.json` for SDK version control
 - `Directory.Build.props` for shared build settings, including:
-  - TFM (target framework moniker)
+  - TFM (target framework moniker, e.g. net11.0)
   - compile, test and packaging options
   - artifacts layout
   - common packages, usings, frameworks and tools
@@ -206,8 +206,9 @@ each runner gets exactly the SDK that the repository pins.
 - **Edit shared files at their canonical source, never in a consumer repo.** Files synced by `diff-shared.sh` (mapped in
   `diff-shared.config.json`) are sourced from `vm2.Templates` (the `AddNewPackage` content). Edit the canonical copy
   first, then propagate with `diff-shared.sh`. See vm2.Templates/templates/AddNewPackage/content/diff-shared.config.json for
-  default configuration details. The configuration can be overridden in the other repos in a `diff-shared.custom.json` file with
-  exception of the three toolchain files: they are handled separately.
+  default configuration details. The configuration can be overridden in the other repos in a `diff-shared.custom.json` file.
+  For the three toolchain files (`global.json`, `Directory.Build.props`, and `Directory.Packages.props`), any action applies
+  only when the repository's .NET channel and SDK versions match the source of truth.
 
 ## Build
 
@@ -247,12 +248,17 @@ each runner gets exactly the SDK that the repository pins.
 
 ### Dependency Management
 
-- **Use `Directory.Build.props` and `Directory.Packages.props`** for shared build configuration and centralized package
-  version management; `*.csproj` files reference packages without versions
+- **We fully embrace [Central Package Management (CPM)](https://learn.microsoft.com/nuget/consume-packages/central-package-management).**
+  Every package version is defined in one place, `Directory.Packages.props`; the `*.csproj` files and `Directory.Build.props`
+  reference packages **without versions**
 - **Restore with `dotnet restore --use-lock-file`** to pin exact versions; commit `packages.lock.json` for predictable builds
 - **Build with `dotnet restore --use-lock-file ... && dotnet build --no-restore ...`**
-- When dependencies change: update `Directory.Packages.props`, **AND** then run `dotnet restore --force-evaluate`, commit both
-  files
+- **Refresh the lock files after every change to a toolchain file**: run `dotnet restore --force-evaluate` in the repository
+  and commit the regenerated `packages.lock.json` files together with the change. Otherwise CI's locked-mode restore may fail
+  with `NU1004`. This applies to people and scripts alike, and all three files affect the resolved packages:
+  - `Directory.Packages.props`: the package versions, both in the shared block and in the repository's own section
+  - `Directory.Build.props`: the packages common to all projects (e.g. `MinVer`) and the target framework
+  - `global.json`: the SDK version, which determines the versions of the implicit packages (e.g. `Microsoft.NET.ILLink.Tasks`)
 - Dependabot watches `Directory.Packages.props`; after merging a Dependabot PR, run `dotnet restore --force-evaluate` (also done
   by `RefreshLockFiles.yaml` and `AutoMerge.yaml`)
 
