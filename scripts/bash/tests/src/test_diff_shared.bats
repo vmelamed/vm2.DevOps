@@ -49,6 +49,7 @@ STUB
     cat > "$_tmp/bin/fake-merge" <<STUB
 #!/bin/bash
 [[ ! -e '$_tmp/do-merge' ]] || cp "\$1" "\$2"
+[[ ! -e '$_tmp/fail-merge' ]]
 STUB
     chmod +x "$_tmp/bin/"*
 
@@ -211,6 +212,27 @@ SoT a.txt"
     assert_success
     _assert_result a.txt "not merged"
     _assert_count "Failed Files" 0
+}
+
+@test "diff-shared: a merge tool that fails is an error, not 'merged' and not 'not merged', and nothing is committed" {
+    # regression (Copilot): the exit status of the tool was ignored, so a partial merge was committed and pushed
+    _config a.txt:merge
+    _target vm2.A 10.0.404 a.txt
+    _target vm2.B 10.0.404 a.txt
+    touch "$_tmp/fail-merge"
+    _run --quiet vm2.A                          # fails without changing the file
+    assert_failure
+    assert_output --partial "failed."
+    _assert_result a.txt "merge failed"
+    _assert_not_pushed vm2.A
+
+    touch "$_tmp/do-merge"
+    _run --quiet vm2.B                          # fails after it has changed the file
+    assert_failure
+    _assert_result a.txt "merge failed"
+    _assert_not_pushed vm2.B
+    run git -C "$_vm2/vm2.B" status --porcelain
+    assert_output " M a.txt"
 }
 
 @test "diff-shared: reports the result of every action that merges" {
@@ -529,6 +551,34 @@ new.txt"
     done
     assert_equal "$(cat "$_vm2/vm2.A/a.txt")" "mine"
     [[ -n $(_pushed_branch vm2.D) ]]
+}
+
+@test "diff-shared: skips a repository with a detached HEAD, and handles the others" {
+    # regression (Copilot): the empty branch name was a bug that ended the whole run
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    _target vm2.B 10.0.404 a.txt
+    git -C "$_vm2/vm2.A" switch --quiet --detach
+    _run --quiet vm2.A vm2.B
+    assert_success
+    assert_output --partial "HEAD is detached"
+    _assert_not_pushed vm2.A
+    run git -C "$_vm2/vm2.A" status --porcelain
+    assert_output ""
+    run _branch vm2.B
+    assert_output --partial "diff-shared/"
+}
+
+@test "diff-shared: --in-place edits a repository with a detached HEAD" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    git -C "$_vm2/vm2.A" switch --quiet --detach
+    _run --quiet --in-place vm2.A
+    assert_success
+    _assert_result a.txt copied
+    _assert_not_pushed vm2.A
+    run _branch vm2.A
+    assert_output ""
 }
 
 @test "diff-shared: changes nothing if the user does not want to continue without the skipped repositories" {

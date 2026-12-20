@@ -788,6 +788,10 @@ what is already up to date); a dry run reports the intended changes of one parti
 - **Read-only commands MUST NOT go through `execute`.** In a dry run `execute` runs nothing and returns success, so a
   query behind it always "succeeds": `if execute dotnet tool list …` concludes the tool is installed, and the dry run
   never reports the install a real run would do. Run queries (`dotnet tool list`, `git show-ref`, `gh pr list`) directly.
+- **A `git fetch` that only refreshes remote-tracking refs counts as a query: run it directly.** It updates Git's local
+  cache of the remote (`origin/*`, `FETCH_HEAD`, new tags), but no file, local branch, or commit. Behind `execute`, the dry run
+  would compare with a stale `origin/main` and misreport what a real run would do. A fetch that changes anything else
+  (e.g. `--force`, or a refspec that writes to a local branch) is a side effect.
 - **The dry-run line goes to `stderr`,** so a caller capturing `stdout` (`x=$(execute …)`, `execute … > file`) never
   receives it as data. In a dry run the capture is empty; code that depends on it is an `is_dry_run` case (below).
 - **To hide a command's noise, use `execute --quiet`**: it discards the command's `stdout` and `stderr` unless verbose
