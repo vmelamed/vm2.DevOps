@@ -553,7 +553,7 @@ Development-time scripts not used in CI:
 
 | Script                      | Purpose                                                                             |
 | :-------------------------- | :---------------------------------------------------------------------------------- |
-| `diff-shared.sh`            | Diff common files across vm2 repos                                                  |
+| `diff-shared.sh`            | Sync the shared files across vm2 repos: new branch, commit, push, optional PR       |
 | `move-commits-to-branch.sh` | Move commits from one branch to another                                             |
 | `rename-branch.sh`          | Rename a branch locally and in the remote origin                                    |
 | `setup-repo.sh`             | Bootstrap and configure a new GitHub repo                                           |

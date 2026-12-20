@@ -145,7 +145,7 @@ if $include_sot_repo; then
             --vm2-repos "$vm2_repos"
             --current-branch
             --file "$dpp_file_name"
-            --no-restore
+            --files-only
             "${fan_out_names[@]}"
             --summary-file "$summary_file"
             --quiet

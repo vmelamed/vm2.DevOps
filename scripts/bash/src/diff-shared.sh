@@ -23,6 +23,7 @@ declare -x negative
 declare -x err_logic_error
 declare -x err_unexpected_error
 declare -x err_tool_error
+declare -x err_not_directory
 
 # vm2 core lib constants
 declare -x cross_ch
@@ -32,6 +33,7 @@ declare -x not_eq_ch
 
 declare -x vm2_sot_repo_name
 declare -x vm2_repositories
+declare -x default_default_branch
 
 # vm2 core lib variables
 declare -x noise_sink
@@ -39,6 +41,7 @@ declare -x noise_sink
 # this script's components
 source "$script_dir/diff-shared.configuration.sh"
 source "$script_dir/diff-shared.functions.sh"
+source "$script_dir/diff-shared.publish.sh"
 source "$script_dir/diff-shared.args.sh"
 source "$script_dir/diff-shared.usage.sh"
 source "$script_dir/diff-shared.summary.sh"
@@ -52,7 +55,7 @@ declare -x selectors_actions
 declare -x diff_only
 declare -x summary_file
 declare -x sot_path
-declare -x restore_lock_files
+declare -x files_only
 
 # this script variables
 declare -x action_ignore
@@ -72,8 +75,20 @@ declare -x summary_ignore_count
 declare -x summary_skipped_count
 declare -x summary_shared_skipped_count
 
+declare -xi summary_copied_count
+declare -xi summary_merged_count
+declare -xi summary_shared_copied_count
+
 declare -x target_roots
 declare -x target_paths
+
+# what may be done in each target repository, and then what was done: correspond to target_roots by index
+declare -xa target_modes=()
+declare -xa target_statuses=()
+
+declare -x mode_publish
+declare -x mode_inplace
+declare -x mode_skip
 
 # this is the data model of the script. Bash does not have complex data structures, so we use parallel arrays to store the
 # source files, target files and actions. The index of the arrays corresponds to the same file pair and action. For example,
@@ -119,10 +134,40 @@ configure "$sot_path"                                                           
                                                                                                 exit_if_has_errors
 trace "Configured from SoT '$sot_path'."
 
+# check all repositories before changing any of them
+declare mode
+declare target_status
+declare -i skip_count=0
+
+info "Checking the target repositories..."
+for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ )); do
+    plan_target "${target_roots[targets_index]}" mode target_status
+    target_modes+=("$mode")
+    target_statuses+=("$target_status")
+    if [[ $mode == "$mode_skip" ]]; then
+        warning "'${target_paths[targets_index]}' will be skipped: $target_status."
+        ((++skip_count))
+    else
+        info "'${target_paths[targets_index]}': $target_status."
+    fi
+done
+
+if ((skip_count == ${#target_roots[@]})); then
+    warning "No repositories left to work on."
+elif ((skip_count > 0)) && ! confirm "Do you want to continue with the rest of the repositories?" "y"; then
+    info "Nothing was changed."
+    exit "$success"
+fi
+
 declare copy_toolchain_files
 declare -i rc=$success
 declare -i repo_errors=0
 declare -i file_errors=0
+declare -i prior_file_errors
+declare -i prior_changes
+declare start_branch
+declare commit_changes
+declare target_changes
 
 # iterate through the target repositories
 for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ )); do
@@ -132,8 +177,17 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
     update_lock_files=false
     target_root="${target_roots[targets_index]}"
     target_path="${target_paths[targets_index]}"
+    mode="${target_modes[targets_index]}"
+    prior_file_errors=$file_errors
+    prior_changes=$((summary_copied_count + summary_merged_count + summary_shared_copied_count))
+    start_branch=''
 
-    validate_repo_versions "$target_root" copy_toolchain_files                                  || rc=$?
+                        [[ $mode != "$mode_skip" ]] || continue
+                        [[ $mode != "$mode_publish" ]] || prepare_target "$target_root" start_branch \
+                                                                                                || rc=$?
+    # the directory may exist only in the branch that the repository was on
+    ((rc!=success)) || [[ -d $target_path ]]                                                    || with_error rc "$err_not_directory" "The directory '$target_path' does not exist."
+    ((rc!=success)) || validate_repo_versions "$target_root" copy_toolchain_files               || rc=$?
 
     # Re/load tools and model from the global configuration
                        diff_tool=$config_diff_tool
@@ -149,6 +203,8 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
     ((rc!=success)) || parameterize
     ((rc==success)) || {
                             warning "Skipping repository in '$target_root'."
+                            target_statuses[targets_index]="skipped because of errors"
+                            return_to_branch "$target_root" "$start_branch"                     || true     # already reported
                             continue
                        }
 
@@ -173,14 +229,32 @@ for (( targets_index=0; targets_index < ${#target_roots[@]}; targets_index++ ));
         press_any_key
     fi
 
-    if $update_lock_files && $restore_lock_files; then
+    if $update_lock_files && ! $files_only; then
         info "Updating the lock-files in repository '$target_root'"
         refresh_repo_lock_files "$target_root"                                                  || with_error rc "$err_tool_error" "Failed to regenerate the lock files in '$target_root'."
     fi
 
+    [[ $mode == "$mode_publish" ]] || continue
+
+    # the repository was clean, so whatever Git reports now is from this run. A dry run changes no file: there only the counters
+    # know that something would have changed
+    target_changes=$(git -C "$target_root" status --porcelain)
+    ! is_dry_run || target_changes=$((summary_copied_count + summary_merged_count + summary_shared_copied_count - prior_changes))
+    if [[ -z $target_changes || $target_changes == 0 ]]; then
+        target_statuses[targets_index]="up to date"
+        return_to_branch "$target_root" "$start_branch"                                         || target_statuses[targets_index]+=", but is still on '$default_default_branch'"
+        continue
+    fi
+
+    commit_changes=true
+    ! has_errors && ((file_errors == prior_file_errors))                                        || commit_changes=false
+    publish_target "$target_root" "$commit_changes" target_status                               || true     # already reported
+    target_statuses[targets_index]=$target_status
+
 done # repositories loop
 ! has_errors || ((++repo_errors))
 
+$diff_only || $files_only || add_summary_targets    # without the Git operations every row would say the same
 summarize
 
 ((repo_errors==0 && file_errors==0)) || exit "$failure"

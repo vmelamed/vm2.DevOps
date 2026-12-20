@@ -32,6 +32,11 @@ for repositories that contain a dotnet template project.
 The root directories of all vm2 repositories are expected under the same parent directory, specified either by the environment
 variable \$VM2_REPOS or the --vm2-repos option.
 
+Every target repository must be clean. The script switches it to an up-to-date 'main', and if any file changes, commits the
+changes to a new branch 'diff-shared/<yyyy-mm-dd-hh-mm-ss>', pushes it, and leaves the repository there for a review. If nothing
+changes, the repository returns to the branch it was on. The repositories that cannot be handled this way (e.g. because of
+uncommitted changes) are listed before anything is changed, and are skipped.
+
 Arguments:
   <repo-directory>              The target repository for the operation. Can be:
                                 1) omitted — the current working directory is used
@@ -61,7 +66,8 @@ Options:
   -facs, --file-ask-to-copy-shared <pattern>
                                 Same as --file but overrides the action to 'ask to copy shared'.
   -sf, --summary-file <file>    Write the run summary to <file> in Markdown format. If not specified, a temporary file is
-                                created, displayed at the end, and then deleted.
+                                created, displayed at the end, and then deleted. Keep <file> out of the target repositories:
+                                there it is an uncommitted change.
 
 Switches:
   -all, --all-repos, --all-repositories
@@ -72,8 +78,12 @@ Switches:
   -cb, --current-branch         This script requires both vm2.DevOps and SoT repositories to be on their respective 'main'
                                 branches. This option relaxes the requirement to allow their respective current branches.
                                 USE WITH CAUTION! Something may break (vm2.DevOps) or invalid text may get copied to the target.
-  --no-restore                  Do not regenerate the lock files when 'Directory.Build.props' or 'Directory.Packages.props'
-                                changes. Intended for scripts that regenerate them later themselves, e.g. update-packages.sh.
+  -ip, --in-place               In the repositories that are not on 'main', edit the files in the current branch and commit
+                                nothing, even if there are uncommitted changes. The repositories on 'main' are handled as usual.
+  -pr, --create-pr              Open a pull request for every pushed branch. No review is requested.
+  --files-only                  Only copy or merge the files, in the current branch of every repository: no Git operations, and
+                                the lock files are not regenerated. Intended for scripts that do the rest themselves, e.g.
+                                update-packages.sh.
 
 Environment Variables:
   VM2_REPOS                     The directory where all vm2 repositories are cloned into.
@@ -90,6 +100,8 @@ Examples:
   diff-shared.sh vm2.Ulid vm2.SemVer
                                 The script will process both targets one after the other
   diff-shared.sh --all-repos    The script will process all known vm2 target repositories one after the other
+  diff-shared.sh --all-repos --create-pr
+                                The same, and the script will open a pull request in every repository that changes
   diff-shared.sh --file Directory.Build.props
                                 The script will only process the file Directory.Build.props, the action is determined by the
                                 configuration
