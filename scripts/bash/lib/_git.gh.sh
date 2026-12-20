@@ -57,25 +57,22 @@ declare -xr github_url_regex="^([${l_letters_set}][${l_letters_set}${digits_set}
 # @description GitHub Actions runners
 #-----------------------------------------------------------------------------------------------
 declare -xra gh_runners_os_in_use=(
-    "ubuntu-latest"
-    "ubuntu-26.04"
-    "ubuntu-24.04"
-    "ubuntu-22.04"
-    "windows-latest"
-    "windows-2025"
-    "windows-2022"
-    "macos-latest"
-    "macos-26"
-    "macos-15"
-    "macos-14"
+    'ubuntu-latest'
+    'ubuntu-26.04'
+    'ubuntu-24.04'
+    'ubuntu-22.04'
+    'windows-latest'
+    'windows-2025'
+    'windows-2022'
+    'macos-latest'
+    'macos-26'
+    'macos-15'
+    'macos-14'
 )
 
 declare -x gh_runners_os_in_use_str
 gh_runners_os_in_use_str=$(IFS=,; echo "${gh_runners_os_in_use[*]}")
 readonly gh_runners_os_in_use_str
-
-# declare -xr gh_runners_os_in_use_rex=$(IFS='|'; echo "${gh_runners_os_in_use[*]}")
-
 
 declare -xr default_repo_owner="vmelamed"
 declare -xr default_default_branch="main"
@@ -84,18 +81,14 @@ declare -xr default_default_branch="main"
 # @description GitHub repository visibilities
 #-----------------------------------------------------------------------------------------------
 declare -xra repo_visibilities=(
-    "public"
-    # "internal" # only for organizations
-    "private"
+    'public'
+    # 'internal' # only for organizations
+    'private'
 )
 
 declare -x repo_visibilities_str
 repo_visibilities_str=$(IFS=,; echo "${repo_visibilities[*]}")
 readonly repo_visibilities_str
-
-# declare -x repo_visibilities_rex=$(IFS='|'; echo "${repo_visibilities[*]}")
-# repo_visibilities_rex=$(IFS='|'; echo "${repo_visibilities[*]}")
-# readonly repo_visibilities_rex
 
 declare -xr default_visibility="public"
 
@@ -103,33 +96,27 @@ declare -xr default_visibility="public"
 # @description GitHub Actions applications that use variables (`vars`)
 #-----------------------------------------------------------------------------------------------
 declare -xra gh_apps_with_vars=(
-    "actions"
-    "agents"
+    'actions'
+    'agents'
 )
 
 declare -x gh_apps_with_vars_str
 gh_apps_with_vars_str=$(IFS=,; echo "${gh_apps_with_vars[*]}")
 readonly gh_apps_with_vars_str
 
-# declare -xr gh_apps_with_vars_rex=$(IFS='|'; echo "${gh_apps_with_vars[*]}")
-
 #-----------------------------------------------------------------------------------------------
 # @description GitHub Actions applications that use secrets (`secrets`)
 #-----------------------------------------------------------------------------------------------
 declare -xra gh_apps_with_secrets=(
-    "actions"
-    "dependabot"
-    "codespaces"
-    # "agents"
+    'actions'
+    'dependabot'
+    'codespaces'
+    # 'agents'
 )
 
 declare -x gh_apps_with_secrets_str
 gh_apps_with_secrets_str=$(IFS=,; echo "${gh_apps_with_secrets[*]}")
 readonly gh_apps_with_secrets_str
-
-# declare -x gh_apps_with_secrets_rex
-# gh_apps_with_secrets_rex=$(IFS='|'; echo "${gh_apps_with_secrets[*]}")
-# readonly gh_apps_with_secrets_rex
 
 # vm2 core lib variables
 declare -x noise_sink

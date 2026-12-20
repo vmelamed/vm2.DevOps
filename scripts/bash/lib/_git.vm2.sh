@@ -605,6 +605,15 @@ function get_vm2_sot_path()
     return "$_rc"
 }
 
+declare -xra repo_change_modes=(
+    'skip'
+    'inplace'
+    'publish'
+)
+declare -x repo_change_modes_str
+repo_change_modes_str=$(IFS=,; echo "${repo_change_modes[*]}")
+readonly repo_change_modes_str
+
 #-----------------------------------------------------------------------------------------------
 # @description Decides how a repository may be changed:
 #   - 'publish': on '$default_default_branch', clean, and identical to its 'origin' counterpart after a fetch, so a branch

@@ -63,21 +63,21 @@ declare -xra vm2_repositories=(
 #    - [vm2.Templates/changelog/cliff.release-header.toml](../vm2.Templates/changelog/cliff.release-header.toml)
 #-----------------------------------------------------------------------------------------------
 declare -xra allowed_commit_types=(
-    "feat"              # minor  New feature
-    "fix"               # patch  Bug fix
-    "perf"              # patch  Performance improvement
-    "security"          # patch  Security fix/hardening
-    "doc"               # patch  Documentation change. SHOULD not force client rebuild
-    "docs"              # patch  Documentation change. SHOULD not force client rebuild
-    "deps"              # patch  Dependency updates
-    "revert"            # patch  Revert previous commit
-    "remove"            # patch  Remove code or files
-    "refactor"          # patch  Code refactoring that does not change functionality, API, etc. MUST not force client rebuild
-    "style"             # n/a    Code style changes (formatting, linting, etc.) MUST not force client rebuild
-    "test"              # n/a    Adding or updating tests
-    "tests"             # n/a    Adding or updating tests
-    "ci"                # n/a    Continuous integration configuration changes that do not force client rebuild
-    "chore"             # n/a    Miscellaneous tasks or maintenance that do not force client rebuild
+    'feat'              # minor  New feature
+    'fix'               # patch  Bug fix
+    'perf'              # patch  Performance improvement
+    'security'          # patch  Security fix/hardening
+    'doc'               # patch  Documentation change. SHOULD not force client rebuild
+    'docs'              # patch  Documentation change. SHOULD not force client rebuild
+    'deps'              # patch  Dependency updates
+    'revert'            # patch  Revert previous commit
+    'remove'            # patch  Remove code or files
+    'refactor'          # patch  Code refactoring that does not change functionality, API, etc. MUST not force client rebuild
+    'style'             # n/a    Code style changes (formatting, linting, etc.) MUST not force client rebuild
+    'test'              # n/a    Adding or updating tests
+    'tests'             # n/a    Adding or updating tests
+    'ci'                # n/a    Continuous integration configuration changes that do not force client rebuild
+    'chore'             # n/a    Miscellaneous tasks or maintenance that do not force client rebuild
 )
 declare -x allowed_commit_types_str
 allowed_commit_types_str=$(IFS=,; echo "${allowed_commit_types[*]}")
@@ -130,15 +130,11 @@ declare -xr vm2_sot_repo_name="vm2.Templates"
 #    templates for building vm2 projects - sources of truth templates and configuration files.
 #-----------------------------------------------------------------------------------------------
 declare -xra sources_of_truth=(
-    "AddNewPackage"
+    'AddNewPackage'
 )
 declare -x sources_of_truth_str
 sources_of_truth_str=$(IFS=,; echo "${sources_of_truth[*]}")
 readonly sources_of_truth_str
-
-declare -x sources_of_truth_rex
-sources_of_truth_rex=$(IFS='|'; echo "${sources_of_truth[*]}")
-readonly sources_of_truth_rex
 
 #-----------------------------------------------------------------------------------------------
 # @description Specifies the default SOT directory to use as a source for comparison and
