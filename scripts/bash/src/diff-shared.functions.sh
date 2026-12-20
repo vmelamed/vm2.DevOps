@@ -129,7 +129,6 @@ declare -x file_actions         # array of default action strings corresponding 
 #
 # @exitcode success=0: the target repository directory is resolved and in a valid state
 # @exitcode err_not_directory=17: the target repository directory does not exist or is not a valid git repository with CI configured
-# @exitcode err_logic_error: the target repository is a git repository but is not in a clean working-tree state
 # @exitcode err_tool_error: 'git branch --show-current' failed against the resolved target repository (it appears corrupted)
 #---------------------------------------------------------------------------------------------------------------
 function resolve_target()
@@ -162,12 +161,10 @@ function resolve_target()
     # We can only work with git repos or directories that have CI configured:
     ((_rc==success))                                                                            || with_error _rc "$_rc" "The specified target directory '${_repos%/}/${_r#/}' is invalid. It should have CI configured in '.github/workflows'."
 
-    # if it is a git repo then make sure it is in a clean state:
+    # if it is a git repo, get its current branch (empty when HEAD is detached):
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
     ((_rc!=success)) || _branch="$(git -C "$__target_root" branch --show-current 2>"$noise_sink")" \
                                                                                                 || with_error _rc "$err_tool_error" "The repository in the specified target directory '$1' appears corrupted."
-    ((_rc!=success)) || ensure_fresh_git_state "$__target_root" "$_branch"                      || with_error _rc "$err_logic_error" "The specified target repository at '$__target_root' on branch '$_branch' is not in a clean state." \
-                                                                                                                                     "Commit or stash your changes."
 
     ((_rc!=success)) || trace "The Git working tree root of the target repository is '$__target_root', on a branch '$_branch'."
     return "$_rc"
@@ -393,7 +390,14 @@ function act_on_present_target()
         # do the actual actions
         # shellcheck disable=SC2015 # Info: Note that A && B || C is not if-then-else. C may run when A is true.
         case $_reduced_actions in
-            "$action_merge" )       merge "$_source_file" "$_target_file"                       && _todo_or_done_txt="merged"        || _todo_or_done_txt="not merged" ;;
+            "$action_merge" )
+                merge "$_source_file" "$_target_file" || _rc=$?
+                case $_rc in
+                    "$success" ) _todo_or_done_txt="merged" ;;
+                    "$failure" ) _todo_or_done_txt="not merged"; _rc=$success ;;    # the user's choice, not an error
+                    * )          _todo_or_done_txt="merge failed" ;;
+                esac
+                ;;
             "$action_copy" )        copy_file "$_source_file" "$_target_file"                   && _todo_or_done_txt="copied"        || { _rc=$?; _todo_or_done_txt="copy failed"; } ;;
             "$action_copy_shared" ) copy_shared_block "$_source_file" "$_target_file"           && _todo_or_done_txt="copied shared" || { _rc=$?; _todo_or_done_txt="copy shared failed"; } ;;
             * ) ;;
@@ -606,6 +610,7 @@ function are_different()
 #
 # @exitcode success=0: the target file's content changed as a result of the merge
 # @exitcode failure=1: the target file's content is unchanged after the merge tool ran
+# @exitcode err_tool_error=66: the merge tool failed
 #
 # @example
 #   merge "$source_file" "$target_file"
@@ -625,9 +630,13 @@ function merge()
     MERGED=$2
     # BASE=$1 not used for now...
 
+    local -i _rc=$success
+
+    local before after
     before=$(sha256sum "$LOCAL")
-    execute eval "$merge_command"
-    after=$(sha256sum "$MERGED")
+    execute eval "$merge_command"                                                               || with_error _rc "$err_tool_error" "The merge command '$merge_command' failed."
+    ((_rc!=success)) || after=$(sha256sum "$MERGED")
+    ((_rc==success))                                                                            || return "$_rc"
 
     # shellcheck disable=SC2015 # Suppress warnings about using '&&' and '||' for control flow instead of 'if' statements
     ! is_dry_run && [[ "$before" == "$after" ]] && {
