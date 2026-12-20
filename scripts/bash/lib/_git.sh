@@ -543,7 +543,8 @@ function switch_or_create_branch()
 #-----------------------------------------------------------------------------------------------
 # @description Commits the given paths on the current branch of a repository. A path pattern is staged only when it matches
 #   something that changed (modified, deleted, or new), so a pattern such as '*packages.lock.json' is harmless when no
-#   lock file changed. In a dry run nothing is staged, so the result is 'nothing had changed'.
+#   lock file changed. Changes staged for any other path stay staged, and out of the commit. In a dry run nothing is
+#   staged, so the result is 'nothing had changed'.
 #
 # @arg $1 string Path to the repository's working tree.
 # @arg $2 string Commit message.
@@ -569,13 +570,17 @@ function commit_paths()
     local _repo=$1
     local _message=$2
     local _pathspec
+    local -a _changed=()
 
     shift 2
+    # git refuses a pathspec that matches nothing, so keep only the ones with a change, staged or not
     for _pathspec in "$@"; do
-        if [[ -n $(git -C "$_repo" ls-files --modified --deleted --others --exclude-standard -- "$_pathspec") ]]; then
-            execute git -C "$_repo" add -A -- "$_pathspec"                                      || return "$err_tool_error"
-        fi
+        [[ -z $(git -C "$_repo" status --porcelain -- "$_pathspec") ]]                          || _changed+=("$_pathspec")
     done
-    git -C "$_repo" diff --cached --quiet && return "$negative"
-    execute git -C "$_repo" commit --quiet -m "$_message"                                       || return "$err_tool_error"
+    # without this check, the 'diff' and the 'commit' below would get no paths, and that means the entire index
+    ! is_empty_array _changed                                                                   || return "$negative"
+
+    execute git -C "$_repo" add -A -- "${_changed[@]}"                                          || return "$err_tool_error"
+    ! git -C "$_repo" diff --cached --quiet -- "${_changed[@]}"                                 || return "$negative"
+    execute git -C "$_repo" commit --quiet -m "$_message" -- "${_changed[@]}"                   || return "$err_tool_error"
 }
