@@ -250,7 +250,7 @@ function set_package_version()
 
 
     if [[ $_done == true ]]; then
-        execute mv "$_tmp" "$_file"                                                             || with_error _rc "$err_io_failure" "Failed to copy temporary file to '$_file'."
+        execute mv -- "$_tmp" "$_file"                                                          || with_error _rc "$err_io_failure" "Failed to move the temporary file to '$_file'."
     else
         _rc=$err_logic_error
     fi
