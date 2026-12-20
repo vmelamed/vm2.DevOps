@@ -60,6 +60,21 @@ declare -x vm2_devops_repo_name
 declare -x vm2_sot_repo_name
 declare -x default_default_branch
 
+# how a repository may be changed:
+declare -xr mode_publish="publish"      # edit the files on top of 'origin/main', commit them to a new branch, and push it
+declare -xr mode_inplace="inplace"      # edit the files in the current branch, and leave them uncommitted
+declare -xr mode_skip="skip"            # touch nothing
+
+declare -xra repo_change_modes=(
+    "$mode_publish"
+    "$mode_inplace"
+    "$mode_skip"
+)
+declare -x repo_change_modes_str
+repo_change_modes_str=$(IFS=,; echo "${repo_change_modes[*]}")
+readonly repo_change_modes_str
+
+
 # get_devops_parent cache
 declare __devops_parent=''
 
@@ -604,15 +619,6 @@ function get_vm2_sot_path()
 
     return "$_rc"
 }
-
-declare -xra repo_change_modes=(
-    'skip'
-    'inplace'
-    'publish'
-)
-declare -x repo_change_modes_str
-repo_change_modes_str=$(IFS=,; echo "${repo_change_modes[*]}")
-readonly repo_change_modes_str
 
 #-----------------------------------------------------------------------------------------------
 # @description Decides how a repository may be changed:
