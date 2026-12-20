@@ -105,12 +105,32 @@ _target() {
         echo "target $_file" > "$_dir/$_file"
     done
     _commit "$_dir"
+    _origin "$_dir"
 }
+
+# Gives a repository an 'origin', a local bare one, and pushes 'main' there.
+_origin() {
+    local _bare
+    _bare="$_tmp/origins/$(basename "$1").git"
+    git init --quiet --bare --initial-branch=main "$_bare"
+    git -C "$1" remote add origin "$_bare"
+    git -C "$1" push --quiet --set-upstream origin main --tags
+}
+
+# Commits everything in a repository and pushes the current branch.
+_push() {
+    git -C "$1" add -A
+    git -C "$1" commit --quiet -m "chore: more"
+    git -C "$1" push --quiet
+}
+
+# Prints the current branch of a target repository.
+_branch() { git -C "$_vm2/$1" branch --show-current; }
 
 # Runs the script. The answers to its questions come from $_answers; with '--quiet' it takes the defaults.
 _run() {
-    _commit "$_vm2/vm2.DevOps"
-    _commit "$_vm2/vm2.Templates"
+    [[ -d $_vm2/vm2.DevOps/.git ]]   || _commit "$_vm2/vm2.DevOps"
+    [[ -d $_vm2/vm2.Templates/.git ]] || _commit "$_vm2/vm2.Templates"
     run env -i HOME="$HOME" PATH="$_tmp/bin:/usr/local/bin:/usr/bin:/bin" \
         "$_src_dir/diff-shared.sh" --vm2-repos "$_vm2" --summary-file "$_summary" "$@" <<< "${_answers:-}"
 }
@@ -315,6 +335,7 @@ _assert_restored() {
     _config a.txt:copy Directory.Packages.props:copy:true
     _target_with_project vm2.A a.txt
     cp "$_content/Directory.Packages.props" "$_vm2/vm2.A/"
+    _push "$_vm2/vm2.A"
     _run --quiet vm2.A
     assert_success
     _assert_result a.txt copied
@@ -326,6 +347,7 @@ _assert_restored() {
     _target_with_project vm2.A Directory.Packages.props
     _target_with_project vm2.B
     cp "$_content/Directory.Packages.props" "$_vm2/vm2.B/"
+    _push "$_vm2/vm2.B"
     _run --quiet vm2.A vm2.B
     assert_success
     _assert_restored vm2.A
@@ -344,10 +366,10 @@ _assert_restored() {
     _assert_restored vm2.A vm2.B
 }
 
-@test "diff-shared: --no-restore copies the files but does not restore the projects" {
+@test "diff-shared: --files-only copies the files but does not restore the projects" {
     _config Directory.Packages.props:copy:true
     _target_with_project vm2.A Directory.Packages.props
-    _run --quiet --no-restore vm2.A
+    _run --quiet --files-only vm2.A
     assert_success
     _assert_result Directory.Packages.props copied
     [[ ! -e $_tmp/restored.log ]]
@@ -373,4 +395,322 @@ _assert_restored() {
     [[ ! -e $_tmp/restored.log ]]
     run cat "$_vm2/vm2.A/Directory.Packages.props"
     assert_output "target Directory.Packages.props"
+}
+
+# --- the branch, the commit, the push, and the pull request -----------------------------------------
+
+# The only branch of the run in the origin of the repository $1; fails if there is none, or more than one.
+_pushed_branch() {
+    local -a _branches
+    readarray -t _branches < <(git -C "$_tmp/origins/$1.git" for-each-ref --format='%(refname:short)' 'refs/heads/diff-shared/*')
+    [[ ${#_branches[@]} == 1 && -n ${_branches[0]} ]] && echo "${_branches[0]}"
+}
+
+# Asserts that nothing from this run is in the origin of the repository $1.
+_assert_not_pushed() {
+    run git -C "$_tmp/origins/$1.git" for-each-ref 'refs/heads/diff-shared/*'
+    assert_output ""
+}
+
+# A 'gh' that records its arguments; 'gh pr create' prints a URL, or fails if '$_tmp/fail-pr' exists.
+_fake_gh() {
+    cat > "$_tmp/bin/gh" <<STUB
+#!/bin/bash
+printf '%s\n' "\$*" >> '$_tmp/gh.log'
+case "\$1 \$2" in
+    "--version "* ) echo "gh version 99.0.0 (2026-01-01)" ;;
+    "pr create"   ) [[ ! -e '$_tmp/fail-pr' ]] || { echo "no permission" >&2; exit 1; }; echo "https://github.com/o/r/pull/1" ;;
+esac
+STUB
+    chmod +x "$_tmp/bin/gh"
+}
+
+@test "diff-shared: commits the changes to a new branch, pushes it, stays there, and leaves 'main' as it was" {
+    _config a.txt:copy new.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    local _main
+    _main=$(git -C "$_vm2/vm2.A" rev-parse main)
+    _run --quiet vm2.A
+    assert_success
+    local _pushed
+    _pushed=$(_pushed_branch vm2.A)
+    [[ $_pushed =~ ^diff-shared/[0-9]{4}(-[0-9]{2}){5}$ ]]
+    assert_equal "$(_branch vm2.A)" "$_pushed"
+    assert_equal "$(git -C "$_vm2/vm2.A" rev-parse main)" "$_main"
+    assert_equal "$(git -C "$_vm2/vm2.A" rev-parse 'HEAD~1')" "$_main"
+    assert_equal "$(git -C "$_vm2/vm2.A" rev-parse HEAD)" "$(git -C "$_tmp/origins/vm2.A.git" rev-parse "$_pushed")"
+    assert_equal "$(git -C "$_vm2/vm2.A" status --porcelain)" ""
+    assert_equal "$(git -C "$_vm2/vm2.A" log -1 --format=%s)" "chore: sync the shared files with vm2.Templates"
+    run git -C "$_vm2/vm2.A" show --name-only --format= HEAD
+    assert_output "a.txt
+new.txt"
+}
+
+@test "diff-shared: uses the same branch name in every repository" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    _target vm2.B 10.0.404 a.txt
+    _run --quiet vm2.A vm2.B
+    assert_success
+    assert_equal "$(_pushed_branch vm2.A)" "$(_pushed_branch vm2.B)"
+}
+
+@test "diff-shared: creates no branch when nothing changes, and returns to the branch it came from" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404
+    cp "$_content/a.txt" "$_vm2/vm2.A/"
+    _push "$_vm2/vm2.A"
+    git -C "$_vm2/vm2.A" switch --quiet --create feature
+    _run --quiet vm2.A
+    assert_success
+    assert_equal "$(_branch vm2.A)" "feature"
+    _assert_not_pushed vm2.A
+    run grep "vm2.A | publish | up to date" "$_summary"
+    assert_success
+}
+
+@test "diff-shared: switches a clean repository from its branch to 'main', and starts from there" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    git -C "$_vm2/vm2.A" switch --quiet --create feature
+    echo feature > "$_vm2/vm2.A/feature.txt"
+    git -C "$_vm2/vm2.A" add -A
+    git -C "$_vm2/vm2.A" commit --quiet -m "feat: feature"
+    _run --quiet vm2.A
+    assert_success
+    assert_equal "$(_branch vm2.A)" "$(_pushed_branch vm2.A)"
+    [[ ! -e $_vm2/vm2.A/feature.txt ]]
+    assert_equal "$(git -C "$_vm2/vm2.A" log -1 --format=%s feature)" "feat: feature"
+}
+
+@test "diff-shared: reads the versions and the configuration of the repository from 'main', not from the branch it was on" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    git -C "$_vm2/vm2.A" switch --quiet --create feature
+    echo '{ "action_overrides": { "a.txt": "ignore" } }' > "$_vm2/vm2.A/diff-shared.custom.json"
+    git -C "$_vm2/vm2.A" add -A
+    git -C "$_vm2/vm2.A" commit --quiet -m "feat: feature"
+    _run --quiet vm2.A
+    assert_success
+    _assert_result a.txt copied
+}
+
+@test "diff-shared: pulls 'main' before it starts" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    git clone --quiet "$_tmp/origins/vm2.A.git" "$_tmp/other"
+    git -C "$_tmp/other" config user.email "test@test.local"
+    git -C "$_tmp/other" config user.name "test"
+    echo remote > "$_tmp/other/remote.txt"
+    _push "$_tmp/other"
+    _run --quiet vm2.A
+    assert_success
+    [[ -e $_vm2/vm2.A/remote.txt ]]
+    assert_equal "$(git -C "$_vm2/vm2.A" rev-parse 'HEAD~1')" "$(git -C "$_tmp/origins/vm2.A.git" rev-parse main)"
+}
+
+@test "diff-shared: skips the repositories with uncommitted, untracked, or unpushed changes, and handles the others" {
+    _config a.txt:copy
+    local _repo
+    for _repo in vm2.A vm2.B vm2.C vm2.D; do
+        _target "$_repo" 10.0.404 a.txt
+    done
+    echo mine > "$_vm2/vm2.A/a.txt"
+    echo mine > "$_vm2/vm2.B/untracked.txt"
+    git -C "$_vm2/vm2.C" commit --quiet --allow-empty -m "chore: unpushed"
+    _run --quiet vm2.A vm2.B vm2.C vm2.D
+    assert_success
+    assert_output --partial "vm2.A' will be skipped: uncommitted changes on 'main'"
+    assert_output --partial "vm2.B' will be skipped: uncommitted changes on 'main'"
+    assert_output --partial "vm2.C' will be skipped: 'main' has 1 commit(s)"
+    for _repo in vm2.A vm2.B vm2.C; do
+        assert_equal "$(_branch "$_repo")" "main"
+        _assert_not_pushed "$_repo"
+    done
+    assert_equal "$(cat "$_vm2/vm2.A/a.txt")" "mine"
+    [[ -n $(_pushed_branch vm2.D) ]]
+}
+
+@test "diff-shared: changes nothing if the user does not want to continue without the skipped repositories" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    _target vm2.B 10.0.404 a.txt
+    echo mine > "$_vm2/vm2.A/a.txt"
+    _answers=$'n\n' _run vm2.A vm2.B
+    assert_success
+    assert_output --partial "Nothing was changed."
+    assert_equal "$(_branch vm2.B)" "main"
+    assert_equal "$(cat "$_vm2/vm2.B/a.txt")" "target a.txt"
+}
+
+@test "diff-shared: leaves the changes uncommitted on the new branch after an error" {
+    _config a.txt:copy b.txt:copy
+    _target vm2.A 10.0.404 a.txt b.txt
+    chmod a-w "$_vm2/vm2.A/a.txt"
+    _run --quiet vm2.A
+    assert_failure 1
+    [[ $(_branch vm2.A) == diff-shared/* ]]
+    _assert_not_pushed vm2.A
+    assert_equal "$(git -C "$_vm2/vm2.A" status --porcelain)" " M b.txt"
+}
+
+@test "diff-shared: commits the regenerated lock files, and commits nothing when the restore fails" {
+    _config Directory.Packages.props:copy:true
+    _target_with_project vm2.A Directory.Packages.props
+    _target_with_project vm2.B Directory.Packages.props
+    sed -i 's|^    here=|    echo regenerated > "$(dirname "$2")/packages.lock.json"\n&|' "$_tmp/bin/dotnet"
+    echo vm2.B > "$_tmp/fail-restore"
+    _run --quiet vm2.A vm2.B
+    assert_failure 1
+    _assert_not_pushed vm2.B
+    run git -C "$_vm2/vm2.A" show --name-only --format= HEAD
+    assert_output "Directory.Packages.props
+src/App/packages.lock.json"
+}
+
+@test "diff-shared: a failed push fails the run, and keeps the commit" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    printf '#!/bin/bash\nexit 1\n' > "$_tmp/origins/vm2.A.git/hooks/pre-receive"
+    chmod +x "$_tmp/origins/vm2.A.git/hooks/pre-receive"
+    _run --quiet vm2.A
+    assert_failure 1
+    assert_output --partial "Failed to push"
+    _assert_count "Failed Repos" 1
+    assert_equal "$(git -C "$_vm2/vm2.A" log -1 --format=%s)" "chore: sync the shared files with vm2.Templates"
+}
+
+@test "diff-shared: two targets in the same repository make one branch and one commit" {
+    _config a.txt:copy
+    mkdir -p "$_vm2/vm2.A/one" "$_vm2/vm2.A/two"
+    touch "$_vm2/vm2.A/one/x" "$_vm2/vm2.A/two/x"
+    _target vm2.A 10.0.404
+    _run --quiet "$_vm2/vm2.A/one" "$_vm2/vm2.A/two"
+    assert_success
+    assert_equal "$(_branch vm2.A)" "$(_pushed_branch vm2.A)"
+    assert_equal "$(git -C "$_vm2/vm2.A" rev-list --count main..HEAD)" 1
+}
+
+@test "diff-shared: a directory that is not a Git repository yet is only edited" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    rm -rf "$_vm2/vm2.A/.git"
+    _run --quiet vm2.A
+    assert_success
+    _assert_result a.txt copied
+    [[ ! -e $_vm2/vm2.A/.git ]]
+}
+
+@test "diff-shared: --in-place edits a repository on its branch, dirty or not, and publishes the ones on a clean 'main'" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    _target vm2.B 10.0.404 a.txt
+    _target vm2.C 10.0.404 a.txt
+    git -C "$_vm2/vm2.A" switch --quiet --create feature
+    echo mine > "$_vm2/vm2.A/mine.txt"
+    echo mine > "$_vm2/vm2.C/mine.txt"
+    _run --quiet --in-place vm2.A vm2.B vm2.C
+    assert_success
+    assert_equal "$(_branch vm2.A)" "feature"
+    assert_equal "$(git -C "$_vm2/vm2.A" status --porcelain)" " M a.txt
+?? mine.txt"
+    _assert_not_pushed vm2.A
+    [[ -n $(_pushed_branch vm2.B) ]]
+    assert_equal "$(cat "$_vm2/vm2.C/a.txt")" "target a.txt"     # a dirty 'main' is skipped
+}
+
+@test "diff-shared: --files-only edits the files in any state of the repository, and runs no Git operations" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    echo mine > "$_vm2/vm2.A/mine.txt"
+    _run --quiet --files-only vm2.A
+    assert_success
+    assert_equal "$(_branch vm2.A)" "main"
+    assert_equal "$(git -C "$_vm2/vm2.A" status --porcelain)" " M a.txt
+?? mine.txt"
+    run grep "## Repositories" "$_summary"     # every row would say the same
+    assert_failure
+}
+
+@test "diff-shared: --diff compares the files of the current branch, dirty or not, and does not switch" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    git -C "$_vm2/vm2.A" switch --quiet --create feature
+    echo mine > "$_vm2/vm2.A/a.txt"
+    _run --quiet --diff vm2.A
+    assert_success
+    _assert_result a.txt copy
+    assert_equal "$(_branch vm2.A)" "feature"
+    assert_equal "$(git -C "$_vm2/vm2.A" status --porcelain)" " M a.txt"
+}
+
+@test "diff-shared: --dry-run prints every Git command, changes nothing, and says which branch it compares" {
+    _fake_gh
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    git -C "$_vm2/vm2.A" switch --quiet --create feature
+    _run --quiet --dry-run --create-pr vm2.A
+    assert_success
+    assert_output --partial "this dry run compares the files there"
+    assert_output --partial "switch main"
+    assert_output --partial "switch -c diff-shared/"
+    assert_output --partial "push --set-upstream origin diff-shared/"
+    assert_output --partial "gh pr create"
+    assert_output --partial "the real run would commit the changes here"
+    assert_equal "$(_branch vm2.A)" "feature"
+    assert_equal "$(git -C "$_vm2/vm2.A" status --porcelain)" ""
+    _assert_not_pushed vm2.A
+    run grep "would commit the changes to 'diff-shared/.*' and push it, and open a pull request" "$_summary"
+    assert_success
+    run grep "pr create" "$_tmp/gh.log"
+    assert_failure
+}
+
+@test "diff-shared: --create-pr opens a pull request without a review, and reports its URL" {
+    _fake_gh
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    _run --quiet --create-pr vm2.A
+    assert_success
+    run grep "vm2.A | publish | pushed to 'diff-shared/.*', pull request: https://github.com/o/r/pull/1 |" "$_summary"
+    assert_success
+    run cat "$_tmp/gh.log"
+    assert_line --partial "pr create --head $(_pushed_branch vm2.A) --title chore: sync the shared files with vm2.Templates"
+    assert_line '- `a.txt`'
+    refute_output --partial "reviewer"
+}
+
+@test "diff-shared: without --create-pr there is no pull request, and 'gh' is not needed" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    printf '#!/bin/bash\necho called >> "%s"\nexit 1\n' "$_tmp/gh.log" > "$_tmp/bin/gh"
+    chmod +x "$_tmp/bin/gh"
+    _run --quiet vm2.A
+    assert_success
+    [[ ! -e $_tmp/gh.log ]]
+}
+
+@test "diff-shared: a failed pull request is a warning: the branch is already pushed" {
+    _fake_gh
+    touch "$_tmp/fail-pr"
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    _run --quiet --create-pr vm2.A
+    assert_success
+    assert_output --partial "no permission"
+    assert_output --partial "opening a pull request failed"
+    _pushed_branch vm2.A
+}
+
+@test "diff-shared: never switches vm2.Templates, which this run reads the shared files from" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    _commit "$_vm2/vm2.Templates"
+    _origin "$_vm2/vm2.Templates"
+    git -C "$_vm2/vm2.Templates" switch --quiet --create feature
+    _run --quiet --current-branch vm2.Templates vm2.A
+    assert_success
+    assert_output --partial "vm2.Templates' will be skipped: this run uses its files"
+    assert_equal "$(_branch vm2.Templates)" "feature"
+    [[ -n $(_pushed_branch vm2.A) ]]
 }

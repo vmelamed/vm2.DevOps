@@ -653,36 +653,36 @@ function classify_repo()
     local _branch
 
     if [[ -n $(git -C "$_repo" status --porcelain) ]]; then
-        __mode_ref=skip
+        __mode_ref=$mode_skip
         __reason_ref="uncommitted changes; left untouched"
         return "$success"
     fi
 
     _branch=$(git -C "$_repo" branch --show-current)
     if [[ $_branch != "$default_default_branch" ]]; then
-        __mode_ref=inplace
+        __mode_ref=$mode_inplace
         __reason_ref="on branch '$_branch', not '$default_default_branch'; edited in place, nothing committed"
         return "$success"
     fi
 
     if ! git -C "$_repo" remote get-url origin > /dev/null 2>&1; then
-        __mode_ref=inplace
+        __mode_ref=$mode_inplace
         __reason_ref="no 'origin' remote; edited in place, nothing committed"
         return "$success"
     fi
 
     if ! git -C "$_repo" fetch --quiet origin "$default_default_branch" > /dev/null 2>&1; then
-        __mode_ref=inplace
+        __mode_ref=$mode_inplace
         __reason_ref="could not fetch 'origin/$default_default_branch'; edited in place, nothing committed"
         return "$success"
     fi
 
     if [[ $(git -C "$_repo" rev-list --count "origin/$default_default_branch...$default_default_branch") != 0 ]]; then
-        __mode_ref=inplace
+        __mode_ref=$mode_inplace
         __reason_ref="not identical to 'origin/$default_default_branch'; edited in place, nothing committed"
         return "$success"
     fi
 
-    __mode_ref=publish
+    __mode_ref=$mode_publish
     __reason_ref="on '$default_default_branch', clean, identical to 'origin/$default_default_branch'"
 }

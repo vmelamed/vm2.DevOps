@@ -137,13 +137,23 @@ _make_vm2_repos() {
     assert_output --partial 'target_repos=()'
 }
 
-@test "parse_arguments: --no-restore turns off restoring the lock files, which is on by default" {
-    run _ds "declare -p restore_lock_files
-             parse_arguments --no-restore
-             declare -p restore_lock_files"
+@test "parse_arguments: --in-place, -ip, --files-only, --create-pr, and -pr set the corresponding variables, off by default" {
+    run _ds "declare -p in_place files_only create_pr
+             parse_arguments --in-place --files-only --create-pr
+             declare -p in_place files_only create_pr"
     assert_success
-    assert_output --partial 'restore_lock_files="true"'
-    assert_output --partial 'restore_lock_files="false"'
+    local _name
+    for _name in in_place files_only create_pr; do
+        assert_output --partial "$_name=\"false\""
+        assert_output --partial "$_name=\"true\""
+    done
+    run _ds "parse_arguments -ip -pr
+             declare -p in_place files_only create_pr selectors_actions"
+    assert_success
+    assert_output --partial 'in_place="true"'
+    assert_output --partial 'files_only="false"'
+    assert_output --partial 'create_pr="true"'
+    assert_output --partial 'selectors_actions=()'
 }
 
 @test "parse_arguments: matches the script's own option names case-insensitively" {
@@ -364,7 +374,7 @@ _make_vm2_repos() {
     assert_output --partial "declare -rx vm2_repos="
     assert_output --partial "declare -rx sot_path="
     assert_output --partial "declare -ar target_roots="
-    assert_output --partial "declare -ar target_paths="
+    assert_output --partial "declare -arx target_paths="
     assert_output --partial "declare -rx diff_only="
     assert_output --partial "declare -rx summary_file="
     assert_output --partial "declare -rx current_branch="
@@ -447,4 +457,15 @@ _make_vm2_repos() {
     assert_success
     assert_output --partial '[a.txt]="copy shared"'
     assert_output --partial '[b.txt]="ask to copy shared"'
+}
+
+@test "get_arguments: rejects the switches that contradict each other" {
+    _make_vm2_repos
+    local _switches
+    for _switches in "--files-only --in-place" "--create-pr --diff" "--create-pr --files-only"; do
+        run _ds "verify_gh() { return 0; }
+                 get_arguments --vm2-repos '$_vm2' vm2.Target $_switches"
+        assert_failure "$err_invalid_arguments"
+        assert_output --partial "cannot be used"
+    done
 }

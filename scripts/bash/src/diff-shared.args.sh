@@ -24,6 +24,7 @@ declare -x sources_of_truth_str
 declare -x default_sot
 declare -x vm2_sot_repo_name
 declare -x default_vm2_repos_path
+declare -x default_default_branch
 
 # vm2 core lib variable
 declare -x usage_requested
@@ -37,7 +38,9 @@ declare -x current_branch=false         # both vm2.DevOps and SoT repositories m
 declare -xa target_repos=()             # the target repositories specified as arguments. If not specified, the current directory is used as the only target repo.
 declare -x sot=$default_sot             # at the moment we support only one source of truth @ "$vm2_repos/$vm2_sot_repo_name/templates/$default_sot/content - $VM2_REPOS/templates/AddNewPackage/content
 declare -x sot_path=''                  # SoT is validated and resolved to sot_path
-declare -x restore_lock_files=true      # do restore the lock files when DPp or DBp change
+declare -x in_place=false               # if true, the repositories that are not on main are edited where they are, instead of being switched to main
+declare -x files_only=false             # if true, only the files are copied or merged: no Git operations, and the lock files are not regenerated
+declare -x create_pr=false              # if true, open a pull request for every pushed branch
 declare -xa arguments=(                 # array of all arguments for logging and debugging purposes
     vm2_repos
     selectors_actions
@@ -48,7 +51,9 @@ declare -xa arguments=(                 # array of all arguments for logging and
     --line
     sot
     sot_path
-    restore_lock_files
+    in_place
+    files_only
+    create_pr
 )
 
 # target_repos are validated and resolved to target roots and target paths:
@@ -56,8 +61,8 @@ declare -a target_roots=()
 declare -a target_paths=()
 
 # this scripts variables
-declare -x vm2_branch='main'
-declare -x sot_branch='main'
+declare -x vm2_branch=$default_default_branch
+declare -x sot_branch=$default_default_branch
 declare -x valid_actions
 declare -x valid_actions_str
 
@@ -85,6 +90,10 @@ function parse_arguments()
                 vm2_repos="$1"; shift
                 ;;
 
+            --files-only )  # must be before '--file*'
+                files_only=true
+                ;;
+
             --file*|-f* )
                 (( $# >= 1 ))                                                                   || usage "$err_missing_argument" "Missing value for $_option"
                 get_selector_action "$_option" "$1"; shift
@@ -110,8 +119,12 @@ function parse_arguments()
                 current_branch=true
                 ;;
 
-            --no-restore )
-                restore_lock_files=false
+            --in-place|-ip )
+                in_place=true
+                ;;
+
+            --create-pr|-pr )
+                create_pr=true
                 ;;
 
             # -s|--source-of-truth )
@@ -158,6 +171,11 @@ function resolve_arguments()
         sot_branch=''
     fi
 
+    # contradicting switches
+    ! $files_only || ! $in_place                                                                || error "$err_invalid_arguments" "The switches '--files-only' and '--in-place' cannot be used together."
+    ! $create_pr || { ! $files_only && ! $diff_only; }                                          || error "$err_invalid_arguments" "The switch '--create-pr' cannot be used with '--files-only' or '--diff': they do not create branches."
+    ! $create_pr || verify_gh                                                                   || true     # already reported
+
     # resolve and validate vm2_repos. We cannot continue without it.
     resolve_vm2_repos vm2_repos "$vm2_branch" "$sot_branch"                                     || usage $? "Could not resolve the path of the vm2 repositories directory from the specified value of '$vm2_repos'."
     trace "All vm2 repositories are expected to be in '$vm2_repos'"
@@ -203,7 +221,9 @@ function resolve_arguments()
     readonly target_paths
     readonly diff_only
     readonly summary_file
-    readonly restore_lock_files
+    readonly in_place
+    readonly files_only
+    readonly create_pr
 
     return "$success"
 }

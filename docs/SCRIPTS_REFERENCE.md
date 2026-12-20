@@ -234,8 +234,13 @@ files and actions to take if the source and the target are different.
 | `--all-repositories`, `--all-repos`   | `-all`  | —            | Compare all pre-defined vm2 repositories under `$VM2_REPOS` (set in `_constants.sh`)     |
 | `--diff`                              | `-d`    | —            | Compare and display differences only, taking no action                                   |
 | `--current-branch`                    | `-cb`   | —            | Use the current branch of vm2.DevOps/the SoT repo instead of `main`                      |
-| `--no-restore`                        | —       | —            | Do not regenerate the lock files when `Directory.Build.props`/`.Packages.props` change   |
+| `--in-place`                          | `-ip`   | —            | Edit the repositories not on `main` in their current branch; commit nothing there        |
+| `--create-pr`                         | `-pr`   | —            | Open a pull request for every pushed branch                                              |
+| `--files-only`                        | —       | —            | Only copy or merge the files: no Git operations, and no lock files                       |
 <!-- | `--file-ask-to-copy-shared <pattern>` | `-facs` | —            | Like `--file` but forces the action to `ask to copy shared`                              | -->
+
+By default, the script commits the changes to a new branch `diff-shared/<date>-<time>`, based on an up-to-date `main`, and pushes
+it. See [diff-shared.md](diff-shared.md#branches-commits-and-pull-requests) for the details, and for the repositories it skips.
 
 There is no `--files` (comma-separated list) or `--minver-tag-prefix` option.
 

@@ -23,6 +23,9 @@ declare -x clr_light_grey
 # this script variables
 declare -x diff_only
 declare -x summary_file
+declare -x target_paths
+declare -x target_modes
+declare -x target_statuses
 
 # Summary variables:
 # Found in state:
@@ -191,4 +194,21 @@ function summarize()
     is_tool_present glow &&
         glow "$summary_file" -w 180 ||
         cat "$summary_file"
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Adds to the summary what was done in each target repository.
+#-----------------------------------------------------------------------------------------------
+function add_summary_targets()
+{
+    local -i _i
+    {
+        echo -e "## Repositories\n"
+        echo -e "| Repository | Mode | Status |"
+        echo -e "|:-----------|:-----|:-------|"
+        for (( _i=0; _i < ${#target_paths[@]}; _i++ )); do
+            echo "| ${target_paths[_i]#"$vm2_repos/"} | ${target_modes[_i]} | ${target_statuses[_i]} |"
+        done
+        echo
+    } >> "$summary_file"
 }

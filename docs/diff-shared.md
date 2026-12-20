@@ -308,6 +308,46 @@ configuration. File names in `action_overrides` are matched by name only, not by
 > with a relative `$schema` path, e.g. `"$schema": "diff-shared.custom.schema.json"`, so editors like VS Code can
 > validate the file as you edit it.
 
+## Branches, Commits, and Pull Requests
+
+The shared files are never changed directly on `main`. In every target repository the script:
+
+1. checks the repository, before anything is changed in any of them (see the table below)
+1. switches to `main` and fast-forwards it to `origin/main`
+1. compares, copies, and merges the files, and regenerates the lock files if needed
+1. if something has changed:
+   - creates the branch `diff-shared/<date>-<time>`, the same name in every repository of the run
+   - commits the changes there, and pushes the branch
+   - with `--create-pr` opens a pull request. No review is requested: the changes have been reviewed in the SoT
+   - **stays on the new branch**, so that you can build, test, and review the changes
+1. if nothing has changed, switches back to the branch that the repository was on
+
+If something fails in a repository (a copy, a merge, or the regeneration of the lock files), the changes are left **uncommitted
+on the new branch**, and nothing is pushed.
+
+What the script does in a repository depends on its state:
+
+| State of the target repository                                     | By default                  | With `--in-place`           |
+|:-------------------------------------------------------------------|:----------------------------|:----------------------------|
+| clean, on `main`                                                   | new branch, commit, push    | new branch, commit, push    |
+| clean, on another branch                                           | the same, based on `main`   | edits the files there, only |
+| uncommitted or untracked files, on another branch                  | skipped                     | edits the files there, only |
+| detached `HEAD`                                                    | skipped                     | edits the files there, only |
+| uncommitted or untracked files, on `main`                          | skipped                     | skipped                     |
+| `main` has commits that are not in `origin/main`                   | skipped                     | skipped, if on `main`       |
+| no `origin`, or it cannot be reached                               | skipped                     | skipped, if on `main`       |
+| vm2.DevOps or vm2.Templates, not on an up-to-date `main`           | skipped: the run uses them  | skipped, if on `main`       |
+| not a Git repository yet                                           | edits the files, only       | edits the files, only       |
+
+If some of the repositories are to be skipped, the script lists them with the reasons, and asks whether to continue with the
+rest. With `--quiet` it continues without asking. A skipped repository is a warning, not a failure.
+
+The table "Repositories" in the summary shows what was done in each repository.
+
+> [!NOTE]
+> If vm2.DevOps or vm2.Templates itself got a new branch from the run, merge it and switch the clone back to `main` before the
+> next run: the script requires both of them to be on `main`.
+
 ## CLI Parameters
 
 ### Common CLI Parameters
@@ -381,10 +421,19 @@ The script accepts one or more target repository paths as positional arguments:
 - `--diff` (`-d`) — compare files and display differences and equalities without taking any action. Can be combined with
   `--all-repositories`.
 
-- `--no-restore` — do not regenerate the lock files. By default, when the script changes `Directory.Build.props` or
+- `--in-place` (`-ip`) — in the repositories that are not on `main`, edit the files in the current branch and commit nothing,
+  even if there are uncommitted changes. The repositories on `main` are handled as usual. See
+  [Branches, Commits, and Pull Requests](#branches-commits-and-pull-requests).
+
+- `--create-pr` (`-pr`) — open a pull request for every pushed branch. Requires `gh`.
+
+- `--files-only` — only copy or merge the files, in the current branch of every repository and in whatever state it is: no Git
+  operations, and the lock files are not regenerated. By default, when the script changes `Directory.Build.props` or
   `Directory.Packages.props` in a repository, it regenerates the repository's `packages.lock.json` files with
-  `dotnet restore --force-evaluate`. The option is intended for scripts that regenerate them themselves later, e.g.
-  `update-packages.sh`.
+  `dotnet restore --force-evaluate`. The option is intended for scripts that do the rest themselves, e.g. `update-packages.sh`.
+
+- `--dry-run` (`-y`) — show the commands that a real run would execute, without changing anything. A dry run does not switch
+  branches: if a repository is not on `main`, it compares the files of the current branch, and says so.
 
 ### Usage Examples
 

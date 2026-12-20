@@ -99,14 +99,9 @@ declare -xra valid_actions=(
     "$action_copy_shared"
     "$action_ask_to_copy_shared"
 )
-
 declare -x valid_actions_str
 valid_actions_str=$(IFS=,; echo "${valid_actions[*]}")
 readonly valid_actions_str
-
-declare -x valid_actions_rex
-valid_actions_rex=$(IFS='|'; echo "${valid_actions[*]}")
-readonly valid_actions_rex
 
 declare -x shared_begin_marker
 declare -x shared_end_marker
