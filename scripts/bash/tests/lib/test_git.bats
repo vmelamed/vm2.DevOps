@@ -371,6 +371,39 @@ setup() {
     assert_equal "$(git -C "$BATS_TEST_TMPDIR/clone" log -1 --format=%s)" "init"
 }
 
+@test "commit_paths: leaves an unrelated staged file out of the commit, and staged" {
+    _clone_repo
+    local _repo="$BATS_TEST_TMPDIR/clone"
+    echo two >> "$_repo/file.txt"
+    echo other > "$_repo/other.txt"
+    git -C "$_repo" add other.txt
+    run commit_paths "$_repo" "chore: test" file.txt no-such-file
+    assert_success
+    assert_equal "$(git -C "$_repo" show --name-only --format= HEAD)" "file.txt"
+    assert_equal "$(git -C "$_repo" status --porcelain)" "A  other.txt"
+}
+
+@test "commit_paths: makes no commit when only an unrelated file is staged" {
+    _clone_repo
+    local _repo="$BATS_TEST_TMPDIR/clone"
+    echo other > "$_repo/other.txt"
+    git -C "$_repo" add other.txt
+    run commit_paths "$_repo" "chore: test" file.txt
+    assert_failure "$negative"
+    assert_equal "$(git -C "$_repo" log -1 --format=%s)" "init"
+    assert_equal "$(git -C "$_repo" status --porcelain)" "A  other.txt"
+}
+
+@test "commit_paths: commits a requested file that was already staged" {
+    _clone_repo
+    local _repo="$BATS_TEST_TMPDIR/clone"
+    echo two >> "$_repo/file.txt"
+    git -C "$_repo" add file.txt
+    run commit_paths "$_repo" "chore: test" file.txt
+    assert_success
+    assert_equal "$(git -C "$_repo" status --porcelain)" ""
+}
+
 @test "commit_paths: a dry run prints the command, stages nothing, and returns 'negative'" {
     _clone_repo
     echo two >> "$BATS_TEST_TMPDIR/clone/file.txt"
