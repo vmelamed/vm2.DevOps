@@ -14,15 +14,21 @@
 #   - commit.gpgsign, tag.gpgsign: false, so a global signing setup never asks for a key
 #   - init.defaultBranch does not matter: every repository here is created with '--initial-branch=main'
 #
+# 'git init' and 'git clone' run before the repository has a configuration, and may already run a hook (e.g.
+# 'reference-transaction' when they create HEAD), so they also get '-c core.hooksPath=/dev/null'.
+#
+# Every step returns on failure: a test may call these functions in a condition, where errexit is off, and a later step
+# that succeeds must not hide an earlier failure.
+#
 # The functions use 'git' only: they need nothing from the vm2 library.
 
 # Writes the hermetic local configuration (see above) into the git repository $1, a working tree or a bare one.
 sandbox_git_config() {
     local _dir=$1
-    git -C "$_dir" config user.email test@test.local
-    git -C "$_dir" config user.name test
-    git -C "$_dir" config core.hooksPath /dev/null
-    git -C "$_dir" config commit.gpgsign false
+    git -C "$_dir" config user.email test@test.local &&
+    git -C "$_dir" config user.name test &&
+    git -C "$_dir" config core.hooksPath /dev/null &&
+    git -C "$_dir" config commit.gpgsign false &&
     git -C "$_dir" config tag.gpgsign false
 }
 
@@ -41,9 +47,12 @@ make_sandbox_repo() {
     while (( $# > 0 )); do
         case $1 in
             --ci )        _ci_file='ci.yaml'; shift ;;
-            --ci-file )   _ci_file=$2;   shift 2 ;;
-            --tag )       _tag=$2;       shift 2 ;;
-            --message )   _message=$2;   shift 2 ;;
+            --ci-file )   (( $# >= 2 )) || { echo "make_sandbox_repo: missing value for '$1'" >&2; return 2; }
+                          _ci_file=$2;   shift 2 ;;
+            --tag )       (( $# >= 2 )) || { echo "make_sandbox_repo: missing value for '$1'" >&2; return 2; }
+                          _tag=$2;       shift 2 ;;
+            --message )   (( $# >= 2 )) || { echo "make_sandbox_repo: missing value for '$1'" >&2; return 2; }
+                          _message=$2;   shift 2 ;;
             --no-commit ) _commit=false; shift ;;
             -* )          echo "make_sandbox_repo: unknown option '$1'" >&2; return 2 ;;
             * )           _dir=$1;       shift ;;
@@ -51,19 +60,19 @@ make_sandbox_repo() {
     done
     [[ -n $_dir ]] || { echo "make_sandbox_repo: the directory is missing" >&2; return 2; }
 
-    mkdir -p -- "$_dir"
-    git -C "$_dir" init --quiet --initial-branch=main
-    sandbox_git_config "$_dir"
+    mkdir -p -- "$_dir"                                                       || return
+    git -c core.hooksPath=/dev/null -C "$_dir" init --quiet --initial-branch=main || return
+    sandbox_git_config "$_dir"                                                || return
 
     if [[ -n $_ci_file ]]; then
-        mkdir -p -- "$_dir/.github/workflows"
-        echo "name: CI" > "$_dir/.github/workflows/$_ci_file"
+        mkdir -p -- "$_dir/.github/workflows"                                 || return
+        echo "name: CI" > "$_dir/.github/workflows/$_ci_file"                 || return
     fi
 
     $_commit || return 0
 
-    git -C "$_dir" add -A
-    git -C "$_dir" commit --quiet --allow-empty -m "$_message"
+    git -C "$_dir" add -A                                                     || return
+    git -C "$_dir" commit --quiet --allow-empty -m "$_message"                || return
     [[ -z $_tag ]] || git -C "$_dir" tag "$_tag"
 }
 
@@ -74,10 +83,10 @@ make_sandbox_repo() {
 make_sandbox_origin() {
     local _repo=$1 _bare=$2
 
-    mkdir -p -- "$_bare"
-    git init --quiet --bare --initial-branch=main "$_bare"
-    sandbox_git_config "$_bare"
-    git -C "$_repo" remote add origin "$_bare"
+    mkdir -p -- "$_bare"                                                         || return
+    git -c core.hooksPath=/dev/null init --quiet --bare --initial-branch=main "$_bare" || return
+    sandbox_git_config "$_bare"                                                  || return
+    git -C "$_repo" remote add origin "$_bare"                                   || return
     git -C "$_repo" push --quiet --set-upstream origin main --tags
 }
 
@@ -87,6 +96,6 @@ make_sandbox_origin() {
 make_sandbox_clone() {
     local _origin=$1 _dir=$2
 
-    git clone --quiet --config core.hooksPath=/dev/null -- "$_origin" "$_dir" 2> /dev/null
+    git clone --quiet --config core.hooksPath=/dev/null -- "$_origin" "$_dir" 2> /dev/null || return
     sandbox_git_config "$_dir"
 }
