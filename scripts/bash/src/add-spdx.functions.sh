@@ -190,7 +190,7 @@ function process_file()
     esac
     ((_rc==success))                                                                            || with_error _rc "$err_io_failure" "Failed to write the new contents of '$_rel'.";
     ((_rc!=success)) || chmod --reference="$_file" "$_temp_file"                                || with_error _rc "$err_io_failure" "Failed to set the mode of the temporary file '$_temp_file'.";
-    ((_rc!=success)) || execute mv "$_temp_file" "$_file"                                       || with_error _rc "$err_io_failure" "Failed to move the temporary file over '$_file'.";
+    ((_rc!=success)) || execute mv -- "$_temp_file" "$_file"                                    || with_error _rc "$err_io_failure" "Failed to move the temporary file over '$_file'.";
     rm -f "$_temp_file"
     ((_rc==success))                                                                            ||  {
                                                                                                         (( ++failed ))

@@ -92,7 +92,7 @@ declare -xr yaml_header=$bash_header
 
 # this scripts constants
 declare -x root
-root=$(realpath -e "$dir")
+root=$(realpath -e -- "$dir")
 readonly root
 
 # this scripts variables

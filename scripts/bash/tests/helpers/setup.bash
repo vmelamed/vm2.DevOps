@@ -33,6 +33,12 @@
 # summary), and the tests would behave differently than on a workstation. The tests of the CI behavior set them themselves.
 unset CI TF_BUILD "${!GITHUB_@}"
 
+# A test that runs the real 'dotnet' (e.g. 'dotnet msbuild -getProperty') would otherwise leave an MSBuild worker node behind,
+# waiting for more work. The node inherits bats's output pipe and keeps it open until its idle timeout, so bats hangs after
+# the last test of the file. Node reuse only saves time on repeated builds, which the tests do not do. The 'env -i' subshells
+# do not inherit this: a test that runs the real 'dotnet' in one must pass it itself.
+export MSBUILDDISABLENODEREUSE=1
+
 _setup_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Plain assignment, not `declare` -- see note above: `declare` here would scope these to bats'

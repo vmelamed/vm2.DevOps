@@ -60,8 +60,8 @@ declare test_exec_path
 get_target_path "$test_project" test_exec_path
 trace "Expecting test executable: $test_exec_path"
 
-test_name=$(basename "${test_project}" .csproj)                                 # the base name of the test project (without the path and file extension)
-test_dir=$(realpath -e "${test_project%/*}")                                    # the absolute path to the test project directory
+test_name=$(basename -- "${test_project}" .csproj)                              # the base name of the test project (without the path and file extension)
+test_dir=$(realpath -e -- "${test_project%/*}")                                 # the absolute path to the test project directory
 
 declare repo_root
 root_working_tree "$test_dir" repo_root || true
@@ -106,7 +106,7 @@ if [[ -d "$artifacts_test_dir" && -n "$(ls -A "$artifacts_test_dir")" ]]; then
     if [[ -n "${CI:-}" ]]; then
         # Auto-delete in CI
         echo "Deleting existing artifacts directory (running in CI)..."
-        execute rm -rf "$artifacts_test_dir"
+        execute rm -rf -- "$artifacts_test_dir"
     else
         renamed_artifacts_dir="$artifacts_test_dir-$(date -u +"%Y%m%dT%H%M%S")"
 
@@ -121,10 +121,10 @@ if [[ -d "$artifacts_test_dir" && -n "$(ls -A "$artifacts_test_dir")" ]]; then
         trace "User selected option: '$choice'"
         case $choice in
             1)  warning "Deleting the directory '$artifacts_test_dir'..."
-                execute rm -rf "$artifacts_test_dir"
+                execute rm -rf -- "$artifacts_test_dir"
                 ;;
             2)  info "Renaming the directory '$artifacts_test_dir' to '$renamed_artifacts_dir'..."
-                execute mv "$artifacts_test_dir" "$renamed_artifacts_dir"                       || with_error rc "$err_io_failure" "Failed to move '$artifacts_test_dir' to '$renamed_artifacts_dir'."
+                execute mv -- "$artifacts_test_dir" "$renamed_artifacts_dir"                    || with_error rc "$err_io_failure" "Failed to move '$artifacts_test_dir' to '$renamed_artifacts_dir'."
                 ;;
             3)  trace "Exiting the script."
                 exit 0
