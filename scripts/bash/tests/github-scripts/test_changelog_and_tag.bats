@@ -141,18 +141,12 @@ EOF
 
 _make_fixture() {
     local _dir="$1"
-    mkdir -p "$_dir/origin.git" "$_dir/repo"
-    git init --quiet --bare "$_dir/origin.git"
-    git -C "$_dir/repo" init --quiet
-    git -C "$_dir/repo" config user.email "test@test.local"
-    git -C "$_dir/repo" config user.name "test"
-    git -C "$_dir/repo" remote add origin "$_dir/origin.git"
+    mkdir -p "$_dir/repo"
     echo "# Changelog" > "$_dir/repo/CHANGELOG.md"
     _write_cliff_configs "$_dir/repo"
     echo hello > "$_dir/repo/README.md"
-    git -C "$_dir/repo" add -A
-    git -C "$_dir/repo" commit --quiet -m "chore: init"
-    git -C "$_dir/repo" push --quiet -u origin main
+    make_sandbox_repo --message "chore: init" "$_dir/repo"
+    make_sandbox_origin "$_dir/repo" "$_dir/origin.git"
 }
 
 # $1 = repo dir, $2 = env-var assignments to prepend (in addition to the required

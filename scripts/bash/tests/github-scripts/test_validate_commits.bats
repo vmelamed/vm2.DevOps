@@ -29,13 +29,8 @@ _validate_commits="$_gh_scripts_dir/validate-commits.sh"
 _make_repo_with_commits() {
     local _dir="$1"; shift
     mkdir -p "$_dir"
-    git -C "$_dir" init --quiet --initial-branch=main
-    git -C "$_dir" config user.email "test@test.local"
-    git -C "$_dir" config user.name "test"
     echo "init" > "$_dir/f.txt"
-    git -C "$_dir" add -A
-    git -C "$_dir" commit --quiet -m "chore: init"
-    git -C "$_dir" tag base
+    make_sandbox_repo --message "chore: init" --tag base "$_dir"
 
     local _subject
     for _subject in "$@"; do

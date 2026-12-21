@@ -97,29 +97,18 @@ _make_vm2_repos_fixture() {
     local _parent="$1"
 
     mkdir -p "$_parent/vm2.DevOps/.github/workflows"
-    git -C "$_parent/vm2.DevOps" init --quiet --initial-branch=main
-    git -C "$_parent/vm2.DevOps" config user.email "test@test.local"
-    git -C "$_parent/vm2.DevOps" config user.name "test"
     cat > "$_parent/vm2.DevOps/.github/workflows/_ci.yaml" <<'EOF'
 name: CI
 jobs:
   postrun-ci:
     name: Postrun-CI
 EOF
-    git -C "$_parent/vm2.DevOps" add -A
-    git -C "$_parent/vm2.DevOps" commit --quiet -m "chore: init"
-    git -C "$_parent/vm2.DevOps" tag v1.0.0
+    make_sandbox_repo --tag v1.0.0 --message "chore: init" "$_parent/vm2.DevOps"
 
     mkdir -p "$_parent/vm2.Templates/.github/workflows" \
              "$_parent/vm2.Templates/templates/AddNewPackage/content"
-    git -C "$_parent/vm2.Templates" init --quiet --initial-branch=main
-    git -C "$_parent/vm2.Templates" config user.email "test@test.local"
-    git -C "$_parent/vm2.Templates" config user.name "test"
-    echo "name: CI" > "$_parent/vm2.Templates/.github/workflows/ci.yaml"
     touch "$_parent/vm2.Templates/templates/AddNewPackage/content/.gitmessage"
-    git -C "$_parent/vm2.Templates" add -A
-    git -C "$_parent/vm2.Templates" commit --quiet -m "chore: init"
-    git -C "$_parent/vm2.Templates" tag v1.0.0
+    make_sandbox_repo --ci --tag v1.0.0 --message "chore: init" "$_parent/vm2.Templates"
 }
 
 # Builds a target project directory: an initialized (local-only, no remote) git repo with a
@@ -130,9 +119,6 @@ _make_target_repo() {
     local _dir="$1"
 
     mkdir -p "$_dir/.github/workflows"
-    git -C "$_dir" init --quiet --initial-branch=main
-    git -C "$_dir" config user.email "test@test.local"
-    git -C "$_dir" config user.name "test"
     cat > "$_dir/.github/workflows/CI.yaml" <<'EOF'
 name: CI
 jobs:
@@ -140,8 +126,7 @@ jobs:
     name: Postrun-CI
 EOF
     echo "hello" > "$_dir/README.md"
-    git -C "$_dir" add -A
-    git -C "$_dir" commit --quiet -m "chore: initial scaffold"
+    make_sandbox_repo --message "chore: initial scaffold" "$_dir"
 }
 
 _run_setup_repo() {
@@ -213,12 +198,8 @@ _run_setup_repo() {
     _install_fake_gh_auth_only "$BATS_TEST_TMPDIR/gh-bin"
     _make_vm2_repos_fixture "$BATS_TEST_TMPDIR/vm2repos"
     mkdir -p "$BATS_TEST_TMPDIR/vm2repos/target/.github/workflows"
-    git -C "$BATS_TEST_TMPDIR/vm2repos/target" init --quiet --initial-branch=main
-    git -C "$BATS_TEST_TMPDIR/vm2repos/target" config user.email t@t.local
-    git -C "$BATS_TEST_TMPDIR/vm2repos/target" config user.name t
     echo "name: Other" > "$BATS_TEST_TMPDIR/vm2repos/target/.github/workflows/other.yaml"
-    git -C "$BATS_TEST_TMPDIR/vm2repos/target" add -A
-    git -C "$BATS_TEST_TMPDIR/vm2repos/target" commit --quiet -m "chore: init"
+    make_sandbox_repo --message "chore: init" "$BATS_TEST_TMPDIR/vm2repos/target"
     run _run_setup_repo "$BATS_TEST_TMPDIR/gh-bin:$_bin" --quiet --vm2-repos "$BATS_TEST_TMPDIR/vm2repos" "$BATS_TEST_TMPDIR/vm2repos/target"
     assert_failure
     assert_output --partial "missing .github/workflows/CI.yaml"

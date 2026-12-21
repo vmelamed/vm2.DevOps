@@ -227,13 +227,10 @@ FAKE
 _lock_repo() {
     local _repo="$BATS_TEST_TMPDIR/repo"
     mkdir -p "$_repo/src/App" "$BATS_TEST_TMPDIR/bin"
-    git -C "$_repo" init -q
-    git -C "$_repo" config user.email test@example.invalid
-    git -C "$_repo" config user.name test
     echo '<Solution />' > "$_repo/repo.slnx"
     echo '<Project />' > "$_repo/src/App/App.csproj"
     echo '{"version":1,"old":true}' > "$_repo/src/App/packages.lock.json"
-    git -C "$_repo" add -A && git -C "$_repo" commit -q -m init
+    make_sandbox_repo --message init "$_repo"
     # Mirrors real 'dotnet restore <solution>' (as called by dotnet_restore): it regenerates a lock file only for a
     # project that still exists, never for one whose project was removed. Every restored solution is logged, so the
     # tests can check which ones were restored.

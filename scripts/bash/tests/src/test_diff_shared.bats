@@ -86,14 +86,7 @@ _config() {
 
 # Commits a directory as a git repository on 'main', with CI configured and one stable tag.
 _commit() {
-    mkdir -p "$1/.github/workflows"
-    echo "name: CI" > "$1/.github/workflows/CI.yaml"
-    git -C "$1" init --quiet --initial-branch=main
-    git -C "$1" config user.email "test@test.local"
-    git -C "$1" config user.name "test"
-    git -C "$1" add -A
-    git -C "$1" commit --quiet -m "chore: initial commit"
-    git -C "$1" tag v1.0.0
+    make_sandbox_repo --ci-file CI.yaml --tag v1.0.0 "$1"
 }
 
 # Creates a target repository: $1 - its name, $2 - its SDK version, $3... - files with their own content.
@@ -111,11 +104,7 @@ _target() {
 
 # Gives a repository an 'origin', a local bare one, and pushes 'main' there.
 _origin() {
-    local _bare
-    _bare="$_tmp/origins/$(basename "$1").git"
-    git init --quiet --bare --initial-branch=main "$_bare"
-    git -C "$1" remote add origin "$_bare"
-    git -C "$1" push --quiet --set-upstream origin main --tags
+    make_sandbox_origin "$1" "$_tmp/origins/$(basename "$1").git"
 }
 
 # Commits everything in a repository and pushes the current branch.
@@ -623,6 +612,7 @@ src/App/packages.lock.json"
     _target vm2.A 10.0.404 a.txt
     printf '#!/bin/bash\nexit 1\n' > "$_tmp/origins/vm2.A.git/hooks/pre-receive"
     chmod +x "$_tmp/origins/vm2.A.git/hooks/pre-receive"
+    git -C "$_tmp/origins/vm2.A.git" config core.hooksPath "$_tmp/origins/vm2.A.git/hooks"   # the sandbox disables hooks
     _run --quiet vm2.A
     assert_failure 1
     assert_output --partial "Failed to push"

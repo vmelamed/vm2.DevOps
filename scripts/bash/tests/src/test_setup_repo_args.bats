@@ -71,13 +71,8 @@ _sr() {
 _make_repo() {
     local _dir="$1"
     mkdir -p "$_dir/.github/workflows"
-    git -C "$_dir" init --quiet --initial-branch=main
-    git -C "$_dir" config user.email "test@test.local"
-    git -C "$_dir" config user.name "test"
     printf 'name: CI\njobs:\n  postrun-ci:\n    name: Postrun-CI\n' > "$_dir/.github/workflows/CI.yaml"
-    git -C "$_dir" add -A
-    git -C "$_dir" commit --quiet -m "chore: initial commit"
-    git -C "$_dir" tag v1.0.0
+    make_sandbox_repo --tag v1.0.0 "$_dir"
 }
 
 # A hermetic $VM2_REPOS: vm2.DevOps, vm2.Templates, and one target, vm2.Target (with a sub-directory 'src').
