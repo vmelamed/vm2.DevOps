@@ -83,4 +83,8 @@ _lib_vars="$(env -i HOME="$HOME" PATH="$PATH" bash -c '
 eval "$_lib_funcs"
 eval "$_lib_vars"
 
+# make_sandbox_repo, make_sandbox_origin, make_sandbox_clone: hermetic git repositories for the tests
+# shellcheck source=sandbox.bash
+source "$_setup_dir/sandbox.bash"
+
 unset _setup_dir _lib_funcs _lib_vars

@@ -24,6 +24,7 @@ bats_require_minimum_version 1.5.0
 
 load '../libs/bats-support/load'
 load '../libs/bats-assert/load'
+load '../helpers/sandbox'   # make_sandbox_repo and friends; this file does not load setup.bash
 
 _script_dir="$(cd "$(dirname "${BATS_TEST_FILENAME}")/../../src" && pwd)"
 _create_pr="$_script_dir/create-pr.sh"
@@ -80,14 +81,10 @@ EOF
 # and a `feature` branch checked out with one extra commit ahead of `origin/main`.
 _make_repo_with_feature_branch() {
     local _dir="$1"
-    git init --quiet --bare "$_dir/origin.git"
-    git clone --quiet "$_dir/origin.git" "$_dir/repo"
-    git -C "$_dir/repo" config user.email "test@test.local"
-    git -C "$_dir/repo" config user.name "test"
+    mkdir -p "$_dir/repo"
     echo "hi" > "$_dir/repo/f.txt"
-    git -C "$_dir/repo" add -A
-    git -C "$_dir/repo" commit --quiet -m "chore: init"
-    git -C "$_dir/repo" push --quiet origin main
+    make_sandbox_repo --message "chore: init" "$_dir/repo"
+    make_sandbox_origin "$_dir/repo" "$_dir/origin.git"
     git -C "$_dir/repo" checkout --quiet -b feature
     echo "more" >> "$_dir/repo/f.txt"
     git -C "$_dir/repo" commit --quiet -am "feat: add more"
@@ -243,9 +240,8 @@ EOF
     # Build a repo whose real default/upstream branch is NOT named 'main', to prove the
     # script actually reads gh's answer instead of hard-coding 'main'.
     git init --quiet --bare "$BATS_TEST_TMPDIR/origin.git"
-    git clone --quiet "$BATS_TEST_TMPDIR/origin.git" "$BATS_TEST_TMPDIR/repo"
-    git -C "$BATS_TEST_TMPDIR/repo" config user.email "test@test.local"
-    git -C "$BATS_TEST_TMPDIR/repo" config user.name "test"
+    sandbox_git_config "$BATS_TEST_TMPDIR/origin.git"
+    make_sandbox_clone "$BATS_TEST_TMPDIR/origin.git" "$BATS_TEST_TMPDIR/repo"
     git -C "$BATS_TEST_TMPDIR/repo" checkout --quiet -b trunk
     echo hi > "$BATS_TEST_TMPDIR/repo/f.txt"
     git -C "$BATS_TEST_TMPDIR/repo" add -A

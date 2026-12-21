@@ -42,15 +42,7 @@ setup() {
 # Builds a minimal local-only (no origin remote) git repo with CI config and one stable tag, so
 # __validate_repo_root's full logic can be exercised without any network activity.
 _make_local_repo() {
-    local _dir="$1"
-    mkdir -p "$_dir/.github/workflows"
-    git -C "$_dir" init --quiet --initial-branch=main
-    git -C "$_dir" config user.email "test@test.local"
-    git -C "$_dir" config user.name "test"
-    echo "name: CI" > "$_dir/.github/workflows/ci.yaml"
-    git -C "$_dir" add -A
-    git -C "$_dir" commit --quiet -m "chore: initial commit"
-    git -C "$_dir" tag v1.0.0
+    make_sandbox_repo --ci --tag v1.0.0 "$1"
 }
 
 # --- __validate_repo_root --------------------------------------------------------------------------

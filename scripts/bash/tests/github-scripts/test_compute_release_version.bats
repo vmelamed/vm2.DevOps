@@ -20,12 +20,8 @@ _compute_release="$_gh_scripts_dir/compute-release-version.sh"
 _make_fixture() {
     local _dir="$1"
     mkdir -p "$_dir"
-    git -C "$_dir" init --quiet -b main
-    git -C "$_dir" config user.email "test@test.local"
-    git -C "$_dir" config user.name "test"
     echo hi > "$_dir/f.txt"
-    git -C "$_dir" add -A
-    git -C "$_dir" commit --quiet -m "chore: init"
+    make_sandbox_repo --message "chore: init" "$_dir"
 }
 
 _commit() {

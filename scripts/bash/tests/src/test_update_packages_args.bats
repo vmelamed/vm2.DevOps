@@ -45,16 +45,7 @@ setup() {
 
 # A local-only (no origin remote) git repository on 'main', with CI configured and one stable tag.
 _make_repo() {
-    local _dir="$1"
-    mkdir -p "$_dir/.github/workflows"
-    git -C "$_dir" init --quiet --initial-branch=main
-    git -C "$_dir" config user.email "test@test.local"
-    git -C "$_dir" config user.name "test"
-    git -C "$_dir" config core.hooksPath /dev/null
-    echo "name: CI" > "$_dir/.github/workflows/ci.yaml"
-    git -C "$_dir" add -A
-    git -C "$_dir" commit --quiet -m "chore: initial commit"
-    git -C "$_dir" tag v1.0.0
+    make_sandbox_repo --ci --tag v1.0.0 "$1"
 }
 
 # $1: the PackageVersion line of the target's Directory.Packages.props (default: a well-formed one)

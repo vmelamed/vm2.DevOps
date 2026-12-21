@@ -52,14 +52,7 @@ _ds() {
 }
 
 _make_ci_repo() {
-    local _dir="$1"
-    mkdir -p "$_dir/.github/workflows"
-    git -C "$_dir" init --quiet --initial-branch=main
-    git -C "$_dir" config user.email "test@test.local"
-    git -C "$_dir" config user.name "test"
-    echo "name: CI" > "$_dir/.github/workflows/ci.yaml"
-    git -C "$_dir" add -A
-    git -C "$_dir" commit --quiet -m "chore: init"
+    make_sandbox_repo --ci --message "chore: init" "$1"
 }
 
 # =====================================================================================

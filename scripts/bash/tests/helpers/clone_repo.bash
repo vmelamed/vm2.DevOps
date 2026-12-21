@@ -6,14 +6,9 @@
 # A clone of a bare 'origin', on 'main' and identical to it.
 _clone_repo() {
     local _bare="$BATS_TEST_TMPDIR/origin.git" _repo="$BATS_TEST_TMPDIR/clone"
-    git init -q --bare -b main "$_bare"
-    git init -q -b main "$BATS_TEST_TMPDIR/seed"
-    git -C "$BATS_TEST_TMPDIR/seed" config user.email test@example.invalid
-    git -C "$BATS_TEST_TMPDIR/seed" config user.name test
+    mkdir -p "$BATS_TEST_TMPDIR/seed"
     echo one > "$BATS_TEST_TMPDIR/seed/file.txt"
-    git -C "$BATS_TEST_TMPDIR/seed" add -A && git -C "$BATS_TEST_TMPDIR/seed" commit -q -m init
-    git -C "$BATS_TEST_TMPDIR/seed" push -q "$_bare" main
-    git clone -q "$_bare" "$_repo"
-    git -C "$_repo" config user.email test@example.invalid
-    git -C "$_repo" config user.name test
+    make_sandbox_repo --message init "$BATS_TEST_TMPDIR/seed"
+    make_sandbox_origin "$BATS_TEST_TMPDIR/seed" "$_bare"
+    make_sandbox_clone "$_bare" "$_repo"
 }

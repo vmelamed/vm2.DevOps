@@ -21,16 +21,10 @@ _compute_prerelease="$_gh_scripts_dir/compute-prerelease-version.sh"
 
 _make_fixture() {
     local _dir="$1"
-    mkdir -p "$_dir/origin.git" "$_dir/repo"
-    git init --quiet --bare "$_dir/origin.git"
-    git -C "$_dir/repo" init --quiet -b main
-    git -C "$_dir/repo" config user.email "test@test.local"
-    git -C "$_dir/repo" config user.name "test"
-    git -C "$_dir/repo" remote add origin "$_dir/origin.git"
+    mkdir -p "$_dir/repo"
     echo hi > "$_dir/repo/f.txt"
-    git -C "$_dir/repo" add -A
-    git -C "$_dir/repo" commit --quiet -m "chore: init"
-    git -C "$_dir/repo" push --quiet -u origin main
+    make_sandbox_repo --message "chore: init" "$_dir/repo"
+    make_sandbox_origin "$_dir/repo" "$_dir/origin.git"
 }
 
 _commit() {

@@ -43,11 +43,7 @@ setup() {
 # $_main_sha is main's tip -- the merge-base of the two.
 _make_repo() {
     _repo="$_tmp/repo"
-    mkdir -p "$_repo"
-    git -C "$_repo" init --quiet --initial-branch=main
-    git -C "$_repo" config user.email "test@test.local"
-    git -C "$_repo" config user.name "test"
-    git -C "$_repo" commit --quiet --allow-empty -m "chore: one"
+    make_sandbox_repo --message "chore: one" "$_repo"
     git -C "$_repo" commit --quiet --allow-empty -m "chore: two"
     _main_sha=$(git -C "$_repo" rev-parse HEAD)
     git -C "$_repo" switch --quiet -c feature

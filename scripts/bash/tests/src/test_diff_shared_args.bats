@@ -60,15 +60,7 @@ setup() {
 # A local-only (no origin remote) git repository on 'main', with CI configured and one stable tag: it passes
 # __validate_repo_root()'s checks without any network activity (see test_git_vm2.bats).
 _make_repo() {
-    local _dir="$1"
-    mkdir -p "$_dir/.github/workflows"
-    git -C "$_dir" init --quiet --initial-branch=main
-    git -C "$_dir" config user.email "test@test.local"
-    git -C "$_dir" config user.name "test"
-    echo "name: CI" > "$_dir/.github/workflows/ci.yaml"
-    git -C "$_dir" add -A
-    git -C "$_dir" commit --quiet -m "chore: initial commit"
-    git -C "$_dir" tag v1.0.0
+    make_sandbox_repo --ci --tag v1.0.0 "$1"
 }
 
 # A hermetic $VM2_REPOS: vm2.DevOps, vm2.Templates (with the default SoT's content directory), and one target, vm2.Target.
