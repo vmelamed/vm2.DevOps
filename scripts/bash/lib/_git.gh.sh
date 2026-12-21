@@ -608,7 +608,7 @@ function open_pull_request()
     local -n __url_ref=$5
     __url_ref=''
 
-    __url_ref=$(cd "$_repo" && execute_with_retry --query --classify gh_failure \
+    __url_ref=$(cd -- "$_repo" && execute_with_retry --query --classify gh_failure \
                                     gh pr list \
                                         --head "$_branch" \
                                         --state open \
@@ -617,7 +617,7 @@ function open_pull_request()
     [[ -n $__url_ref ]] && return "$success"
 
     # stderr is not suppressed: it carries the dry-run line, or the reason why 'gh' failed
-    __url_ref=$(cd "$_repo" &&
+    __url_ref=$(cd -- "$_repo" &&
                 execute_with_retry --classify gh_failure \
                         gh pr create --head "$_branch" \
                             --title "$_title" \

@@ -45,6 +45,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     - [Function Parameter Validation](#function-parameter-validation)
     - [Argument-Dispatcher Precondition Ordering](#argument-dispatcher-precondition-ordering)
     - [Long-Form Options in Script Bodies](#long-form-options-in-script-bodies)
+    - [End of Options: `--` Before Variable Operands](#end-of-options----before-variable-operands)
     - [Message Templates](#message-templates)
     - [Side Effects and Dry-Run](#side-effects-and-dry-run)
 
@@ -747,6 +748,40 @@ readability, put the primary error code first, instead of using -ec at the end o
 # Exception: message()-family functions keep their short forms
 error "$err_argument_value" "Bad commit message: $subject"
 usage "$_rc" "Invalid argument value for the option <option_name>"
+```
+
+### End of Options: `--` Before Variable Operands
+
+A command reads an operand that starts with `-` as an option: `rm -rf "$dir"` with `dir='-f'` runs `rm -rf -f`. The
+argument parsers already reject such values from the command line, and most paths are absolute (`realpath`, `mktemp`,
+`$BASH_SOURCE`), so this is insurance, not a known hole. It costs two characters, and it matters most on `rm -rf`.
+
+- **`rm`, `cp`, `mv`, `mkdir`, `ln`, `cd`, `pushd`, `basename`, `dirname`, and `realpath` with a variable operand: always
+  `--`**, right before the first operand. The builtins `cd` and `pushd` accept it too. `--` does not change a lone `-`:
+  `cd -- -` still goes to `$OLDPWD`.
+- **`find` has no `--`.** A start path that begins with `-` is read as part of the expression, so make it absolute or
+  give it a `./` prefix:
+
+    ```bash
+    local _dir=$1
+    [[ $_dir == /* ]] || _dir=./$_dir     # find has no '--': a path starting with '-' would be read as an expression
+    readarray -t _files < <(find "$_dir" -type f -name '*.csproj')
+    ```
+
+    Not `realpath`: it also resolves symlinks and makes a relative path absolute, so `find` prints different paths.
+- **Git: never a blanket `--`.** In Git, `--` separates revisions from paths (`git checkout -- main` restores a file
+  named `main`). Validate the value instead (branch and tag names cannot start with `-`), and pass full refs
+  (`$git_heads_ns…`, `$git_tags_ns…`).
+- **Not needed:** a value that cannot start with `-` (`mktemp` output, a `realpath` result, `$BASH_SOURCE`, a literal),
+  and an option's own value (`git -C "$dir"`, `--head "$x"`): the option consumes it.
+
+```bash
+# Preferred
+execute rm -rf -- "$artifacts"
+test_name=$(basename -- "$test_project" .csproj)
+
+# Avoid: a value starting with '-' becomes an option
+execute rm -rf "$artifacts"
 ```
 
 ### Message Templates

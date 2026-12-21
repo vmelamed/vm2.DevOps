@@ -98,7 +98,7 @@ if [[ -z "$workflow_id" ]]; then
 fi
                                                                                                 exit_if_has_errors
 
-execute mkdir -p "$artifacts"                                                                   || exit_with_error "$err_tool_error" "Failed to create artifacts directory."
+execute mkdir -p -- "$artifacts"                                                                || exit_with_error "$err_tool_error" "Failed to create artifacts directory."
 
 if [[ -d "$artifacts" && -n "$(ls -A "$artifacts")" ]]; then
     renamed_artifacts_dir="$artifacts-$(date -u +"%Y%m%dT%H%M%S")"
@@ -115,10 +115,10 @@ if [[ -d "$artifacts" && -n "$(ls -A "$artifacts")" ]]; then
     trace "User selected option: $choice"
     case $choice in
         1)  warning "Deleting the directory '$artifacts'..."
-            execute rm -rf "$artifacts"
+            execute rm -rf -- "$artifacts"
             ;;
         2)  info "Renaming the directory '$artifacts' to '$renamed_artifacts_dir'..."
-            execute mv "$artifacts" "$renamed_artifacts_dir"                                    || error "$err_io_failure" "Failed to move '$artifacts' to '$renamed_artifacts_dir'."
+            execute mv -- "$artifacts" "$renamed_artifacts_dir"                                 || error "$err_io_failure" "Failed to move '$artifacts' to '$renamed_artifacts_dir'."
             ;;
         3)  trace "Exiting the script."
             exit 0

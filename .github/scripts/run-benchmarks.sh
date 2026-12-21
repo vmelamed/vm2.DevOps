@@ -60,7 +60,7 @@ if [[ -d "$artifacts_benchmarks" && -n "$(ls -A "$artifacts_benchmarks")" ]]; th
     if [[ -n "${CI:-}" ]]; then
         # Auto-delete in CI
         echo "Deleting existing artifacts directory (running in CI)..."
-        execute rm -rf "$artifacts_benchmarks"
+        execute rm -rf -- "$artifacts_benchmarks"
     else
         declare choice
         choose "The benchmark results directory '$artifacts_benchmarks' already exists. What do you want to do?" \
@@ -72,10 +72,10 @@ if [[ -d "$artifacts_benchmarks" && -n "$(ls -A "$artifacts_benchmarks")" ]]; th
         trace "User selected option: $choice"
         case $choice in
             1)  warning "Deleting the directory '$artifacts_benchmarks'..."
-                execute rm -rf "$artifacts_benchmarks"
+                execute rm -rf -- "$artifacts_benchmarks"
                 ;;
             2)  info "Renaming the directory '$artifacts_benchmarks' to '$renamed_artifacts_dir'..."
-                execute mv "$artifacts_benchmarks" "$renamed_artifacts_dir"                     || error "$err_io_failure" "Failed to move '$artifacts_benchmarks' to '$renamed_artifacts_dir'."
+                execute mv -- "$artifacts_benchmarks" "$renamed_artifacts_dir"                  || error "$err_io_failure" "Failed to move '$artifacts_benchmarks' to '$renamed_artifacts_dir'."
                 ;;
             3)  trace "Exiting the script."
                 exit 0
@@ -89,7 +89,7 @@ fi
 exit_if_has_errors
 
 trace "Creating artifacts directory(s)..."
-execute mkdir -p "$results_dir"                                                                 || error "$err_io_failure" "Failed to create the results directory '$results_dir'."
+execute mkdir -p -- "$results_dir"                                                              || error "$err_io_failure" "Failed to create the results directory '$results_dir'."
 
 declare -x benchmark_exec_path
 get_target_path "$benchmark_project" benchmark_exec_path

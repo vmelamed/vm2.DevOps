@@ -14,11 +14,13 @@ runs:
   using: composite
   steps:
     - name: Install jq ${{ inputs.version }}
+      env:
+        JQ_VERSION: ${{ inputs.version }}
       shell: bash
       run: |
         ver=$(jq --version 2>/dev/null | cut -d- -f2)
-        if ! command -v jq >/dev/null 2>&1 || [[ $ver != '${{ inputs.version }}' ]]; then
-            curl -sLo /tmp/jq "https://github.com/jqlang/jq/releases/download/jq-${{ inputs.version }}/jq-linux-amd64"
+        if ! command -v jq >/dev/null 2>&1 || [[ $ver != "$JQ_VERSION" ]]; then
+            curl -sLo /tmp/jq "https://github.com/jqlang/jq/releases/download/jq-$JQ_VERSION/jq-linux-amd64"
             sudo install /tmp/jq /usr/local/bin/jq
             rm -f /tmp/jq
             ver=$(jq --version 2>/dev/null | cut -d- -f2)

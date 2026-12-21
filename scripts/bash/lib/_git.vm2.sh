@@ -186,8 +186,8 @@ function __validate_repo_root()
     #    - try to resolve the repository path from the parameter alone,
     #      i.e., the current working directory or the absolute path provided as the first argument
     #    - or try to resolve the repository path relative to $_vm2_repos
-                            _path=$(realpath -e "$_repo" 2> "$noise_sink") ||
-                            _path=$(realpath -e "$_vm2_repos/${_repo#/}" 2> "$noise_sink")      || with_error _rc "$err_not_found" "Failed to find the repository '$_repo' in the current directory or in '$_vm2_repos'."
+                            _path=$(realpath -e -- "$_repo" 2> "$noise_sink") ||
+                            _path=$(realpath -e -- "$_vm2_repos/${_repo#/}" 2> "$noise_sink")   || with_error _rc "$err_not_found" "Failed to find the repository '$_repo' in the current directory or in '$_vm2_repos'."
     ((_rc==success))                                                                            || return "$_rc"
 
     trace "Resolved the path of the repository '$_repo' as '$_path' from the _repo parameter directly, or from vm2_repos/_repo"
@@ -364,6 +364,8 @@ function __search_repo_dir()
     local _start_from=$1
     local _look_for=$2
     local -n __result_dir="$3"
+    [[ $_start_from == /* ]] || _start_from=./$_start_from
+
 
     local _found_repo_dirs=0
     local _found_dirs=0

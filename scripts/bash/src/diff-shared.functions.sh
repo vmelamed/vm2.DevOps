@@ -683,8 +683,8 @@ function copy_file()
 
     _dest_dir=$(dirname "$_dest_file")
 
-                             [[ -d "$_dest_dir" ]] || execute mkdir -p "$_dest_dir"             || with_error _rc "$err_io_failure" "Failed to create the directory '$_dest_dir'."
-    ((_rc!=success))      || execute cp "$_src_file" "$_dest_file"                              || with_error _rc "$err_io_failure" "Failed to copy file '$_src_file' over '$_dest_file'"
+                             [[ -d "$_dest_dir" ]] || execute mkdir -p -- "$_dest_dir"          || with_error _rc "$err_io_failure" "Failed to create the directory '$_dest_dir'."
+    ((_rc!=success))      || execute cp -- "$_src_file" "$_dest_file"                           || with_error _rc "$err_io_failure" "Failed to copy file '$_src_file' over '$_dest_file'"
     ((_rc!=success))      || trace_files "copied" "$_src_file" "$_dest_file"
     ((_rc!=success))      || {
                                 is_in "$(basename "$_dest_file")" "${require_update_lock_files[@]}" &&
@@ -743,7 +743,7 @@ function copy_shared_block()
                             sed -n "${_dest_end_line},\$p" "$_dest_file"
                         } > "$_tmp_file"
 
-    ((_rc!=success)) || execute cp "$_tmp_file" "$_dest_file"                                   || with_error _rc "$err_io_failure" "Failed to copy the temporary file '$_tmp_file' over '$_dest_file'"
+    ((_rc!=success)) || execute cp -- "$_tmp_file" "$_dest_file"                                || with_error _rc "$err_io_failure" "Failed to copy the temporary file '$_tmp_file' over '$_dest_file'"
     ((_rc!=success)) || {
                             trace_files "copied" "$_src_file" "$_dest_file"
                             is_in "$(basename "$_dest_file")" "${require_update_lock_files[@]}" &&

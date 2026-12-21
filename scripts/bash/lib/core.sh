@@ -582,6 +582,8 @@ function find_files_by_precedence()
     local _dir=$1
     local -n __file_names=$2
     local _patterns=("${@:3}")
+
+    [[ $_dir == /* ]] || _dir=./$_dir
     local _pattern
 
     __file_names=()

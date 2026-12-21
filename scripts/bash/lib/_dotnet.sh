@@ -203,7 +203,7 @@ function refresh_repo_lock_files()
     # dotnet picks the SDK from the current directory (whatever that is), not from the repo,
     # so switch first to the repo and use the .NET tooling defined in global.json there
                                                                                                 # this would be a bizarre error, something bad is going on
-    pushd "$_repo" > "$noise_sink"                                                              ||  {
+    pushd -- "$_repo" > "$noise_sink"                                                           ||  {
                                                                                                         with_error _rc "$err_io_failure" "Failed to change the current working directory to the repo's root of the working tree '$_repo'."
                                                                                                         return "$_rc"
                                                                                                     }
