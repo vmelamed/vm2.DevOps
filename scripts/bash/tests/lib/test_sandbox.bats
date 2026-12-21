@@ -16,6 +16,15 @@ setup() {
     _repo="$BATS_TEST_TMPDIR/repo"
 }
 
+# Writes $BATS_TEST_TMPDIR/gitconfig, a global configuration whose core.hooksPath has the hook $1, which always fails.
+# Use it with GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig".
+_global_rejecting_hook() {
+    mkdir -p "$BATS_TEST_TMPDIR/hooks"
+    printf '#!/bin/sh\nexit 1\n' > "$BATS_TEST_TMPDIR/hooks/$1"
+    chmod +x "$BATS_TEST_TMPDIR/hooks/$1"
+    printf '[core]\n\thooksPath = %s\n' "$BATS_TEST_TMPDIR/hooks" > "$BATS_TEST_TMPDIR/gitconfig"
+}
+
 # --- make_sandbox_repo ----------------------------------------------------------------------------
 
 @test "make_sandbox_repo: creates the directory, a repository on 'main', and commits the files already in it" {
@@ -53,10 +62,7 @@ setup() {
 }
 
 @test "make_sandbox_repo: a global core.hooksPath does not run, so a rejecting hook cannot fail a commit" {
-    mkdir -p "$BATS_TEST_TMPDIR/hooks"
-    printf '#!/bin/sh\nexit 1\n' > "$BATS_TEST_TMPDIR/hooks/commit-msg"
-    chmod +x "$BATS_TEST_TMPDIR/hooks/commit-msg"
-    printf '[core]\n\thooksPath = %s\n' "$BATS_TEST_TMPDIR/hooks" > "$BATS_TEST_TMPDIR/gitconfig"
+    _global_rejecting_hook commit-msg
 
     GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig" make_sandbox_repo "$_repo"
 
@@ -106,6 +112,33 @@ setup() {
     assert_output --partial 'the directory is missing'
 }
 
+@test "make_sandbox_repo: fails on an option without its value, instead of looping forever" {
+    local _option
+    for _option in --ci-file --tag --message; do
+        run timeout 10 bash -c "source '$BATS_TEST_DIRNAME/../helpers/sandbox.bash'; make_sandbox_repo '$_repo' $_option"
+        assert_failure 2
+        assert_output --partial "missing value for '$_option'"
+    done
+}
+
+@test "make_sandbox_repo: a global reference-transaction hook cannot fail 'git init'" {
+    _global_rejecting_hook reference-transaction
+
+    GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig" make_sandbox_repo "$_repo"
+
+    run git -C "$_repo" rev-list --count HEAD
+    assert_output '1'
+}
+
+@test "make_sandbox_repo: a failed commit fails the function, also with errexit off" {
+    # an empty message aborts the commit; with no --tag, the last step would succeed and hide that
+    if make_sandbox_repo --message '' "$_repo" 2> /dev/null; then
+        fail "make_sandbox_repo succeeded, but the commit failed"
+    fi
+    run git -C "$_repo" rev-parse --verify --quiet HEAD
+    assert_failure
+}
+
 # --- make_sandbox_origin / make_sandbox_clone -----------------------------------------------------
 
 @test "make_sandbox_origin: pushes 'main' and the tags, and 'main' tracks 'origin/main'" {
@@ -131,4 +164,18 @@ setup() {
     assert_output "$(git -C "$_repo" rev-parse HEAD)"
     run git -C "$BATS_TEST_TMPDIR/clone" config --local user.email
     assert_output 'test@test.local'
+}
+
+@test "make_sandbox_clone: a failed clone fails the function, and leaves the destination alone" {
+    make_sandbox_repo "$_repo"
+    make_sandbox_origin "$_repo" "$BATS_TEST_TMPDIR/origin.git"
+    make_sandbox_repo --no-commit "$BATS_TEST_TMPDIR/existing"
+    git -C "$BATS_TEST_TMPDIR/existing" config --unset user.email
+
+    # the destination is not empty, so 'git clone' fails
+    if make_sandbox_clone "$BATS_TEST_TMPDIR/origin.git" "$BATS_TEST_TMPDIR/existing"; then
+        fail "make_sandbox_clone succeeded, but the clone failed"
+    fi
+    run git -C "$BATS_TEST_TMPDIR/existing" config --local user.email
+    assert_failure
 }
