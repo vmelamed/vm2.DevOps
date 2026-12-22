@@ -46,6 +46,9 @@ declare -xi summary_copied_count=0
 declare -xi summary_shared_skipped_count=0
 declare -xi summary_shared_copied_count=0
 
+declare -x repo_errors
+declare -x file_errors
+
 function add_summary_header()
 {
     (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the path to the target directory."
@@ -169,24 +172,24 @@ function summarize()
         --markdown
         --header "Summary:"
         --header "  Found:"
-        --name "Identical"        summary_identical_count
-        --name "Different"        summary_diff_count
-        --name "Ignored"          summary_ignore_count
-        --name "Held"             summary_held_count
+        --nameref "Identical"           summary_identical_count
+        --nameref "Different"           summary_diff_count
+        --nameref "Ignored"             summary_ignore_count
+        --nameref "Held"                summary_held_count
         --blank
-        --name "Shared Identical" summary_shared_identical_count
-        --name "Shared Different" summary_shared_diff_count
+        --nameref "Shared Identical"    summary_shared_identical_count
+        --nameref "Shared Different"    summary_shared_diff_count
         --header "  Actions:"
-        --name "Copied"           summary_copied_count
-        --name "Merged"           summary_merged_count
-        --name "Skipped"          summary_skipped_count
-        --name "Not Merged"       summary_not_merged_count
+        --nameref "Copied"              summary_copied_count
+        --nameref "Skipped"             summary_skipped_count
+        --nameref "Merged"              summary_merged_count
+        --nameref "Not Merged"          summary_not_merged_count
         --blank
-        --name "Shared Copied"    summary_shared_copied_count
-        --name "Shared Skipped"   summary_shared_skipped_count
+        --nameref "Shared Copied"       summary_shared_copied_count
+        --nameref "Shared Skipped"      summary_shared_skipped_count
         --header "  Errors:"
-        --name "Failed Repos"     repo_errors
-        --name "Failed Files"     file_errors
+        --nameref "Failed Repos"        repo_errors
+        --nameref "Failed Files"        file_errors
     )
     dump_vars "${args[@]}" >> "$summary_file"
 

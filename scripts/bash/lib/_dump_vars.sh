@@ -24,6 +24,7 @@ declare -x err_unexpected_error
 declare -x secret_str
 declare -x space_ch
 declare -x error_em
+declare -x bug_em
 
 declare -x default_table_format
 
@@ -99,8 +100,23 @@ function _write_title()
     printf "${__current_table_format["fmt_top_header"]}" "$1"
 }
 
+# shellcheck disable=SC2059 # Info: Don't use variables in the printf format string. Use printf '..%s..' "$foo".
+function __print_label_value()
+{
+    local _format=$1
+    local _label=$2
+    local _value=$3
+    local _is_secret=$4
+    local _gh_escape=$5
+
+    $_is_secret && { [[ -n $_value ]] && _value="$secret_str" || _value=''; }
+    $_gh_escape && _value=$(gh_escape "$_value")
+
+    printf "$_format" "$_label" "$_value"
+}
+
 #-----------------------------------------------------------------------------------------------
-# @description Writes a "name: value" line in the variable dump table for the named variable.
+# @description Writes a "name/label: value" line in the variable dump table for the variable.
 # Scalars, arrays, associative arrays, functions, and undefined/unbound variables are each
 # formatted differently.
 #
@@ -108,38 +124,38 @@ function _write_title()
 #   - Internal helper used by `dump_vars`. Do not call directly — its signature and behavior
 #     may change without notice.
 #
-# @arg $1 nameref _name the name of the variable to display.
-# @arg $2 bool _is_secret if true, prints the value of the `$secret_str` instead of the
+# @arg $1 _name the label name of the value to display (e.g. name of a variable or
+#   --name <literal string>).
+# @arg $2 _value the value to display
+# @arg $3 bool _is_secret if true, prints the value of the `$secret_str` instead of the
 #   actual value
-# @arg $3 string _name the name to display instead of the variable name. Optional if not
-#   provided, the variable's actual name - $1 is used. If $1 is an unbound value, this
-#   parameter is ignored and the variable itself is shown literally.
 # @arg $4 bool _github_escape if true, applies GitHub escaping to the output.
+# @arg $5 bool _by_ref if true, $2 is the name of a variable, an array, or a function to display,
+#   not a value
+#
 # @exitcode success=0: The line/header was printed (always, once past the argument validation gate).
 #
-# @stdout Formatted variable line showing the name and its value (or a placeholder for unbound
-#   or invalid names).
+# @stdout Formatted variable line showing the name of a variable or a label and variable's value.
 #
 # @example
-#   _write_line "build_result"
-#   _write_line "api_key" true
+#   _write_line "build_result" "$build_result" false false
+#   _write_line "api_key" "$api_key" true false
 #-----------------------------------------------------------------------------------------------
 # shellcheck disable=SC2059 # Don't use variables in the printf format string. Use printf "..%s.." "$foo".
 function _write_line()
 {
     local -i _rc="$success"
-    local _has_name=false
-
-    (( $# == 4 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 4 arguments (provided $#):" \
-                                                                                                                                "  - nameref to the variable to display" \
+    (( $# == 4 || $# == 5 ))                                                                    || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 4 arguments (provided $#):" \
+                                                                                                                                "  - the label of the value to display" \
+                                                                                                                                "  - the value to display" \
                                                                                                                                 "  - bool, if true, masks the value with the \$secret_str placeholder instead of printing it." \
-                                                                                                                                "  - string, the name to display instead of the variable name" \
-                                                                                                                                "  - bool, if true, applies GitHub escaping to the output"
+                                                                                                                                "  - bool, if true, applies GitHub escaping to the output" \
+                                                                                                                                "  - bool, if true, modifies the value in \$2 a reference rather than value"
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
-    [[ ! -v 3  || -z "$3" ]] || _has_name=true
-    [[ ! -v 1 ]]  || $_has_name || is_variable_name "$1"                                        || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid variable name (provided '${1-<missing>}')."
-    [[ ! -v 2 ]]  || is_boolean "$2"                                                            || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 2, the secret-masking flag, to be 'true' or 'false' (provided '${2-<missing>}')."
-    [[ ! -v 4 ]]  || is_boolean "$4"                                                            || bug "$err_argument_type" "${FUNCNAME[0]}() requires argument 4, the GitHub escaping flag, to be 'true' or 'false' (provided '${4-<missing>}')."
+    [[ ! -v 1 ]]  || [[ -n $1 ]]                                                                || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the label of the value to display, to be non-empty string (provided '${1-<missing>}')."
+    [[ ! -v 3 ]]  || is_boolean "$3"                                                            || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 3, the secret-masking flag, to be 'true' or 'false' (provided '${3-<missing>}')."
+    [[ ! -v 4 ]]  || is_boolean "$4"                                                            || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 4, the GitHub escaping flag, to be 'true' or 'false' (provided '${4-<missing>}')."
+    [[ ! -v 5 ]]  || is_boolean "$5"                                                            || bug "$err_argument_type"     "${FUNCNAME[0]}() requires argument 5, the reference modifier, to be 'true' or 'false' (provided '${5-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _current_table_format_name=''
@@ -150,42 +166,36 @@ function _write_line()
     _format=${__current_table_format["fmt_left_value"]}
     _format_i=${__current_table_format["fmt_ind__value"]}
 
-    local -n __var=$1
-    local _name=${3:-$1}
-    local _is_secret=$2
+    local _label=$1
+    local _value=$2
+    local _is_secret=$3
     local _github_escape=$4
-    local _value
+    local _by_ref=${5:-false}
 
-    if is_associative_array "$1"; then
-        printf "$_format" "$_name" "${#__var[@]} entries:"
+    if $_by_ref && is_associative_array "$_value"; then
+        local -n __a_arr=$_value
+        printf "$_format" "$_label" "${#__a_arr[@]} entries:"
         local _key
-        for _key in "${!__var[@]}"; do
-            $_github_escape && _value=$(gh_escape "${__var[$_key]}") || _value=${__var[$_key]}
-            printf "$_format_i" "$_key" "$_value"
+        for _key in "${!__a_arr[@]}"; do
+            __print_label_value "$_format_i" "$_key" "${__a_arr[$_key]}" "$_is_secret" "$_github_escape"
         done
 
-    elif is_indexed_array "$1"; then
-        printf "$_format" "$_name" "${#__var[@]} items:"
+    elif $_by_ref && is_indexed_array "$_value"; then
+        local -n __i_arr=$_value
+        printf "$_format" "$_label" "${#__i_arr[@]} items:"
         local -i _i
-        for (( _i=0; _i < ${#__var[@]}; _i++ )); do
-            $_github_escape && _value=$(gh_escape "${__var[_i]}") || _value=${__var[_i]}
-            printf "$_format_i" "[$_i]:" "$_value"
+        for (( _i=0; _i < ${#__i_arr[@]}; _i++ )); do
+            __print_label_value "$_format_i" "[$_i]:" "${__i_arr[$_i]}" "$_is_secret" "$_github_escape"
         done
 
-    elif is_function "$1"; then
-        printf "$_format" "$_name" "$1()"
+    elif $_by_ref && is_function "$_value"; then
+        printf "$_format" "$_label" "$_value()"
 
-    elif is_variable "$1"; then
-        [[ $_is_secret == true && -n  $__var ]] && _value="$secret_str" || _value="$__var"
-        $_github_escape && _value=$(gh_escape "$_value")
-        printf "$_format" "$_name" "$_value"
-
-    elif $_has_name; then
-        $_github_escape && _value=$(gh_escape "$1") || _value="$1"
-        printf "$_format" "$_name" "$_value"
+    elif $_by_ref; then
+        __print_label_value "$_format" "$_label" "${!_value}" "$_is_secret" "$_github_escape"
 
     else
-        printf "$_format" "$_name" "$error_em  unbound, undefined, or invalid variable"
+        __print_label_value "$_format" "$_label" "$_value" "$_is_secret" "$_github_escape"
     fi
 }
 
@@ -199,8 +209,11 @@ function _write_line()
 #     -h, --header <text>   Display the header text and the table's dividing horizontal lines
 #                           Pass the top header text first — subsequent -h/--header
 #                           occurrences are treated as mid headers
-#     -n, --name            The next entry specifies a display name for the following
-#                           variable, instead of its name
+#     -n, --name            The next entry specifies a literal display label for the following
+#                           literal scalar value, or name of an array variable, or function name
+#     -nr, nameref          The next entry specifies a literal display label for the following
+#                           name of a scalar variable, or name of an array variable, or function
+#                           name
 #     -m, --markdown        Render the table in markdown format instead of the current format
 #     -g, --graphical       Render the table in graphical format instead of the current format
 #     -b, --blank           Display a blank line in the table
@@ -217,8 +230,9 @@ function _write_line()
 #
 # @example
 #   dump_vars --header "Build Summary:" build_result warnings_count errors_count
-# @example
 #   dump_vars --markdown --header "Configuration:" config_path log_level --line setting1 setting2
+#   dump_vars --markdown --header "Configuration:" config_path log_level --line --name "Special Setting" $setting
+#   dump_vars --markdown --header "Configuration:" config_path log_level --line --nameref "Special Setting" setting
 #-----------------------------------------------------------------------------------------------
 # shellcheck disable=SC2059 # Don't use variables in the printf format string. Use printf '..%s..' "$foo".
 function dump_vars()
@@ -230,17 +244,26 @@ function dump_vars()
     local _gh_escape=false
     save_state _core_state
 
+    # scan the parameters for flags that affect the behavior of the whole function:
     set +x
-    local _flag
-    for _flag in "$@"; do
-        case ${_flag,,} in
-            -q|--quiet) set_quiet ;;
-            -f|--force) set_verbose ;;
-            -m|--markdown) set_table_format "markdown" ;;
-            -g|--graphical) set_table_format "graphical" ;;
-            -e|--gh-escape ) _gh_escape=true ;;
-            * ) ;;
-        esac
+    local __flag
+    local _ignore_next=0
+    for __flag in "$@"; do
+        if ((_ignore_next == 0)); then
+            case ${__flag,,} in
+                -q|--quiet)         set_quiet ;;
+                -f|--force)         set_verbose ;;
+                -m|--markdown)      set_table_format "markdown" ;;
+                -g|--graphical)     set_table_format "graphical" ;;
+                -e|--gh-escape )    _gh_escape=true ;;
+                -n|--name )         _ignore_next=2 ;;   # for now skip the next two args, will process them below
+                -nr|--nameref )     _ignore_next=2 ;;   # for now skip the next two args, will process them below
+                -h|--header )       _ignore_next=1 ;;   # for now skip the next arg, will process it below
+                * ) ;;
+            esac
+        else
+            ((_ignore_next--))
+        fi
     done
 
     ! is_verbose &&
@@ -251,40 +274,57 @@ function dump_vars()
     get_table_format _current_table_name
     local -n __current_table=$_current_table_name
 
+    # flags and values per line (lines for arrays)
     # for the proper behavior of this function change some global flags (to be restored before returning from the function)
-    local _top=true  # is this the top header?
+    local _top=true             # is this the top header?
     local _curr_is_header=false # is the current entry a header?
     local _next_is_header=false # is the next entry a header?
-    local _secret=false # is the current value a secret?
-    local _header_text # the text of the current header
-    local _name='' # the name of the current variable if specified with -n|--name
+    local _header_text          # the text of the current header
+    local _name_value=false     # is the next entry a pair of display-literal--value or a nameref (name-value in one nameref)
+    local __label=''            # the label of the current entry is either a var name or a literal
+    local __value=''            # the value of the current entry (for arrays and functions it is still a nameref)
+    local _is_secret=false      # is the current value a secret?
+    local _by_ref=false
 
     printf "${__current_table["top_top_header"]}"
     while (( $# > 0 )); do
-        _flag=$1
+        __flag=$1
         shift
-        case ${_flag,,} in
+        case ${__flag,,} in
             # already processed above in the initial flag parsing loop
-            -q|-f|-m|-g|-e|--quiet|--force|--markdown|--graphical|--gh-escape ) ;;
+            -q|-f|-m|-g|-e|--quiet|--force|--markdown|--graphical|--gh-escape )
+                # per call options that are already processed above
+                ;;
+
+            # per output line options
+            -s|--secret )
+                _is_secret=true
+                ;;
 
             -n|--name )
-                (( $# > 0 )) && {
-                    _name=$1
-                    shift
-                } || _name="$error_em  missing name"
+                _name_value=true
+                ;;
+
+            -nr|--nameref )
+                _name_value=true
+                _by_ref=true
                 ;;
 
             -h|--header )
                 _curr_is_header=true
-                _header_text="$error_em  The text of the header is missing"
-                (( $# > 0 )) && _header_text=$1 && shift
+                if (( $# == 0 )); then
+                    _header_text="$error_em  The text of the header is missing"
+                else
+                    _header_text=$1
+                    shift
+                fi
                 $_top &&
                     printf "${__current_table["fmt_top_header"]}" "$_header_text" ||
                     printf "${__current_table["fmt_mid_header"]}" "$_header_text"
                 ;;
 
             -c|--core-state )
-                _write_line _core_state false '' "$_gh_escape"
+                _write_line _core_state _core_state false "$_gh_escape" true
                 ;;
 
             -b|--blank )
@@ -295,36 +335,74 @@ function dump_vars()
                 printf "${__current_table["blank_dsh_line"]}"
                 ;;
 
-            -s|--secret )
-                _secret=true
-                ;;
+            * ) __label=$__flag
 
-            * ) _write_line "$_flag" "$_secret" "$_name" "$_gh_escape"
-                _name=''
-                _secret=false
-                # all options starting with '-' are already processed
-                ;;
+                # '--nameref label x' or  '--name label x'
+                if $_name_value; then
+                    if (( $# == 0 )); then
+                        # it's a bug for both '--name label x' and '--nameref label x' if 'x' is missing
+                        __value="$bug_em The value for '$__label' is missing."
+                        _by_ref=false
+                    elif $_by_ref; then
+                        # '--nameref label x' where x is an array, function, or variable passed by ref
+                        if is_array "$1" || is_function "$1" || is_variable "$1"; then
+                            __value=$1
+                            shift
+                        else
+                            # what is 'x'?
+                            __value="$bug_em '$1' is unbound, undefined, or invalid variable."
+                            _by_ref=false
+                            shift
+                        fi
+                    else
+                        # '--name label x' where x is a scalar passed by value
+                        __value="$1"
+                        shift
+                    fi
+
+                # 'x'
+                elif is_array "$__label" || is_function "$__label" || is_variable "$__label"; then
+                    # 'x' is array, function, or variable passed by name
+                    __value=$__label
+                    _by_ref=true
+
+                else
+                    # what is 'x'?
+                    __value="$bug_em '$__label' is unbound, undefined, or invalid variable."
+                    _by_ref=false
+                fi
+
+                _write_line "$__label" "$__value" "$_is_secret" "$_gh_escape" "$_by_ref"
+
+                __label=''
+                __value=''
+                _name_value=false
+                _is_secret=false
+                _by_ref=false
+               ;;
         esac
 
         if (( $# > 0 )); then
             [[ $1 == -h || $1 == --header ]] && _next_is_header=true
             if $_curr_is_header; then
+                # draw the bottom of the header
                 if $_next_is_header; then
-                    $_top &&
-                        printf "${__current_table["top_sub_header"]}" || # finish the top or middle header and start the sub-header section
+                    $_top &&                                                    # draw the bottom of a top or a sub header that is also the start of a sub-header
+                        printf "${__current_table["top_sub_header"]}" ||
                         printf "${__current_table["bot_top_header"]}"
                 else
-                    $_top &&
-                        printf "${__current_table["bot_top_header"]}" || # finish the top header
-                        printf "${__current_table["bot_mid_header"]}"    # finish the middle header
+                    $_top &&                                                    # draw the bottom of a top or a sub header that is not followed by a sub-header
+                        printf "${__current_table["bot_top_header"]}" ||
+                        printf "${__current_table["bot_mid_header"]}"
                 fi
-                _top=false
                 _curr_is_header=false
+                _top=false
             else
                 $_next_is_header && ! $_top &&
                     printf "${__current_table["top_mid_header"]}"
             fi
         fi
+
         _next_is_header=false
     done
     printf "${__current_table["bot_bot_header"]}";
