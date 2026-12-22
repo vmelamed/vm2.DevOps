@@ -75,7 +75,7 @@ function is_valid_packages_file()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Chooses the version a package should be upgraded to. Only stable release versions
+# @description Chooses the version a package should be updated to. Only stable release versions
 #   are considered. The result is the highest candidate that is strictly greater than the current
 #   version under SemVer precedence; otherwise the current version is kept (never a downgrade).
 #
@@ -86,9 +86,9 @@ function is_valid_packages_file()
 # @exitcode success=0: a version was chosen (it may be the current one).
 #
 # @example
-#   select_upgrade_version 1.0.0 chosen 1.1.0-preview.3 1.0.2 1.0.1
+#   select_update_version 1.0.0 chosen 1.1.0-preview.3 1.0.2 1.0.1
 #-----------------------------------------------------------------------------------------------
-function select_upgrade_version()
+function select_update_version()
 {
     (( $# >= 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 2 arguments (provided $#):" \
                                                                                                                                 "  - the current version" \
@@ -298,8 +298,8 @@ function query_package_versions()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Checks the versions of one section of a 'Directory.Packages.props' file against NuGet and upgrades what
-#   can be upgraded. Each result is recorded as a row: 'label|package|current|new|result'.
+# @description Checks the versions of one section of a 'Directory.Packages.props' file against NuGet and updates what
+#   can be updated. Each result is recorded as a row: 'label|package|current|new|result'.
 #   In dry-run mode the file is not changed; the rows say what would be updated.
 #
 # @arg $1 string Path to 'Directory.Packages.props'.
@@ -358,7 +358,7 @@ function update_section_versions()
         fi
 
         _selected=$_current
-        select_upgrade_version "$_current" _selected "${_found[@]}"
+        select_update_version "$_current" _selected "${_found[@]}"
 
         if [[ $_selected == "$_current" ]]; then
             _all_prerelease=true
