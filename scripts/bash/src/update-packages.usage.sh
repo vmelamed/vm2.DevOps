@@ -28,9 +28,9 @@ function usage_text()
 Usage:
   $script_name [<repository>]* [ --<long switch> | -<short switch> ]*
 
-  Upgrades the NuGet package versions in 'Directory.Packages.props' to the newest stable version found in the
-  configured NuGet sources, without downgrading. The shared block is upgraded in the SoT (vm2.Templates) first and then
-  copied to the repositories with 'diff-shared.sh'; each repository's own section is upgraded afterwards.
+  Updates the NuGet package versions in 'Directory.Packages.props' to the newest stable version found in the
+  configured NuGet sources, without downgrading. The shared block is updated in the SoT (vm2.Templates) first and then
+  copied to the repositories with 'diff-shared.sh'; each repository's own section is updated afterwards.
 
   A repository is changed in one of three ways:
     publish  on 'main', clean, and identical to 'origin/main': a branch 'deps/update-packages-<yyyy-mm-dd-hh-mm-ss>' is created,
@@ -38,11 +38,11 @@ Usage:
     inplace  anything else: the files are edited in the current branch and nothing is committed. A warning says so.
     skip     uncommitted changes exist: the repository is left untouched, with a warning.
 
-  The shared block is upgraded and copied only when 'vm2.Templates' is in 'publish' mode: its copies in the other
+  The shared block is updated and copied only when 'vm2.Templates' is in 'publish' mode: its copies in the other
   repositories must match a committed SoT. Otherwise the shared phase is skipped, with a warning.
 
 Parameters:
-  <repository>                  One or more repository names. Including 'vm2.Templates' also upgrades the shared block in the
+  <repository>                  One or more repository names. Including 'vm2.Templates' also updates the shared block in the
                                 SoT and copies it to the repositories (in 'publish' mode only, see above). If omitted, the
                                 repository of the current directory is used. The list of repositories can be replaced by
                                 the switch '--all-repositories', or '--all-repos', or just '-all'.

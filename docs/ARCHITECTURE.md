@@ -559,7 +559,7 @@ Development-time scripts not used in CI:
 | `setup-repo.sh`             | Bootstrap and configure a new GitHub repo                                           |
 | `add-spdx.sh`               | Add SPDX license headers to source files                                            |
 | `re-tag.sh`                 | Recreate a Git tag at a different commit                                            |
-| `update-packages.sh`        | Upgrade NuGet package versions in `Directory.Packages.props` across vm2 repos       |
+| `update-packages.sh`        | Update NuGet package versions in `Directory.Packages.props` across vm2 repos        |
 | `create-pr.sh`              | `gh` alias (`gh create-pr`) — PR with commits auto-populated                        |
 | `show-pr-comments.sh`       | Print a PR's reviews and inline comments (e.g. Copilot's); `--watch` waits for them |
 

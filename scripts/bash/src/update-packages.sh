@@ -190,7 +190,7 @@ commit_0=$(now_us)
 declare _pr_link
 declare -r commit_message="chore(deps): update NuGet package versions in '$dpp_file_name'"
 declare -r pr_title="chore(deps): update NuGet package versions in $dpp_file_name"
-declare -r pr_body="Automated dependency upgrade (stable versions only, never a downgrade) by '$script_name'."
+declare -r pr_body="Automated dependency update (stable versions only, never a downgrade) by '$script_name'."
 for repo in "${!target_repos[@]}"; do
     [[ ${modes[$repo]} == publish ]] || continue
     info "  $repo: committing, pushing, and opening a pull request..."

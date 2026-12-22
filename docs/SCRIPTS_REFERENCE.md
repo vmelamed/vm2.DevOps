@@ -315,10 +315,10 @@ wait. A typical loop is `git push && show-pr-comments.sh --watch`.
 
 ### update-packages.sh
 
-Upgrades the NuGet package versions in `Directory.Packages.props` to the newest stable version found in the configured
+Updates the NuGet package versions in `Directory.Packages.props` to the newest stable version found in the configured
 NuGet sources (never a downgrade, never a prerelease). When `vm2.Templates` is among the targets, the shared block is
-upgraded in the SoT first (`vm2.Templates/templates/<sot>/content/Directory.Packages.props`) and copied to the other
-targets with `diff-shared.sh`; each repository's own section is upgraded afterwards.
+updated in the SoT first (`vm2.Templates/templates/<sot>/content/Directory.Packages.props`) and copied to the other
+targets with `diff-shared.sh`; each repository's own section is updated afterwards.
 
 Versions are looked up with `dotnet package search <id> --exact-match --format json` against every source configured
 in the local `NuGet.config` (nuget.org and `github.vm2`); a package found in more than one source takes the highest
@@ -351,11 +351,11 @@ Every target repository is then classified:
 | `inplace` | anything else (a feature branch, a dirty-but-pushed state, no `origin` remote, etc.) | the files are edited in the current branch; nothing is committed                                                                                        |
 | `skip`    | uncommitted changes exist                                                            | the repository is left completely untouched                                                                                                             |
 
-**The shared block is upgraded and copied only when `vm2.Templates` is in `publish` mode.** The fan-out may update
+**The shared block is updated and copied only when `vm2.Templates` is in `publish` mode.** The fan-out may update
 repositories that are committed and pushed with a PR, so their copies of the shared block must match a committed SoT:
-upgrading them from an `inplace` SoT (e.g. on a feature branch) would put committed copies ahead of an uncommitted
+updating them from an `inplace` SoT (e.g. on a feature branch) would put committed copies ahead of an uncommitted
 source of truth, and the next `diff-shared.sh` run against `main` would report them as different. For any other mode
-of `vm2.Templates`, the shared phase is skipped with a warning; each repository's own section is still upgraded.
+of `vm2.Templates`, the shared phase is skipped with a warning; each repository's own section is still updated.
 
 The lock files of every `publish` or `inplace` repository are regenerated: every project (`*.csproj`, except under
 `.git`, `bin`, `obj`, and `templates` directories) is restored with `dotnet restore --force-evaluate`, which rewrites an
@@ -368,7 +368,7 @@ would commit, push, and open a pull request for.
 
 | Option                              | Short  | Default      | Description                                                                                                                |
 | :---------------------------------- | :----- | :----------- | :------------------------------------------------------------------------------------------------------------------------- |
-| `<repository>...`                   |        | current repo | One or more repository names. Including `vm2.Templates` also upgrades the shared block in the SoT (in `publish` mode only) |
+| `<repository>...`                   |        | current repo | One or more repository names. Including `vm2.Templates` also updates the shared block in the SoT (in `publish` mode only) |
 | `--all-repositories`, `--all-repos` | `-all` | —            | All repositories in `vm2_repositories`; those without `Directory.Packages.props` are skipped                               |
 | `--vm2-repos <dir>`                 | `-r`   | `$VM2_REPOS` | Parent directory of all vm2 repositories                                                                                   |
 | `--summary-file <file>`             | `-sf`  | temp file    | Write the run summary to `<file>` in Markdown (rendered and deleted if omitted)                                            |

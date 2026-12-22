@@ -29,46 +29,46 @@ _up() {
     "
 }
 
-# --- select_upgrade_version ---------------------------------------------------------------------
+# --- select_update_version ---------------------------------------------------------------------
 
-@test "select_upgrade_version: picks the highest stable candidate that is newer than the current version" {
-    run _up "declare chosen=''; select_upgrade_version 1.0.0 chosen 1.0.2 1.2.0 1.1.0; echo \"\$chosen\""
+@test "select_update_version: picks the highest stable candidate that is newer than the current version" {
+    run _up "declare chosen=''; select_update_version 1.0.0 chosen 1.0.2 1.2.0 1.1.0; echo \"\$chosen\""
     assert_success
     assert_output "1.2.0"
 }
 
-@test "select_upgrade_version: keeps the current version when no candidate is newer" {
-    run _up "declare chosen=''; select_upgrade_version 1.2.0 chosen 1.0.0 1.2.0; echo \"\$chosen\""
+@test "select_update_version: keeps the current version when no candidate is newer" {
+    run _up "declare chosen=''; select_update_version 1.2.0 chosen 1.0.0 1.2.0; echo \"\$chosen\""
     assert_success
     assert_output "1.2.0"
 }
 
-@test "select_upgrade_version: ignores prerelease candidates" {
-    run _up "declare chosen=''; select_upgrade_version 1.0.0 chosen 1.5.0-preview.1 1.0.1; echo \"\$chosen\""
+@test "select_update_version: ignores prerelease candidates" {
+    run _up "declare chosen=''; select_update_version 1.0.0 chosen 1.5.0-preview.1 1.0.1; echo \"\$chosen\""
     assert_success
     assert_output "1.0.1"
 }
 
-@test "select_upgrade_version: never downgrades a current prerelease to an older stable" {
-    run _up "declare chosen=''; select_upgrade_version 1.1.0-preview.3 chosen 1.0.2 1.0.0; echo \"\$chosen\""
+@test "select_update_version: never downgrades a current prerelease to an older stable" {
+    run _up "declare chosen=''; select_update_version 1.1.0-preview.3 chosen 1.0.2 1.0.0; echo \"\$chosen\""
     assert_success
     assert_output "1.1.0-preview.3"
 }
 
-@test "select_upgrade_version: a stable candidate newer than a current prerelease is chosen" {
-    run _up "declare chosen=''; select_upgrade_version 1.1.0-preview.3 chosen 1.1.0 1.0.2; echo \"\$chosen\""
+@test "select_update_version: a stable candidate newer than a current prerelease is chosen" {
+    run _up "declare chosen=''; select_update_version 1.1.0-preview.3 chosen 1.1.0 1.0.2; echo \"\$chosen\""
     assert_success
     assert_output "1.1.0"
 }
 
-@test "select_upgrade_version: with no candidates the current version is kept" {
-    run _up "declare chosen=''; select_upgrade_version 1.0.0 chosen; echo \"\$chosen\""
+@test "select_update_version: with no candidates the current version is kept" {
+    run _up "declare chosen=''; select_update_version 1.0.0 chosen; echo \"\$chosen\""
     assert_success
     assert_output "1.0.0"
 }
 
-@test "select_upgrade_version: bug-exits with fewer than two arguments" {
-    run _up "declare chosen=''; select_upgrade_version 1.0.0"
+@test "select_update_version: bug-exits with fewer than two arguments" {
+    run _up "declare chosen=''; select_update_version 1.0.0"
     assert_failure "$err_invalid_arguments"
 }
 
