@@ -45,6 +45,7 @@ declare -x sot                  # the source of truth name, usually 'AddNewPacka
 declare -x sot_path             # the path to the source of truth folder, usually '$VM2_REPOS/vm2.Templates/templates/<sot>/content'
 declare -x target_repos         # dictionary: repo name => repo path
 declare -x summary_file         # the path to the summary file for the update operation(s)
+declare -x allow_major          # also take a new major version (a new minor version for 0.x)
 
 # timing variables for performance measurement. us stands for microseconds.
 declare -xi search_us=0
@@ -190,7 +191,13 @@ commit_0=$(now_us)
 declare _pr_link
 declare -r commit_message="chore(deps): update NuGet package versions in '$dpp_file_name'"
 declare -r pr_title="chore(deps): update NuGet package versions in $dpp_file_name"
-declare -r pr_body="Automated dependency update (stable versions only, never a downgrade) by '$script_name'."
+declare pr_body="Automated dependency update (stable versions only, never a downgrade) by '$script_name'."
+if $allow_major; then
+    pr_body+=" Run with '--allow-major': new major versions are included -- review them for breaking changes."
+else
+    pr_body+=" New major versions are held back; run with '--allow-major' to take them."
+fi
+readonly pr_body
 for repo in "${!target_repos[@]}"; do
     [[ ${modes[$repo]} == publish ]] || continue
     info "  $repo: committing, pushing, and opening a pull request..."
@@ -249,11 +256,11 @@ done
 {
     echo "## Package versions"
     echo
-    echo "| Repository | Package | Current | New | Result |"
-    echo "|:-----------|:--------|:--------|:----|:-------|"
+    echo "| Repository | Package | Current | New | Latest | Result |"
+    echo "|:-----------|:--------|:--------|:----|:-------|:-------|"
     for row in "${summary_rows[@]}"; do
-        IFS='|' read -r _label _package _current _new _result <<< "$row"
-        echo "| $_label | $_package | $_current | $_new | $_result |"
+        IFS='|' read -r _label _package _current _new _latest _result <<< "$row"
+        echo "| $_label | $_package | $_current | $_new | $_latest | $_result |"
     done
     echo
     echo "## Repository status"

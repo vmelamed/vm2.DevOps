@@ -326,10 +326,19 @@ stable version across all of them. Package IDs are matched case-insensitively (G
 lowercased), but the casing already in the file is kept when a version is rewritten. Versions are compared with SemVer
 precedence (`scripts/bash/lib/_semver.sh`).
 
+**New major versions are held back.** A package is updated only to a version compatible with the one in use
+(`is_semver_compatible`, the caret range `^` of npm and Cargo): the same major version, or the same minor version for a
+`0.x` package (SemVer 2.0.0 §4). `--allow-major` (`-am`) also takes the new major versions. A version number says
+nothing about the target frameworks a package supports (e.g. `Microsoft.Extensions.Configuration` 11.0.1 still ships a
+`net10.0` build), so the lock-file restore is what checks them: a package without a compatible build fails it with
+`NU1202`. A current version that is not SemVer 2.0.0 (a four-part version such as `18.0.36421.1`, or a range such as
+`[1.0]`) is left as it is, without a search.
+
 ```bash
 update-packages.sh                                  # the repository of the current directory
 update-packages.sh vm2.Ulid vm2.Glob
 update-packages.sh --all-repos --dry-run
+update-packages.sh vm2.Templates --allow-major --dry-run   # what the new major versions would be
 update-packages.sh vm2.Templates vm2.Ulid --summary-file /tmp/update-packages.md
 ```
 
@@ -372,10 +381,11 @@ would commit, push, and open a pull request for.
 | `--all-repositories`, `--all-repos` | `-all` | —            | All repositories in `vm2_repositories`; those without `Directory.Packages.props` are skipped                               |
 | `--vm2-repos <dir>`                 | `-r`   | `$VM2_REPOS` | Parent directory of all vm2 repositories                                                                                   |
 | `--summary-file <file>`             | `-sf`  | temp file    | Write the run summary to `<file>` in Markdown (rendered and deleted if omitted)                                            |
+| `--allow-major`                     | `-am`  | off          | Also take new major versions (new minor versions for `0.x`)                                                                |
 
-The summary covers the package versions checked (current → new, or why not: already latest, prerelease only, not found
-in any source, search failed), each repository's mode and status (including the opened PR's URL), the warnings, and a
-per-phase timing table.
+The summary covers the package versions checked (current → new, the latest version found, and why not: already latest,
+held back, prerelease only, non-SemVer version, not found in any source, search failed), each repository's mode and
+status (including the opened PR's URL), the warnings, and a per-phase timing table.
 
 ### Other Utilities
 

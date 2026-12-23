@@ -226,6 +226,7 @@ declare -xr left_arrow_em='⬅️'
 declare -xr right_arrow_em='➡️'
 declare -xr up_arrow_em='⬆️'
 declare -xr down_arrow_em='⬇️'
+declare -xr hold_em='⏸️'
 declare -xr trace_em='🐾'
 
 if [[ -t 1 ]]; then

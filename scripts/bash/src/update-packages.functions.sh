@@ -19,6 +19,10 @@ declare -x question_em
 declare -x right_arrow_em
 declare -x check_em
 declare -x up_arrow_em
+declare -x hold_em
+
+# this script's arguments
+declare -x allow_major
 
 # timing variables for performance measurement. us stands for microseconds.
 declare -x search_us
@@ -75,40 +79,53 @@ function is_valid_packages_file()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Chooses the version a package should be updated to. Only stable release versions
-#   are considered. The result is the highest candidate that is strictly greater than the current
-#   version under SemVer precedence; otherwise the current version is kept (never a downgrade).
+# @description Finds, among the candidate versions of a package, the two versions it can be updated to. Only stable
+#   release versions are considered, and neither result is ever lower than the current version (never a downgrade):
+#     - the highest candidate compatible with the current version (`is_semver_compatible`: the same major version, or
+#       the same 0.minor for a 0.x package), or the current version when there is none;
+#     - the highest candidate overall, a new major version included, or the current version when there is none.
+#   The function only reports what is available; the caller decides which one to take (e.g. '--allow-major').
 #
-# @arg $1 string The package's current version, as written in 'Directory.Packages.props'.
-# @arg $2 nameref The name of a variable that receives the chosen version.
-# @arg $@ string Candidate versions found by the search (zero or more; prereleases are ignored).
+# @arg $1 string The package's current version, as written in 'Directory.Packages.props': a SemVer 2.0.0 version.
+# @arg $2 nameref The name of a variable that receives the highest compatible version.
+# @arg $3 nameref The name of a variable that receives the highest version.
+# @arg $@ string Candidate versions found by the search (zero or more; prereleases and non-SemVer versions are ignored).
 #
-# @exitcode success=0: a version was chosen (it may be the current one).
+# @exitcode success=0: always.
 #
 # @example
-#   select_update_version 1.0.0 chosen 1.1.0-preview.3 1.0.2 1.0.1
+#   select_update_version 10.0.5 compatible latest 10.0.15 11.0.1 11.1.0-preview.1    # compatible=10.0.15 latest=11.0.1
 #-----------------------------------------------------------------------------------------------
 function select_update_version()
 {
-    (( $# >= 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 2 arguments (provided $#):" \
+    (( $# >= 3 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires at least 3 arguments (provided $#):" \
                                                                                                                                 "  - the current version" \
-                                                                                                                                "  - the name of the variable that receives the chosen version" \
+                                                                                                                                "  - the name of the variable that receives the highest compatible version" \
+                                                                                                                                "  - the name of the variable that receives the highest version" \
                                                                                                                                 "  - zero or more candidate versions"
-    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the current version, to be non-empty."
-    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the chosen version (provided '${2-<missing>}')."
+    [[ ! -v 1 ]] || is_semver "$1"                                                              || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the current version, to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the highest compatible version (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 3 to name a writable variable for the highest version (provided '${3-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _current=$1
-    local -n __chosen=$2
+    local -n __compatible=$2
+    local -n __latest=$3
 
-    __chosen=$_current
+    __compatible=$_current
+    __latest=$_current
 
     local _candidate
 
-    shift 2
+    shift 3
     for _candidate in "$@"; do
-        is_semver_release "$_candidate" || continue
-        semver_gt "$_candidate" "$__chosen" && __chosen=$_candidate
+        is_semver_release "$_candidate"                                                         || continue
+        if semver_gt "$_candidate" "$__latest"; then
+            __latest=$_candidate
+        fi
+        if semver_gt "$_candidate" "$__compatible" && is_semver_compatible "$_current" "$_candidate"; then
+            __compatible=$_candidate
+        fi
     done
 
     return "$success"
@@ -299,8 +316,11 @@ function query_package_versions()
 
 #-----------------------------------------------------------------------------------------------
 # @description Checks the versions of one section of a 'Directory.Packages.props' file against NuGet and updates what
-#   can be updated. Each result is recorded as a row: 'label|package|current|new|result'.
-#   In dry-run mode the file is not changed; the rows say what would be updated.
+#   can be updated: to the highest compatible stable version (the same major version, see `is_semver_compatible`), or,
+#   when '$allow_major' is true, to the highest stable version. Each result is recorded as a row:
+#   'label|package|current|new|latest|result', where 'latest' is the highest stable version found, so the summary shows
+#   what was held back. A current version that is not SemVer 2.0.0 (e.g. '18.0.36421.1', or a range like '[1.0]') is
+#   skipped without a search. In dry-run mode the file is not changed; the rows say what would be updated.
 #
 # @arg $1 string Path to 'Directory.Packages.props'.
 # @arg $2 string Section to process: 'shared' or 'repo'.
@@ -330,7 +350,7 @@ function update_section_versions()
     local -A _versions=()   # Associative array of package ID => current version
     local -a _ids=()        # array of package IDs
     local -a _found=()      # array of versions found for the package
-    local _current _selected _candidate _result _all_prerelease _query_rc _t0
+    local _current _compatible _latest _selected _candidate _result _all_prerelease _query_rc _t0 _t1
 
     read_package_versions "$_file" "$_section" _versions
     (( ${#_versions[@]} > 0 )) && readarray -t _ids < <(printf '%s\n' "${!_versions[@]}" | sort -f)
@@ -341,6 +361,11 @@ function update_section_versions()
     for _id in "${_ids[@]}"; do
         _current=${_versions[$_id]}
 
+        if ! is_semver "$_current"; then
+            __rows_ref+=("$_label|$_id|$_current|-|-|$right_arrow_em non-SemVer version; skipped")
+            continue
+        fi
+
         trace "$_label: checking '$_id' (current: $_current)..."
         _t0=$(now_us)
         query_package_versions "$_id" _found && _query_rc=0 || _query_rc=$?
@@ -349,36 +374,46 @@ function update_section_versions()
         search_count=$(( search_count + 1 ))
 
         if (( _query_rc != success )); then
-            __rows_ref+=("$_label|$_id|$_current|-|$fail_em search failed")
+            __rows_ref+=("$_label|$_id|$_current|-|-|$fail_em search failed")
             continue
         fi
         if (( ${#_found[@]} == 0 )); then
-            __rows_ref+=("$_label|$_id|$_current|-|$question_em not found in any source")
+            __rows_ref+=("$_label|$_id|$_current|-|-|$question_em not found in any source")
             continue
         fi
 
-        _selected=$_current
-        select_update_version "$_current" _selected "${_found[@]}"
+        select_update_version "$_current" _compatible _latest "${_found[@]}"
+
+        if $allow_major; then
+            _selected=$_latest
+        else
+            _selected=$_compatible
+        fi
 
         if [[ $_selected == "$_current" ]]; then
             _all_prerelease=true
             for _candidate in "${_found[@]}"; do
-                is_semver_release "$_candidate" && _all_prerelease=false
+                if is_semver_release "$_candidate"; then
+                    _all_prerelease=false
+                fi
             done
-            if $_all_prerelease; then
+            if [[ $_latest != "$_current" ]]; then
+                _result="$hold_em held back (new major)"
+            elif $_all_prerelease; then
                 _result="$right_arrow_em prerelease only"
             else
                 _result="$check_em already latest"
             fi
-            __rows_ref+=("$_label|$_id|$_current|$_selected|$_result")
+            __rows_ref+=("$_label|$_id|$_current|$_selected|$_latest|$_result")
             continue
         fi
 
         if set_package_version "$_file" "$_section" "$_id" "$_selected"; then
             _result="$up_arrow_em updated"
+            [[ $_latest == "$_selected" ]] || _result+=" · $_latest held back"
         else
             _result="$fail_em failed to write"
         fi
-        __rows_ref+=("$_label|$_id|$_current|$_selected|$_result")
+        __rows_ref+=("$_label|$_id|$_current|$_selected|$_latest|$_result")
     done
 }

@@ -131,3 +131,22 @@ _make_vm2_repos() {
     refute_output --partial 'Invalid package lines'
     assert_output --partial "errors=1 summary_file=''"
 }
+
+# =====================================================================================
+# parse_arguments(): --allow-major
+# =====================================================================================
+
+@test "parse_arguments: new major versions are held back by default" {
+    run _ua "parse_arguments vm2.Ulid; echo \"allow_major=\$allow_major\""
+    assert_success
+    assert_output "allow_major=false"
+}
+
+@test "parse_arguments: --allow-major and -am allow new major versions" {
+    run _ua "parse_arguments vm2.Ulid --allow-major; echo \"allow_major=\$allow_major\""
+    assert_success
+    assert_output "allow_major=true"
+    run _ua "parse_arguments -am vm2.Ulid; echo \"allow_major=\$allow_major\""
+    assert_success
+    assert_output "allow_major=true"
+}

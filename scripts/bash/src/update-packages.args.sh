@@ -37,6 +37,7 @@ declare -x sot=$default_sot                                     # the source of 
 declare -x sot_path                                             # the path to the source of truth folder, usually '$VM2_REPOS/vm2.Templates/templates/<sot>/content'
 declare -A target_repos=()                                      # dictionary: repo name => repo path
 declare -x summary_file=''                                      # the path to the summary file for the update operation(s)
+declare -x allow_major=false                                    # also take a new major version (a new minor version for 0.x)
 
 declare -a arguments=(
     vm2_repos
@@ -44,6 +45,7 @@ declare -a arguments=(
     sot_path
     target_repos
     summary_file
+    allow_major
 )
 
 function get_arguments()
@@ -86,6 +88,10 @@ function parse_arguments()
                 for _repo in "${vm2_repositories[@]}"; do
                     is_in "$_repo" "${!target_repos[@]}" || target_repos+=([$_repo]='')
                 done
+                ;;
+
+            -am|--allow-major )
+                allow_major=true
                 ;;
 
             -sf|--summary-file )
@@ -185,6 +191,7 @@ function resolve_arguments()
     readonly sot_path
     readonly target_repos
     readonly summary_file
+    readonly allow_major
 
     return "$success"
 }
