@@ -29,8 +29,11 @@ Usage:
   $script_name [<repository>]* [ --<long switch> | -<short switch> ]*
 
   Updates the NuGet package versions in 'Directory.Packages.props' to the newest stable version found in the
-  configured NuGet sources, without downgrading. The shared block is updated in the SoT (vm2.Templates) first and then
-  copied to the repositories with 'diff-shared.sh'; each repository's own section is updated afterwards.
+  configured NuGet sources, without downgrading, and within the current major version (for a 0.x package, the current
+  minor version): a new major version may break the API, so it is held back unless '--allow-major' is given. The summary
+  shows the latest version of each package, so what was held back is visible. The shared block is updated in the SoT
+  (vm2.Templates) first and then copied to the repositories with 'diff-shared.sh'; each repository's own section is
+  updated afterwards.
 
   A repository is changed in one of three ways:
     publish  on 'main', clean, and identical to 'origin/main': a branch 'deps/update-packages-<yyyy-mm-dd-hh-mm-ss>' is created,
@@ -56,10 +59,13 @@ Switches:
   -all, --all-repos, --all-repositories
                                 Update all pre-defined vm2 repositories under \$VM2_REPOS with the SoT, one by one. The set is
                                 defined in 'lib/_constants.sh'.
+  -am, --allow-major            Also take a new major version (for a 0.x package, a new minor version). Restore checks
+                                that the new version still supports the projects' target frameworks.
 
 Examples:
   $script_name
   $script_name --dry-run vm2.Ulid
+  $script_name --dry-run --allow-major vm2.Templates
   $script_name --all-repositories --summary-file last-update-packages.md
   $script_name vm2.Ulid vm2.Glob
 $_common_args

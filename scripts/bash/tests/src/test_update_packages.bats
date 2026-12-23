@@ -18,6 +18,11 @@ declare -gx err_argument_value
 declare -gx err_tool_error
 declare -gx err_not_found
 declare -gx err_logic_error
+declare -gx up_arrow_em
+declare -gx hold_em
+declare -gx check_em
+declare -gx right_arrow_em
+declare -gx question_em
 
 _src_dir="$(cd "$lib_dir/../src" && pwd)"
 
@@ -31,45 +36,187 @@ _up() {
 
 # --- select_update_version ---------------------------------------------------------------------
 
+# $1: the current version; the rest: the candidates. Prints "<compatible> <latest>".
+_select() {
+    run _up "declare compatible='' latest=''; select_update_version $*; echo \"\$compatible \$latest\""
+}
+
 @test "select_update_version: picks the highest stable candidate that is newer than the current version" {
-    run _up "declare chosen=''; select_update_version 1.0.0 chosen 1.0.2 1.2.0 1.1.0; echo \"\$chosen\""
+    _select 1.0.0 compatible latest 1.0.2 1.2.0 1.1.0
     assert_success
-    assert_output "1.2.0"
+    assert_output "1.2.0 1.2.0"
 }
 
 @test "select_update_version: keeps the current version when no candidate is newer" {
-    run _up "declare chosen=''; select_update_version 1.2.0 chosen 1.0.0 1.2.0; echo \"\$chosen\""
+    _select 1.2.0 compatible latest 1.0.0 1.2.0
     assert_success
-    assert_output "1.2.0"
+    assert_output "1.2.0 1.2.0"
 }
 
 @test "select_update_version: ignores prerelease candidates" {
-    run _up "declare chosen=''; select_update_version 1.0.0 chosen 1.5.0-preview.1 1.0.1; echo \"\$chosen\""
+    _select 1.0.0 compatible latest 1.5.0-preview.1 1.0.1
     assert_success
-    assert_output "1.0.1"
+    assert_output "1.0.1 1.0.1"
+}
+
+@test "select_update_version: ignores non-SemVer candidates" {
+    _select 1.0.0 compatible latest 1.0.1 18.0.36421.1
+    assert_success
+    assert_output "1.0.1 1.0.1"
 }
 
 @test "select_update_version: never downgrades a current prerelease to an older stable" {
-    run _up "declare chosen=''; select_update_version 1.1.0-preview.3 chosen 1.0.2 1.0.0; echo \"\$chosen\""
+    _select 1.1.0-preview.3 compatible latest 1.0.2 1.0.0
     assert_success
-    assert_output "1.1.0-preview.3"
+    assert_output "1.1.0-preview.3 1.1.0-preview.3"
 }
 
 @test "select_update_version: a stable candidate newer than a current prerelease is chosen" {
-    run _up "declare chosen=''; select_update_version 1.1.0-preview.3 chosen 1.1.0 1.0.2; echo \"\$chosen\""
+    _select 1.1.0-preview.3 compatible latest 1.1.0 1.0.2
     assert_success
-    assert_output "1.1.0"
+    assert_output "1.1.0 1.1.0"
 }
 
 @test "select_update_version: with no candidates the current version is kept" {
-    run _up "declare chosen=''; select_update_version 1.0.0 chosen; echo \"\$chosen\""
+    _select 1.0.0 compatible latest
     assert_success
-    assert_output "1.0.0"
+    assert_output "1.0.0 1.0.0"
 }
 
-@test "select_update_version: bug-exits with fewer than two arguments" {
-    run _up "declare chosen=''; select_update_version 1.0.0"
+@test "select_update_version: a new major version is reported as the latest, not as the compatible one" {
+    # the 2026-12-20 incident: Microsoft.Extensions.* 10.0.x on a net10.0 SoT, and 11.0.1 on NuGet
+    _select 10.0.5 compatible latest 10.0.15 11.0.1 10.0.12 11.1.0-preview.1
+    assert_success
+    assert_output "10.0.15 11.0.1"
+}
+
+@test "select_update_version: with only a new major version available, the compatible one is the current version" {
+    _select 10.0.15 compatible latest 11.0.1 10.0.15
+    assert_success
+    assert_output "10.0.15 11.0.1"
+}
+
+@test "select_update_version: for 0.x, a new minor version is held back like a new major version" {
+    _select 0.15.2 compatible latest 0.15.8 0.16.1 1.0.0-rc.1
+    assert_success
+    assert_output "0.15.8 0.16.1"
+}
+
+@test "select_update_version: bug-exits with fewer than three arguments" {
+    run _up "declare compatible=''; select_update_version 1.0.0 compatible"
     assert_failure "$err_invalid_arguments"
+}
+
+@test "select_update_version: bug-exits when the current version is not SemVer" {
+    run _up "declare compatible='' latest=''; select_update_version 18.0.36421.1 compatible latest 18.0.36421.2"
+    assert_failure "$err_argument_value"
+    assert_output --partial "argument 1, the current version"
+}
+
+# --- update_section_versions (fake dotnet: one versions file per package ID) -------------------
+
+# $@: '<id>=<version>' pairs: the repo section of the fixture's Directory.Packages.props
+_section_fixture() {
+    local _pair
+    mkdir -p "$BATS_TEST_TMPDIR/bin" "$BATS_TEST_TMPDIR/versions"
+    {
+        echo '<Project>'
+        echo '    <ItemGroup>'
+        for _pair in "$@"; do
+            echo "        <PackageVersion Include=\"${_pair%%=*}\" Version=\"${_pair#*=}\" />"
+        done
+        echo '    </ItemGroup>'
+        echo '</Project>'
+    } > "$BATS_TEST_TMPDIR/Directory.Packages.props"
+    # 'dotnet package search <id> ...': the versions of <id> come from versions/<id>, one per line; every call is logged
+    cat > "$BATS_TEST_TMPDIR/bin/dotnet" <<'FAKE'
+#!/usr/bin/env bash
+echo "$3" >> "$BATS_TEST_TMPDIR/searched.txt"
+_file="$BATS_TEST_TMPDIR/versions/$3"
+printf '{"version":2,"problems":[],"searchResult":[{"sourceName":"nuget.org","packages":['
+_sep=''
+if [[ -f $_file ]]; then
+    while IFS= read -r _v; do
+        printf '%s{"id":"%s","version":"%s"}' "$_sep" "$3" "$_v"
+        _sep=','
+    done < "$_file"
+fi
+printf ']}]}\n'
+FAKE
+    chmod +x "$BATS_TEST_TMPDIR/bin/dotnet"
+}
+
+# $1: the package ID; the rest: the versions the search finds
+_versions() {
+    local _id=$1; shift
+    printf '%s\n' "$@" > "$BATS_TEST_TMPDIR/versions/$_id"
+}
+
+# $1: 'true' or 'false', the value of '--allow-major'. Prints the summary rows, then the props file.
+_update_section() {
+    run env -i PATH="$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" HOME="$HOME" BATS_TEST_TMPDIR="$BATS_TEST_TMPDIR" bash -c "
+        source '$lib_dir/core.sh' --no-trap >/dev/null 2>&1
+        source '$_src_dir/update-packages.functions.sh'
+        declare -i search_us=0 search_count=0
+        declare allow_major=$1
+        declare -a rows=()
+        update_section_versions '$BATS_TEST_TMPDIR/Directory.Packages.props' repo label rows
+        printf '%s\n' \"\${rows[@]}\"
+        cat '$BATS_TEST_TMPDIR/Directory.Packages.props'
+    "
+}
+
+@test "update_section_versions: updates within the major version and shows the held-back major as the latest" {
+    _section_fixture "Microsoft.Extensions.Configuration=10.0.5"
+    _versions Microsoft.Extensions.Configuration 10.0.15 11.0.1
+    _update_section false
+    assert_success
+    assert_line "label|Microsoft.Extensions.Configuration|10.0.5|10.0.15|11.0.1|$up_arrow_em updated · 11.0.1 held back"
+    assert_output --partial 'Include="Microsoft.Extensions.Configuration" Version="10.0.15"'
+}
+
+@test "update_section_versions: a package with only a new major version available is held back, not changed" {
+    _section_fixture "Microsoft.SourceLink.GitHub=10.0.404"
+    _versions Microsoft.SourceLink.GitHub 10.0.404 11.0.101
+    _update_section false
+    assert_success
+    assert_line "label|Microsoft.SourceLink.GitHub|10.0.404|10.0.404|11.0.101|$hold_em held back (new major)"
+    assert_output --partial 'Version="10.0.404"'
+}
+
+@test "update_section_versions: with --allow-major, takes the new major version" {
+    _section_fixture "Microsoft.SourceLink.GitHub=10.0.404"
+    _versions Microsoft.SourceLink.GitHub 10.0.404 11.0.101
+    _update_section true
+    assert_success
+    assert_line "label|Microsoft.SourceLink.GitHub|10.0.404|11.0.101|11.0.101|$up_arrow_em updated"
+    assert_output --partial 'Version="11.0.101"'
+}
+
+@test "update_section_versions: already latest, and prerelease only, are told apart" {
+    _section_fixture "Latest.Pkg=2.0.0" "Preview.Pkg=1.0.0"
+    _versions Latest.Pkg 1.9.0 2.0.0
+    _versions Preview.Pkg 1.1.0-preview.1
+    _update_section false
+    assert_success
+    assert_line "label|Latest.Pkg|2.0.0|2.0.0|2.0.0|$check_em already latest"
+    assert_line "label|Preview.Pkg|1.0.0|1.0.0|1.0.0|$right_arrow_em prerelease only"
+}
+
+@test "update_section_versions: a non-SemVer current version is skipped without a search" {
+    _section_fixture "Microsoft.VisualStudio.DiagnosticsHub.BenchmarkDotNetDiagnosers=18.0.36421.1" "Ranged.Pkg=[1.0]"
+    _update_section false
+    assert_success
+    assert_line "label|Microsoft.VisualStudio.DiagnosticsHub.BenchmarkDotNetDiagnosers|18.0.36421.1|-|-|$right_arrow_em non-SemVer version; skipped"
+    assert_line "label|Ranged.Pkg|[1.0]|-|-|$right_arrow_em non-SemVer version; skipped"
+    [[ ! -e $BATS_TEST_TMPDIR/searched.txt ]]
+}
+
+@test "update_section_versions: a package that no source has is reported as not found" {
+    _section_fixture "Missing.Pkg=1.0.0"
+    _update_section false
+    assert_success
+    assert_line "label|Missing.Pkg|1.0.0|-|-|$question_em not found in any source"
 }
 
 # --- read_package_versions / set_package_version ----------------------------------------------
