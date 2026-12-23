@@ -22,6 +22,7 @@ declare -x negative
 declare -x err_invalid_arguments
 declare -x err_argument_type
 declare -x err_argument_value
+declare -x err_invalid_nameref
 
 # vm2 core lib constants
 declare -x prereleaseLabelRex
@@ -175,114 +176,51 @@ declare -x rc_greater_than
 declare -x rc_less_than
 
 #-----------------------------------------------------------------------------------------------
-# @description Gets the Major version component from a semver 2.0.0 string.
+# @description Deconstructs a Semantic Versioning 2.0.0 string into its components.
 #
-# arg1 string semver - must contain a valid semver string
-#
-# @exitcode success=0: the Major version component was extracted successfully and output to
-#   stdout.
-#
-# @stdout string The Major version component of the argument
-#
-# @example
-#   declare semver="4.2.3-beta.5"
-#   declare major=$(get_semver_major "$semver")     # outputs "4" to stdout
-#-----------------------------------------------------------------------------------------------
-function get_semver_major()
-{
-    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a valid semver string to extract the 'Major' version component from."
-    [[ ! -v 1 || $1 =~ $semverRegex ]]                                                          || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
-                                                                                                exit_if_has_bugs
-
-    printf "%s\n" "${BASH_REMATCH[$semver_major]}"
-}
-
-#-----------------------------------------------------------------------------------------------
-# @description Gets the Minor version component from a semver 2.0.0 string.
-#
-# arg1 string semver - must contain a valid semver string
+# @arg $1 string the Semantic Versioning 2.0.0 string to deconstruct
+# @arg $2 nameref the name of a variable to receive the major component of $1
+# @arg $3 nameref the name of a variable to receive the minor component of $1 (optional)
+# @arg $4 nameref the name of a variable to receive the patch component of $1 (optional)
+# @arg $5 nameref the name of a variable to receive the prerelease component of $1 (optional)
+# @arg $6 nameref the name of a variable to receive the build component of $1 (optional)
 #
 # @exitcode success=0: always
 #
-# @stdout string The Minor version component of the argument
-#
 # @example
-#   declare semver="4.2.3-beta.5"
-#   declare minor=$(get_semver_minor "$semver")     # outputs "2" to stdout
+#   declare semver="4.2.3-beta.5+2026.12.23-14.00.00"
+#   declare -i major
+#   declare -i minor
+#   declare -i patch
+#   declare prerelease
+#   declare build
+#   deconstruct_semver "$semver" major minor patch prerelease build
+#   echo "$major.$minor.$patch-$prerelease+$build"
 #-----------------------------------------------------------------------------------------------
-function get_semver_minor()
+function deconstruct_semver()
 {
-    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a valid semver string to extract the 'Minor' version component from."
-    [[ ! -v 1 || $1 =~ $semverRegex ]]                                                          || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
+    (( $# > 1 && $# <= 6 ))                                                                     || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 to 6 arguments (provided $#):" \
+                                                                                                                                "  - a valid Semantic Versioning 2.0.0 string to extract the version components from" \
+                                                                                                                                "  - a string - name of a variable to receive the major component" \
+                                                                                                                                "  - a string - name of a variable to receive the minor component (optional)" \
+                                                                                                                                "  - a string - name of a variable to receive the patch component (optional)" \
+                                                                                                                                "  - a string - name of a variable to receive the prerelease component (optional)" \
+                                                                                                                                "  - a string - name of a variable to receive the build component (optional)"
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2, the name of a variable to receive the major component, to be the name of a variable (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_mutable "$3"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 3, the name of a variable to receive the minor component, to be the name of a variable (provided '${3-<missing>}')."
+    [[ ! -v 4 ]] || is_mutable "$4"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 4, the name of a variable to receive the patch component, to be the name of a variable (provided '${4-<missing>}')."
+    [[ ! -v 5 ]] || is_mutable "$5"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 5, the name of a variable to receive the prerelease component, to be the name of a variable (provided '${5-<missing>}')."
+    [[ ! -v 6 ]] || is_mutable "$6"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 6, the name of a variable to receive the build component, to be the name of a variable (provided '${6-<missing>}')."
+    [[ ! -v 1 || $1 =~ $semverRegex ]]                                                          || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the version string, to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
                                                                                                 exit_if_has_bugs
 
-    printf "%s\n" "${BASH_REMATCH[$semver_minor]}"
-}
+                  local -n __major=$2      && __major=${BASH_REMATCH[semver_major]}
+    (($# > 2)) && local -n __minor=$3      && __minor=${BASH_REMATCH[semver_minor]}
+    (($# > 3)) && local -n __patch=$4      && __patch=${BASH_REMATCH[semver_patch]}
+    (($# > 4)) && local -n __prerelease=$5 && __prerelease=${BASH_REMATCH[semver_prerelease]}
+    (($# > 5)) && local -n __build=$6      && __build=${BASH_REMATCH[semver_build]}
 
-#-----------------------------------------------------------------------------------------------
-# @description Gets the Patch version component from a semver 2.0.0 string.
-#
-# arg1 string semver - must contain a valid semver string
-#
-# @exitcode success=0: always
-#
-# @stdout string The Patch version component of the argument
-#
-# @example
-#   declare semver="4.2.3-beta.5"
-#   declare patch=$(get_semver_patch "$semver")     # outputs "3" to stdout
-#-----------------------------------------------------------------------------------------------
-function get_semver_patch()
-{
-    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a valid semver string to extract the 'Patch' version component from."
-    [[ ! -v 1 || $1 =~ $semverRegex ]]                                                          || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
-                                                                                                exit_if_has_bugs
-
-    printf "%s\n" "${BASH_REMATCH[$semver_patch]}"
-}
-
-#-----------------------------------------------------------------------------------------------
-# @description Gets the Prerelease version component from a semver 2.0.0 string.
-#
-# arg1 string semver - must contain a valid semver string
-#
-# @exitcode success=0: always
-#
-# @stdout string The Prerelease version component of the argument
-#
-# @example
-#   declare semver="4.2.3-beta.5"
-#   declare prerelease=$(get_semver_prerelease "$semver")     # outputs "beta.5" to stdout
-#-----------------------------------------------------------------------------------------------
-function get_semver_prerelease()
-{
-    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a valid semver string to extract the 'Prerelease' version component from."
-    [[ ! -v 1 || $1 =~ $semverRegex ]]                                                          || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
-                                                                                                exit_if_has_bugs
-
-    printf "%s\n" "${BASH_REMATCH[$semver_prerelease]}"
-}
-
-#-----------------------------------------------------------------------------------------------
-# @description Gets the Build version component from a semver 2.0.0 string.
-#
-# arg1 string semver - must contain a valid semver string
-#
-# @exitcode success=0: always
-#
-# @stdout string The Build version component of the argument
-#
-# @example
-#   declare semver="4.2.3-beta.5+2026-11-08"
-#   declare build=$(get_semver_build "$semver")     # outputs "2026-11-08" to stdout
-#-----------------------------------------------------------------------------------------------
-function get_semver_build()
-{
-    (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): a valid semver string to extract the 'Build' version component from."
-    [[ ! -v 1 || $1 =~ $semverRegex ]]                                                          || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
-                                                                                                exit_if_has_bugs
-
-    printf "%s\n" "${BASH_REMATCH[$semver_build]}"
+    return "$success"
 }
 
 #-----------------------------------------------------------------------------------------------
@@ -313,24 +251,24 @@ function compare_semver()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - the first semantic versions to compare" \
                                                                                                                                 "  - second semantic versions to compare"
-    [[ $1 =~ $semverRegex ]]                                                                    || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1 to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
-    [[ $2 =~ $semverRegex ]]                                                                    || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2 to be a valid Semantic Versioning 2.0.0 string (provided '${2-<missing>}')."
+    [[ ! -v 1 || $1 =~ $semverRegex ]]                                                          || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the first (left) semantic version string, to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
+    has_bugs || {
+        local -i _major1=${BASH_REMATCH[$semver_major]}
+        local -i _minor1=${BASH_REMATCH[$semver_minor]}
+        local -i _patch1=${BASH_REMATCH[$semver_patch]}
+        local _prerelease1=${BASH_REMATCH[$semver_prerelease]#-}
+        # local build1=${BASH_REMATCH[semver_build]#-} does not participate in comparison by spec
+    }
+
+    [[ ! -v 2 || $2 =~ $semverRegex ]]                                                          || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 2, the second (right) semantic version string, to be a valid Semantic Versioning 2.0.0 string (provided '${2-<missing>}')."
+    has_bugs || {
+        local -i _major2=${BASH_REMATCH[$semver_major]}
+        local -i _minor2=${BASH_REMATCH[$semver_minor]}
+        local -i _patch2=${BASH_REMATCH[$semver_patch]}
+        local _prerelease2=${BASH_REMATCH[$semver_prerelease]#-}
+        # local build2=${BASH_REMATCH[semver_build]#-} does not participate in comparison by spec
+    }
                                                                                                 exit_if_has_bugs
-
-    local -i _rc="$success"
-
-    local -i _major2=${BASH_REMATCH[$semver_major]}
-    local -i _minor2=${BASH_REMATCH[$semver_minor]}
-    local -i _patch2=${BASH_REMATCH[$semver_patch]}
-    local _prerelease2=${BASH_REMATCH[$semver_prerelease]#-}
-    # local build2=${BASH_REMATCH[semver_build]#-} does not participate in comparison by spec
-
-    [[ "$1" =~ $semverRegex ]]
-    local -i _major1=${BASH_REMATCH[$semver_major]}
-    local -i _minor1=${BASH_REMATCH[$semver_minor]}
-    local -i _patch1=${BASH_REMATCH[$semver_patch]}
-    local _prerelease1=${BASH_REMATCH[$semver_prerelease]#-}
-    # local build1=${BASH_REMATCH[semver_build]#-} does not participate in comparison by spec
 
     if (( _major1 != _major2 )); then
         if (( _major1 > _major2 )); then
@@ -562,6 +500,54 @@ function semver_lte()
     else
         return "$_rc"
     fi
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Tests whether a candidate version is compatible with a base version: the caret range '^<base>' of npm
+#   and Cargo, which applies SemVer 2.0.0 §4 and §8 (anything may change in 0.y.z; a new major version may break the
+#   API). The candidate must not be lower than the base, and it must keep the base's leftmost non-zero component:
+#     ^1.2.3 := >=1.2.3 <2.0.0
+#     ^0.2.3 := >=0.2.3 <0.3.0
+#     ^0.0.3 := >=0.0.3 <0.0.4
+#
+# Notes:
+#   - Precedence decides "not lower", so a prerelease candidate of a higher version is compatible
+#     (^1.2.3 accepts 1.5.0-rc.1). Filter the candidates with `is_semver_release` when prereleases are not wanted.
+#   - Both arguments are a caller's contract: an invalid version is a bug, not an answer.
+#
+# @arg $1 string The base version, e.g. the version in use.
+# @arg $2 string The candidate version.
+#
+# @exitcode positive=0: the candidate is compatible with the base.
+# @exitcode negative=1: it is not.
+#
+# @example
+#   is_semver_compatible 10.0.5 10.0.15     # yes
+#   is_semver_compatible 10.0.5 11.0.1      # no: a new major version
+#   is_semver_compatible 0.15.2 0.16.0      # no: a new minor version of a 0.x package
+#-----------------------------------------------------------------------------------------------
+function is_semver_compatible()
+{
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the base version" \
+                                                                                                                                "  - the candidate version"
+    [[ ! -v 1 || $1 =~ $semverRegex ]]                                                          || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the base version, to be a valid Semantic Versioning 2.0.0 string (provided '${1-<missing>}')."
+    [[ ! -v 2 || $2 =~ $semverRegex ]]                                                          || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 2, the candidate version, to be a valid Semantic Versioning 2.0.0 string (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
+
+    local -i _major _minor _patch _c_major _c_minor _c_patch
+    deconstruct_semver "$1" _major _minor _patch
+    deconstruct_semver "$2" _c_major _c_minor _c_patch
+
+    if (( _major > 0 )); then
+        (( _c_major == _major ))                                                                || return "$negative"
+    elif (( _minor > 0 )); then
+        (( _c_major == 0 && _c_minor == _minor ))                                               || return "$negative"
+    else
+        (( _c_major == 0 && _c_minor == 0 && _c_patch == _patch ))                              || return "$negative"
+    fi
+
+    semver_gte "$2" "$1"
 }
 
 #-----------------------------------------------------------------------------------------------

@@ -110,9 +110,10 @@
   - [\_semver.sh](#_semversh)
     - [print\_semver\_regexes()](#print_semver_regexes)
     - [is\_valid\_minver\_settings()](#is_valid_minver_settings)
-    - [get\_semver\_major() / get\_semver\_minor() / get\_semver\_patch() / get\_semver\_prerelease() / get\_semver\_build()](#get_semver_major--get_semver_minor--get_semver_patch--get_semver_prerelease--get_semver_build)
+    - [deconstruct\_semver()](#deconstruct_semver)
     - [compare\_semver()](#compare_semver)
     - [semver\_eq() / semver\_gt() / semver\_gte() / semver\_lt() / semver\_lte()](#semver_eq--semver_gt--semver_gte--semver_lt--semver_lte)
+    - [is\_semver\_compatible()](#is_semver_compatible)
     - [is\_semver()](#is_semver)
     - [is\_semver\_tag()](#is_semver_tag)
     - [is\_semver\_prerelease()](#is_semver_prerelease)
@@ -735,11 +736,12 @@ Dumps the SemVer/MinVer regex constants to stdout, grouped by category, via `dum
 
 Validates a MinVer tag prefix and (optionally) a MinVer prerelease identifier template against their regular expressions.
 
-### get_semver_major() / get_semver_minor() / get_semver_patch() / get_semver_prerelease() / get_semver_build()
+### deconstruct_semver()
 
-Output one component of a SemVer 2.0.0 string to stdout. The prerelease and build components come without their leading
-`-`/`+` separator, and are empty when the version has none. Return `$err_argument_value` with no output for an invalid
-version.
+Writes the components of a SemVer 2.0.0 string to the caller's variables, through namerefs: the major component, then
+optionally the minor, patch, prerelease, and build components, in that order. The prerelease and build components come
+without their leading `-`/`+` separator, and are empty when the version has none. Runs in the current shell, with no
+subshell per call. An invalid version, or an output variable that is undefined or readonly, is a bug.
 
 ### compare_semver()
 
@@ -748,6 +750,12 @@ Compares two semantic versions per SemVer 2.0.0, returning `$rc_equal`/`$rc_grea
 ### semver_eq() / semver_gt() / semver_gte() / semver_lt() / semver_lte()
 
 Boolean comparison wrappers around `compare_semver`.
+
+### is_semver_compatible()
+
+Tests whether a candidate version is compatible with a base version: the caret range `^<base>` of npm and Cargo. The
+candidate is not lower than the base and keeps its leftmost non-zero component (`^1.2.3` := `>=1.2.3 <2.0.0`, `^0.2.3`
+:= `>=0.2.3 <0.3.0`, `^0.0.3` := `>=0.0.3 <0.0.4`). An invalid version is a bug.
 
 ### is_semver()
 
