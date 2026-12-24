@@ -626,10 +626,11 @@ function get_vm2_sot_path()
 # @description Decides how a repository may be changed:
 #   - 'publish': on '$default_default_branch', clean, and identical to its 'origin' counterpart after a fetch, so a branch
 #     can be created, committed, and pushed
-#   - 'inplace': the files are edited in the current branch and nothing is committed
+#   - 'inplace': the files are edited in the current branch and nothing is committed; also for a directory that is not
+#     a Git repository yet (e.g. a project that setup-repo.sh has not initialized)
 #   - 'skip': uncommitted changes exist, so the repository is left untouched
 #
-# @arg $1 string Path to the repository's working tree.
+# @arg $1 string Path to the repository's working tree, or to a directory that is not a Git repository yet.
 # @arg $2 nameref Receives 'publish', 'inplace', or 'skip'.
 # @arg $3 nameref Receives a human-readable explanation for the summary.
 #
@@ -653,6 +654,13 @@ function classify_repo()
     local -n __mode_ref=$2
     local -n __reason_ref=$3
     local _branch
+
+    # first: every git command below would fail here, and the empty output would read as "clean, on branch ''"
+    if ! is_inside_work_tree "$_repo"; then
+        __mode_ref=$mode_inplace
+        __reason_ref="not a Git repository; edited in place, nothing committed"
+        return "$success"
+    fi
 
     if [[ -n $(git -C "$_repo" status --porcelain) ]]; then
         __mode_ref=$mode_skip
