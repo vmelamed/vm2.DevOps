@@ -15,6 +15,7 @@ declare -x err_logic_error
 declare -x err_invalid_path
 declare -x err_invalid_file
 declare -x err_repo_with_no_ci
+declare -x err_dir_with_ci
 declare -x err_repo_not_in_vm2_repos
 declare -x err_io_failure
 declare -x err_not_file
@@ -135,49 +136,42 @@ function resolve_arguments()
     is_in "$sot" "${sources_of_truth[@]}"                                                       || with_error _rc "$err_argument_value" "Invalid source of truth '$sot'. Valid values are: $sources_of_truth_str."
 
     has_errors || [[ -z $vm2_repos ]] || get_vm2_sot_path "$vm2_repos" sot_path "$sot"          || true
-                                                                                                exit_if_has_errors true # we cannot go further without vm2_repos or sot path
+    has_errors || [[ -s $sot_path/$dpp_file_name ]]                                             || with_error _rc "$err_invalid_file" "The file '$sot_path/$dpp_file_name' does not exist or is empty."
+    has_errors || is_valid_packages_file "$sot_path/$dpp_file_name"                             || true
+                                                                                                # we cannot go further without vm2_repos or sot path
+                                                                                                exit_if_has_errors true
 
     local _repo_path
     local _repo
 
     if is_empty_array target_repos; then
+        # resolve the repo of the current directory and put it in $target_repos
+                            resolve_repo_root "$vm2_repos" '' _repo_path void                   || _rc=$?
+        ((_rc!=err_dir_with_ci)) || _rc=$success
+        ((_rc!=success))                                                                        && error "$_rc" "Failed to resolve the repository in the current directory '$PWD'."
+        ((_rc!=success)) || _repo=$(basename "$_repo_path")
+        ((_rc!=success)) || target_repos[$_repo]=''
+    fi
 
-        local _invalid=false
-
-        # resolve the repo of the current directory:
-        resolve_repo_root "$vm2_repos" '' _repo_path void                                       || with_error _rc $? "The current directory is not a vm2 repository. No other repositories specified."
-        ((_rc!=success)) || {
-                                _repo=$(basename "$_repo_path")
-                                is_in "$_repo" "${vm2_repositories[@]}"
-                            }                                                                   || with_error _rc "$err_repo_not_in_vm2_repos" "The repository of the current directory '$_repo' is not in the vm2 repositories list. No other repositories specified."
-        ((_rc!=success)) || [[ -s $_repo_path/$dpp_file_name ]]                                 || with_error _rc "$err_invalid_file" "Missing '$dpp_file_name' in '$_repo'. No other repositories specified."
-        ((_rc!=success)) || is_valid_packages_file "$_repo_path/$dpp_file_name"                 || _rc=$?
-        ((_rc!=success)) || target_repos[$_repo]=$_repo_path
-    else
-        for _repo in "${!target_repos[@]}"; do
-            _rc=$success
-            is_in "$_repo" "${vm2_repositories[@]}"                                             || with_error _rc "$err_repo_not_in_vm2_repos" "The specified repository '$_repo' is not in the vm2 repositories list."
-            ((_rc!=success)) || resolve_repo_root "$vm2_repos" "$_repo" _repo_path void         || with_error _rc $? "Failed to resolve the repository '$_repo'."
-            ((_rc!=success)) || [[ -s "$_repo_path/$dpp_file_name" ]]                           ||  {
+    for _repo in "${!target_repos[@]}"; do
+        _rc=$success
+                            is_in "$_repo" "${vm2_repositories[@]}"                             || with_error _rc "$err_repo_not_in_vm2_repos" "The repository '$_repo' is not in the vm2 repositories list."
+        ((_rc!=success)) || resolve_repo_root "$vm2_repos" "$_repo" _repo_path void             || _rc=$?
+        ((_rc!=err_dir_with_ci)) || _rc=$success
+        ((_rc==success))                                                                        || error "$_rc" "Failed to resolve the repository '$_repo'."
+        ((_rc!=success)) || [[ -s "$_repo_path/$dpp_file_name" ]]                               ||  {
                                                                                                         warning "Missing '$dpp_file_name' in '$_repo'. Skipping the repo.";
                                                                                                         unset "target_repos[$_repo]"
                                                                                                         _rc=$err_not_file
                                                                                                     }
-            ((_rc!=success)) || is_valid_packages_file "$_repo_path/$dpp_file_name"             || _rc=$?
-            ((_rc!=success)) || target_repos[$_repo]=$_repo_path
-        done
-    fi
-
-    ! is_in "$vm2_sot_repo_name" "${!target_repos[@]}" ||
-        is_valid_packages_file "$sot_path/$dpp_file_name"                                       || true
+        ((_rc!=success)) || is_valid_packages_file "$_repo_path/$dpp_file_name"                 || _rc=$?
+        ((_rc!=success)) || target_repos[$_repo]=$_repo_path
+    done
 
     has_errors || [[ -n $summary_file ]] || {
         summary_file=$(mktemp -p /tmp "update-packages-summary-$(date +%Y%m%d-%H%M%S)-XXXXXX.md") \
-                                                                                                ||  {
-                                                                                                        with_error _rc "$err_io_failure" "Failed to create a temporary file."
-                                                                                                        return "$_rc"
-                                                                                                    }
-        add_trap "rm -f ${summary_file@Q}" EXIT
+                                                                                                ||  with_error _rc "$err_io_failure" "Failed to create a temporary file."
+        has_errors || add_trap "rm -f ${summary_file@Q}" EXIT
     }
 
     has_errors || {

@@ -55,6 +55,8 @@ _make_vm2_repos() {
     _make_repo "$_vm2/vm2.DevOps"
     _make_repo "$_vm2/vm2.Templates"
     mkdir -p "$_vm2/vm2.Templates/templates/AddNewPackage/content"
+    printf '<Project>\n    <ItemGroup>\n        <PackageVersion Include="xunit.v3" Version="3.2.2" />\n    </ItemGroup>\n</Project>\n' \
+        > "$_vm2/vm2.Templates/templates/AddNewPackage/content/Directory.Packages.props"
     _make_repo "$_vm2/$_target"
     printf '<Project>\n    <ItemGroup>\n%s\n    </ItemGroup>\n</Project>\n' "$_package_line" > "$_vm2/$_target/Directory.Packages.props"
 }
@@ -130,6 +132,102 @@ _make_vm2_repos() {
     assert_output --partial 'unsupported PackageVersion format'
     refute_output --partial 'Invalid package lines'
     assert_output --partial "errors=1 summary_file=''"
+}
+
+# =====================================================================================
+# resolve_arguments(): the target repositories
+# =====================================================================================
+
+@test "resolve_arguments: without target repositories, takes the repository of the current directory" {
+    _make_vm2_repos
+    mkdir -p "$_vm2/$_target/src"
+
+    run _ua "cd '$_vm2/$_target/src'
+             vm2_repos='$_vm2'
+             resolve_arguments
+             declare -p target_repos"
+
+    assert_success
+    assert_output --partial "[$_target]=\"$_vm2/$_target\""
+    refute_output --partial 'ERROR'
+}
+
+@test "resolve_arguments: without target repositories, outside a repository is an error" {
+    _make_vm2_repos
+
+    # under 'set -u', like update-packages.sh itself
+    run _ua "set -u
+             cd '$_tmp'
+             vm2_repos='$_vm2'
+             resolve_arguments
+             echo \"errors=\$(get_errors)\""
+
+    assert_success
+    assert_output --partial 'ERROR'
+    refute_output --partial 'unbound variable'
+    refute_output --partial 'errors=0'
+}
+
+@test "resolve_arguments: a vm2 repository that cannot be resolved is an error, not a silent target" {
+    _make_vm2_repos
+    # vm2.Glob is in \$vm2_repositories, but the sandbox has no clone of it
+
+    run _ua "vm2_repos='$_vm2'
+             target_repos=([vm2.Glob]='')
+             resolve_arguments
+             echo \"errors=\$(get_errors)\"
+             declare -p target_repos"
+
+    assert_success
+    assert_output --partial 'vm2.Glob'
+    assert_output --partial 'ERROR'
+    refute_output --partial 'errors=0'
+}
+
+@test "resolve_arguments: a vm2 directory with CI that is not a Git repository yet is a target" {
+    _make_vm2_repos
+    # what resolve_repo_root reports as err_dir_with_ci: not initialized yet, but update-packages can still edit it in place
+    mkdir -p "$_vm2/vm2.Glob/.github/workflows"
+    printf '<Project>\n</Project>\n' > "$_vm2/vm2.Glob/Directory.Packages.props"
+
+    run _ua "vm2_repos='$_vm2'
+             target_repos=([vm2.Glob]='')
+             resolve_arguments
+             echo \"errors=\$(get_errors)\"
+             declare -p target_repos"
+
+    assert_success
+    assert_output --partial 'errors=0'
+    assert_output --partial "[vm2.Glob]=\"$_vm2/vm2.Glob\""
+}
+
+@test "resolve_arguments: without target repositories, a directory with CI that is not a Git repository yet is a target" {
+    _make_vm2_repos
+    mkdir -p "$_vm2/vm2.Glob/.github/workflows" "$_vm2/vm2.Glob/src"
+    printf '<Project>\n</Project>\n' > "$_vm2/vm2.Glob/Directory.Packages.props"
+
+    run _ua "set -u
+             cd '$_vm2/vm2.Glob/src'
+             vm2_repos='$_vm2'
+             resolve_arguments
+             echo \"errors=\$(get_errors)\"
+             declare -p target_repos"
+
+    assert_success
+    assert_output --partial 'errors=0'
+    assert_output --partial "[vm2.Glob]=\"$_vm2/vm2.Glob\""
+}
+
+@test "resolve_arguments: a missing Directory.Packages.props in the source of truth is an error, not a bug" {
+    _make_vm2_repos
+    rm -- "$_vm2/vm2.Templates/templates/AddNewPackage/content/Directory.Packages.props"
+
+    run _ua "vm2_repos='$_vm2'
+             target_repos=([$_target]='')
+             resolve_arguments"
+
+    refute_output --partial 'BUG'
+    assert_output --partial 'ERROR'
 }
 
 # =====================================================================================
