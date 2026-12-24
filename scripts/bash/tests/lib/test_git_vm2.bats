@@ -425,6 +425,15 @@ _classify() {
     assert_equal "$reason" "on branch 'feature', not 'main'; edited in place, nothing committed"
 }
 
+@test "classify_repo: inplace for a directory that is not a Git repository yet, and the reason says so" {
+    mkdir -p "$BATS_TEST_TMPDIR/project/.github/workflows"
+    echo one > "$BATS_TEST_TMPDIR/project/file.txt"
+    local mode='' reason=''
+    classify_repo "$BATS_TEST_TMPDIR/project" mode reason
+    assert_equal "$mode" "inplace"
+    assert_equal "$reason" "not a Git repository; edited in place, nothing committed"
+}
+
 @test "classify_repo: bug-exits with the wrong argument count" {
     run classify_repo "$BATS_TEST_TMPDIR"
     assert_failure "$err_invalid_arguments"
