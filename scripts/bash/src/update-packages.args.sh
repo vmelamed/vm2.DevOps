@@ -150,13 +150,15 @@ function resolve_arguments()
         ((_rc!=err_dir_with_ci)) || _rc=$success
         ((_rc!=success))                                                                        && error "$_rc" "Failed to resolve the repository in the current directory '$PWD'."
         ((_rc!=success)) || _repo=$(basename "$_repo_path")
-        ((_rc!=success)) || target_repos[$_repo]=''
+        ((_rc!=success)) || target_repos[$_repo]=$_repo_path
     fi
 
     for _repo in "${!target_repos[@]}"; do
-        _rc=$success
+                            _rc=$success
                             is_in "$_repo" "${vm2_repositories[@]}"                             || with_error _rc "$err_repo_not_in_vm2_repos" "The repository '$_repo' is not in the vm2 repositories list."
-        ((_rc!=success)) || resolve_repo_root "$vm2_repos" "$_repo" _repo_path void             || _rc=$?
+        ((_rc!=success)) || _repo_path=${target_repos[$_repo]}
+        ((_rc!=success)) || [[ -n $_repo_path ]] || resolve_repo_root "$vm2_repos" "$_repo" _repo_path void \
+                                                                                                || _rc=$?
         ((_rc!=err_dir_with_ci)) || _rc=$success
         ((_rc==success))                                                                        || error "$_rc" "Failed to resolve the repository '$_repo'."
         ((_rc!=success)) || [[ -s "$_repo_path/$dpp_file_name" ]]                               ||  {
