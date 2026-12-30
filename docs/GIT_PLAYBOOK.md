@@ -77,8 +77,8 @@ the **old** remote tip back into the rebased branch — undoing the rebase, doub
 back into "unresolved conflicts". Repeat that loop a few times and it is 4:30am.
 
 1. After every rebase, push with `git pushf` — never plain `push`, **never `pull`**
-2. Rebase **once, immediately before merging**, then merge right away — automation (Prerelease changelog commits,
-   dependabot auto-merges) keeps moving `main`, so do not rebase and then walk away
+2. Rebase **once, immediately before merging**, then merge right away — automation (Prerelease changelog commits)
+   keeps moving `main`, so do not rebase and then walk away
 3. If the PR still shows conflicts after a `pushf`, stop and diagnose (`git preflight`) — do not re-rebase blindly
 
 ### Keeping a PR branch up to date (never merge `main` into it)
