@@ -134,11 +134,9 @@ Set in repo Settings → Secrets and variables → Actions → Secrets.
 
 ### Dependabot Secrets
 
-Set in repo Settings → Secrets and variables → Dependabot → Secrets.
-
-| Secret              | Used by      | Purpose                                                                           |
-| :------------------ | :----------- | :-------------------------------------------------------------------------------- |
-| `GH_PACKAGES_TOKEN` | `Dependabot` | The GitHub Packages token used by Dependabot to authenticate with GitHub Packages |
+None. Dependabot updates no NuGet packages, so it needs no private-registry secret: package versions have one writer,
+`update-packages.sh` (see "Dependency Management" in [CONVENTIONS.md](../.github/CONVENTIONS.md)). It updates only GitHub
+Actions, in vm2.DevOps and in vm2.Templates, from the public registry.
 
 ## Per-Repo Configuration Files
 
@@ -421,6 +419,12 @@ manually, or need to verify/adjust settings on an existing repo, follow these st
 1. ✔️ **Allow auto-merge**
 1. ✔️ **Automatically delete head branches**
 
+**Settings → Advanced Security (Code security):**
+
+1. ✔️ **Dependabot alerts** (the advisories, also readable through the API)
+1. ❌ **Dependabot security updates** (its PRs would edit the shared block of `Directory.Packages.props` in each repository
+   on its own; update the package with `update-packages.sh` instead)
+
 ### Branch Protection
 
 **Settings → Rules → Rulesets → New ruleset:**
@@ -553,8 +557,6 @@ audit result may look like this:
       🆗  NUGET_API_KEY                        => <set>
       🆗  RELEASE_PAT                          => <set>
       🆗  REPORTGENERATOR_LICENSE              => <set>
-  ℹ️  Dependabot Secrets:
-      🆗  GH_PACKAGES_TOKEN                    => <set>
   ℹ️  Variables:
       ✅  ACTIONS_RUNNER_DEBUG                 => false
       ✅  ACTIONS_STEP_DEBUG                   => false

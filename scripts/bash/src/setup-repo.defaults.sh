@@ -415,8 +415,6 @@ declare -xra actions_secrets_order=(
                                                # the callers's token; nuget.org uses Trusted Publishing and also does not need
                                                # secret.
                                                # (see https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
-    "GH_PACKAGES_TOKEN"                        # The GitHub Packages token used to restore from GitHub Packages (Dependabot
-                                               # reads its own copy). MUST be a classic PAT, read:packages only.
     "RELEASE_PAT"                              # PAT for a user listed as a bypass actor (e.g. Admin) in the branch ruleset
                                                # protecting main. Required to push changelog commits and version tags directly
                                                # to main
@@ -430,14 +428,14 @@ declare -xra actions_secrets_order=(
                                                # Used by `RebuildBenchHistory-AllRepos.yaml` to dispatch each repo's
                                                # benchmark-history rebuild.
 )
-declare -xra dependabot_secrets_order=(
-    "GH_PACKAGES_TOKEN"                        # Needed by dependabot.yml's own "github-packages" registry entry, so
-                                               # Dependabot can authenticate to check the private NuGet feed for
-                                               # updates. This is a SEPARATE secret store from Actions secrets, even
-                                               # for the identically-named secret -- see
-                                               # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/configuring-access-to-private-registries-for-dependabot#storing-credentials-for-dependabot-to-use
-                                               # MUST be a classic PAT, read:packages only.
-)
+# Dependabot updates no NuGet packages (see "Dependency Management" in .github/CONVENTIONS.md), so it needs no
+# private-registry secret: the GH_PACKAGES_TOKEN it used to read for the GitHub Packages feed is gone.
+declare -xra dependabot_secrets_order=()
+
+# Dependabot: the alerts stay on, the security-update PRs are off -- they would edit the shared block of
+# Directory.Packages.props in each repository on its own (see "Dependency Management" in .github/CONVENTIONS.md).
+declare -xr default_dependabot_alerts="enabled"
+declare -xr default_dependabot_security_updates="disabled"
 
 declare -xra agents_secrets_order=()
 

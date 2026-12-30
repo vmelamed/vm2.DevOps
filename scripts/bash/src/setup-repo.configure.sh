@@ -39,6 +39,8 @@ declare -x nuget_server
 
 declare -x default_repo_settings
 declare -x default_repo_permissions
+declare -x default_dependabot_alerts
+declare -x default_dependabot_security_updates
 
 declare -x gh_apps_with_vars
 declare -x gh_apps_with_vars_str
@@ -180,6 +182,42 @@ function configure_actions_permissions()
     else
         info "...actions workflow permissions configured."
     fi
+}
+
+#-----------------------------------------------------------------------------------------------
+# @description Turns the repository's Dependabot alerts on and its security-update PRs off
+#   (`default_dependabot_alerts`, `default_dependabot_security_updates`): the PRs would edit the shared block of
+#   Directory.Packages.props in each repository on its own. Reads both settings first, and changes only the one that
+#   differs, so a dry run shows only the real changes.
+#
+# @exitcode success=0: Always (a failed call is logged as a warning, as in the other configure_* functions).
+#-----------------------------------------------------------------------------------------------
+function configure_dependabot_security()
+{
+    info "Configuring Dependabot security settings..."
+
+    local _alerts _updates
+
+    get_dependabot_security _alerts _updates                                                    ||  {
+                                                                                                        warning "Skipped the Dependabot security settings: they could not be read."
+                                                                                                        return "$success"
+                                                                                                    }
+
+    if [[ $_alerts != "$default_dependabot_alerts" ]]; then
+        trace "Enabling the Dependabot alerts"
+        execute_with_retry --quiet --classify gh_failure \
+            gh api -X PUT "$path_repo/vulnerability-alerts"                                        || warning "Failed to enable the Dependabot alerts." "Run the script with '--verbose' for the details."
+    fi
+
+    # the alerts must be on before the updates can be changed; DELETE turns the updates off.
+    # No '2>"$noise_sink"' on these calls: it would also swallow the dry-run line ('--quiet' hides the noise)
+    if [[ $_updates != "$default_dependabot_security_updates" ]]; then
+        trace "Disabling the Dependabot security updates"
+        execute_with_retry --quiet --classify gh_failure \
+            gh api -X DELETE "$path_repo/automated-security-fixes"                                 || warning "Failed to disable the Dependabot security updates." "Run the script with '--verbose' for the details."
+    fi
+
+    info "...Dependabot security settings configured."
 }
 
 #-----------------------------------------------------------------------------------------------

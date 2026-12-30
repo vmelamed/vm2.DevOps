@@ -383,6 +383,7 @@ initialize_branch_protection_rs_id || rc=$?
 
 configure_default_repo_settings
 configure_actions_permissions
+configure_dependabot_security
 configure_branch_protection
 # configure variables before secrets, so that we know the NuGet server in use!
 configure_variables "actions"
