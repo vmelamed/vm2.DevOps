@@ -524,3 +524,58 @@ function delete_secret()
 
     return "$_rc"
 }
+
+#-----------------------------------------------------------------------------------------------
+# @description Reads the repository's two Dependabot security settings from the GitHub API: the vulnerability alerts
+#   and the automated security updates (the PRs Dependabot opens for a vulnerable dependency). A query: it changes
+#   nothing.
+#
+# @arg $1 nameref Receives 'enabled' or 'disabled' for the alerts.
+# @arg $2 nameref Receives 'enabled' or 'disabled' for the security updates.
+#
+# @exitcode success=0: Both settings were read.
+# @exitcode err_*: A setting could not be read (reported via error()); the namerefs are then empty.
+#
+# @example
+#   get_dependabot_security alerts security_updates || return
+#-----------------------------------------------------------------------------------------------
+function get_dependabot_security()
+{
+    (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
+                                                                                                                                "  - the name of a variable to receive the state of the alerts" \
+                                                                                                                                "  - the name of a variable to receive the state of the security updates"
+    [[ ! -v 1 ]] || is_mutable "$1"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 1 to name a writable variable for the state of the alerts (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the state of the security updates (provided '${2-<missing>}')."
+                                                                                                exit_if_has_bugs
+
+    local -n __alerts_ref=$1
+    local -n __updates_ref=$2
+    local -i _rc=$success
+    local -i _query_rc
+    local _enabled
+
+    __alerts_ref=''
+    __updates_ref=''
+
+    # the alerts endpoint answers 204 when they are enabled, and 404 when they are not
+    _query_rc=$success
+    execute_with_retry --query --classify gh_failure \
+        gh api "$path_repo/vulnerability-alerts" > "$noise_sink" 2>&1                          || _query_rc=$?
+    case $_query_rc in
+        "$success" )        __alerts_ref=enabled ;;
+        "$err_not_found" )  __alerts_ref=disabled ;;
+                                                                                                * ) with_error _rc "$_query_rc" "Failed to read the Dependabot alerts setting of '$repo'." ;;
+    esac
+
+    # {"enabled": true|false, "paused": …}; 404 when the alerts are off -- then the updates are off as well
+    _query_rc=$success
+    _enabled=$(execute_with_retry --query --classify gh_failure \
+                   gh api "$path_repo/automated-security-fixes" --jq '.enabled' 2>"$noise_sink") || _query_rc=$?
+    case $_query_rc in
+        "$success" )        [[ $_enabled == true ]] && __updates_ref=enabled || __updates_ref=disabled ;;
+        "$err_not_found" )  __updates_ref=disabled ;;
+                                                                                                * ) with_error _rc "$_query_rc" "Failed to read the Dependabot security updates setting of '$repo'." ;;
+    esac
+
+    return "$_rc"
+}

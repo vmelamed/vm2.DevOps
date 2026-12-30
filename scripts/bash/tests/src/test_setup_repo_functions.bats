@@ -534,11 +534,10 @@ EOF
 }
 
 @test "configure_secrets: is a no-op when the given app has no configured secrets" {
-    # 'codespaces' is the only app left with a genuinely empty '*_secrets_order' -- 'dependabot'
-    # used to be the example here too, until it gained its own default (GH_PACKAGES_TOKEN, see
-    # feedback_forgot_dollar_on_boolean memory's sibling investigation). Using an app that still
-    # has defaults would fall through past the early return into the interactive enter_value()
-    # prompt loop, which spins forever reading EOF from this harness's closed stdin.
+    # 'codespaces' and 'dependabot' have empty '*_secrets_order's ('dependabot' again, since Dependabot no longer
+    # updates NuGet packages and needs no GH_PACKAGES_TOKEN). Using an app that still has defaults would fall through
+    # past the early return into the interactive enter_value() prompt loop, which spins forever reading EOF from this
+    # harness's closed stdin.
     run _sr "purge_secrets=false
              nuget_server=nuget
              configure_secrets codespaces; echo RC=\$?"
@@ -666,4 +665,93 @@ GH
              get_current_nuget_server; echo \"RC=\$?\"" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
     assert_output --partial "Failed to read the variable 'NUGET_SERVER' of the repository 'acme/myrepo'."
     assert_output --partial "RC=$err_access_denied"
+}
+
+# --- get_dependabot_security / configure_dependabot_security -----------------------------------------
+
+# Fake 'gh' for the two Dependabot security endpoints. $FAKE_ALERTS: 'on' (204) or 'off' (404, and then the security-updates
+# endpoint answers 404 too); $FAKE_UPDATES: 'true' or 'false'; $FAKE_GH_RC_ALL: a non-zero exit code for every call (HTTP 403).
+# Every call is logged to $GH_CALL_LOG.
+_install_fake_gh_dependabot() {
+    mkdir -p "$1"
+    cat > "$1/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$GH_CALL_LOG"
+if [[ -n ${FAKE_GH_RC_ALL:-} ]]; then echo "gh: Resource not accessible by integration (HTTP 403)" >&2; exit "$FAKE_GH_RC_ALL"; fi
+case "$*" in
+    "api -X "* )                         exit 0 ;;
+    *"/vulnerability-alerts"* )          [[ $FAKE_ALERTS == on ]] && exit 0
+                                         echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+    *"/automated-security-fixes"* )      [[ $FAKE_ALERTS == on ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+                                         echo "$FAKE_UPDATES"; exit 0 ;;
+esac
+exit 0
+EOF
+    chmod +x "$1/gh"
+}
+
+# $1: FAKE_ALERTS, $2: FAKE_UPDATES, $3: the snippet
+_dependabot() {
+    _install_fake_gh_dependabot "$BATS_TEST_TMPDIR/bin"
+    _sr "repo=acme/myrepo path_repo=repos/acme/myrepo
+         export FAKE_ALERTS=$1 FAKE_UPDATES=$2 ${FAKE_GH_RC_ALL:+FAKE_GH_RC_ALL=$FAKE_GH_RC_ALL}
+         $3" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+}
+
+@test "get_dependabot_security: reads the alerts (204 / 404) and the security updates ({\"enabled\": …})" {
+    run _dependabot on false "declare a= u=; get_dependabot_security a u; echo \"RC=\$? alerts=\$a updates=\$u\""
+    assert_output "RC=0 alerts=enabled updates=disabled"
+    run _dependabot on true "declare a= u=; get_dependabot_security a u; echo \"RC=\$? alerts=\$a updates=\$u\""
+    assert_output "RC=0 alerts=enabled updates=enabled"
+}
+
+@test "get_dependabot_security: with the alerts off (404), both are disabled, without an error" {
+    run _dependabot off true "declare a= u=; get_dependabot_security a u; echo \"RC=\$? alerts=\$a updates=\$u errors=\$(get_errors)\""
+    refute_output --partial "ERROR"
+    assert_output "RC=0 alerts=disabled updates=disabled errors=0"
+}
+
+@test "get_dependabot_security: reports and returns any other failure (e.g. HTTP 403)" {
+    FAKE_GH_RC_ALL=1 run _dependabot on false "declare a= u=; get_dependabot_security a u; echo \"RC=\$? alerts=[\$a] updates=[\$u]\""
+    assert_output --partial "Failed to read the Dependabot alerts setting of 'acme/myrepo'."
+    assert_output --partial "Failed to read the Dependabot security updates setting of 'acme/myrepo'."
+    assert_output --partial "RC=$err_access_denied alerts=[] updates=[]"
+}
+
+@test "configure_dependabot_security: enables the alerts and disables the security updates, only where they differ" {
+    run _dependabot off false "configure_dependabot_security"
+    assert_success
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    assert_line "api -X PUT repos/acme/myrepo/vulnerability-alerts"
+    refute_output --partial "-X DELETE"
+
+    rm -- "$BATS_TEST_TMPDIR/calls.log"
+    run _dependabot on true "configure_dependabot_security"
+    assert_success
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    refute_output --partial "-X PUT"
+    assert_line "api -X DELETE repos/acme/myrepo/automated-security-fixes"
+}
+
+@test "configure_dependabot_security: changes nothing when both are already as expected" {
+    run _dependabot on false "configure_dependabot_security"
+    assert_success
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    refute_output --partial "-X "
+}
+
+@test "configure_dependabot_security: in dry-run mode, shows the changes and makes none" {
+    run _dependabot on true "set_dry_run; configure_dependabot_security"
+    assert_success
+    assert_output --partial "dry-run$ gh api -X DELETE repos/acme/myrepo/automated-security-fixes"
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    refute_output --partial "-X "
+}
+
+@test "configure_dependabot_security: a failure to read the settings is a warning, and changes nothing" {
+    FAKE_GH_RC_ALL=1 run _dependabot off true "configure_dependabot_security; echo RC=\$?"
+    assert_output --partial "Skipped the Dependabot security settings"
+    assert_output --partial "RC=0"
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    refute_output --partial "-X "
 }

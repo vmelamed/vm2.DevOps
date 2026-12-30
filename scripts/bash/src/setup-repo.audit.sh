@@ -41,6 +41,8 @@ declare -x required_checks
 declare -x default_repo_settings
 declare -x default_repo_settings_order
 declare -x default_repo_permissions
+declare -x default_dependabot_alerts
+declare -x default_dependabot_security_updates
 declare -x default_ruleset
 declare -x default_ruleset_order
 
@@ -353,6 +355,27 @@ function audit_repo()
     echo "  $info_em  Actions permissions:"
     compare_settings "$path_permissions" "$jq_entries" true false default_repo_permissions _results \
                                                                                                 || with_error _rc $? "Failed to compare repository permissions settings."
+
+    # --- Dependabot security ---
+    echo "  $info_em  Dependabot security:"
+    local _alerts _updates _name _actual _expected
+    if get_dependabot_security _alerts _updates; then
+        local -A _dependabot_actual=([alerts]=$_alerts [security_updates]=$_updates)
+        local -A _dependabot_expected=([alerts]=$default_dependabot_alerts [security_updates]=$default_dependabot_security_updates)
+        for _name in alerts security_updates; do
+            _actual=${_dependabot_actual[$_name]}
+            _expected=${_dependabot_expected[$_name]}
+            if [[ $_actual == "$_expected" ]]; then
+                printf "      $check_em  %-36s => %s\n" "$_name" "$_actual"
+                (( ++_results["$key_matches"] ))
+            else
+                printf "      $question_em  %-36s => %s (default: '%s')\n" "$_name" "$_actual" "$_expected"
+                (( ++_results["$key_diffs"] ))
+            fi
+        done
+    else
+        _rc=$err_tool_error
+    fi
 
     local _app
 
