@@ -176,10 +176,9 @@ each runner gets exactly the SDK that the repository pins.
 - Standard folder layout:
   - `.github/` — GitHub-specific files and configs
     - AI-specific guidance and conventions (`CONVENTIONS.md` and/or `copilot-instructions.md`)
-    - dependabot configuration (`dependabot.yml`)
     - pull request templates (`PULL_REQUEST_TEMPLATE.md`)
-  - `.github/workflows/` — GitHub Actions CI/CD (`CI.yaml`, `Prerelease.yaml`, `Release.yaml`, `RefreshLockFiles.yaml`,
-    `AutoMerge.yaml`, `ClearCache.yaml`, `RebuildBenchHistory.yaml`)
+  - `.github/workflows/` — GitHub Actions CI/CD (`CI.yaml`, `Prerelease.yaml`, `Release.yaml`, `ClearCache.yaml`,
+    `RebuildBenchHistory.yaml`)
   - `src/` — source code for deliverables
   - `tests/` — test projects (xUnit v3, FluentAssertions, NSubstitute, MTP v2)
   - `benchmarks/` — BenchmarkDotNet projects (desirable)
@@ -259,8 +258,13 @@ each runner gets exactly the SDK that the repository pins.
   - `Directory.Packages.props`: the package versions, both in the shared block and in the repository's own section
   - `Directory.Build.props`: the packages common to all projects (e.g. `MinVer`) and the target framework
   - `global.json`: the SDK version, which determines the versions of the implicit packages (e.g. `Microsoft.NET.ILLink.Tasks`)
-- Dependabot watches `Directory.Packages.props`; after merging a Dependabot PR, run `dotnet restore --force-evaluate` (also done
-  by `RefreshLockFiles.yaml` and `AutoMerge.yaml`)
+- **Package versions have one writer: `update-packages.sh`** (vm2.DevOps). It updates the shared block in the source of truth,
+  which `diff-shared.sh` then copies to the repositories, and each repository's own section in place. Dependabot does not
+  update NuGet packages: it would edit the shared block in each repository on its own. Its security-update PRs are off for
+  the same reason; its *alerts* stay on. Dependabot updates only GitHub Actions: in vm2.DevOps's workflows, and in the
+  template's workflows in vm2.Templates, which `diff-shared.sh` then copies.
+- **Known vulnerabilities fail the restore**: `Directory.Build.props` sets `NuGetAuditLevel` to `moderate`, and with warnings as
+  errors the NuGet audit warnings (`NU1902`-`NU1904`) are errors, locally and in CI.
 
 ### AOT and Trimming
 

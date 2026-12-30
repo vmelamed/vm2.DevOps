@@ -9,7 +9,6 @@ The pipeline uses a **multi-layer caching approach** to balance build speed with
 | Layer                      | Mechanism                                                | Status  |
 | :------------------------- | :------------------------------------------------------- | :------ |
 | Package lock files         | `packages.lock.json` ensures deterministic restores      | Done    |
-| Dependabot                 | Weekly automated PRs for dependency updates              | Done    |
 | Weekly cache rotation      | Calendar-week key in cache forces refresh every Monday   | Done    |
 | Manual cache clear         | `_clear_cache` workflow for emergency invalidation       | Done    |
 | Cache age monitoring       | Warn when cached packages are older than a threshold     | Planned |
@@ -68,11 +67,10 @@ This key feeds into two cache layers:
 
 The first build each week downloads fresh packages; subsequent builds within the same week hit cache.
 
-### Dependabot
+### Package Updates
 
-Weekly Dependabot PRs update NuGet packages and GitHub Actions versions. When merged, the updated
-`packages.lock.json` files naturally invalidate the NuGet cache. See the `dependabot.yml` template
-in [CONSUMER_GUIDE.md](CONSUMER_GUIDE.md).
+`update-packages.sh` updates the NuGet packages and regenerates the `packages.lock.json` files. Once merged, the
+changed lock files invalidate the NuGet cache by themselves: the cache key contains their hash.
 
 ### Bencher CLI Cache
 
@@ -145,7 +143,7 @@ This is temporary until Visual Studio adopts MTP v2.
 | Build fails with "restore failed in locked mode" | Run `dotnet restore --force-evaluate` and commit lock files    |
 | Cache size approaching 10 GB limit               | Run ClearCache workflow; consider reducing rotation period     |
 | First build of week is slow                      | Expected — weekly rotation downloads fresh packages            |
-| Dependabot PRs failing tests                     | Review changelog for breaking changes; update code accordingly |
+| Tests fail after a package update                | Review changelog for breaking changes; update code accordingly |
 
 ## Further Reading
 

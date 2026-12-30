@@ -717,13 +717,11 @@ The `github.vm2` source is configured in each repo's `NuGet.config`.
 | `BENCHER_API_TOKEN`       | `_ci` → `_benchmarks`      | Bencher.dev tracking token                                                        |
 | `BENCH_DISPATCH_PAT`      | `rebuild_bench_history.sh` | PAT for dispatching benchmark history rebuilds (`repo` scope)                     |
 | `NUGET_API_KEY`           | `_prerelease`, `_release`  | NuGet API key for the selected NuGet server (except nuget.org)                    |
-| `GH_PACKAGES_TOKEN`       | `_refresh_lockfiles.sh`    | The GitHub Packages token used to update GitHub Packages                          |
 | `RELEASE_PAT`             | `_prerelease`, `_release`  | Fine-grained PAT (`contents: write`) for pushing to `main` past branch protection |
 
 ## Dependabot Secrets
 
-| Secret | Used by | Purpose |
-| :----- | :------ | :------ |
+None: Dependabot updates only GitHub Actions, from the public registry (see [CONFIGURATION.md](CONFIGURATION.md#dependabot-secrets)).
 
 ## Naming Conventions
 

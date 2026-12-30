@@ -59,7 +59,6 @@ Clone the vm2.Templates and vm2.DevOps repositories and run the `scripts/bash/sr
 files from
 
 - `vm2.Templates/templates/AddNewPackage/content/.github/workflows/`
-- `vm2.Templates/templates/AddNewPackage/content/.github/dependabot.yml`
 - `vm2.Templates/templates/AddNewPackage/content/` for baseline config files
 
 > [!Tip]
@@ -72,7 +71,7 @@ updates.
 1. **Create workflows** from the GitHub UI:
    - Go to your repo → Actions → New workflow
    - Search for the `vmelamed` organization templates
-   - Add: CI, Prerelease, Release, ClearCache, dependabot
+   - Add: CI, Prerelease, Release, ClearCache
 
    Or copy manually:
 
@@ -81,7 +80,6 @@ updates.
    for wf in CI Prerelease Release ClearCache; do
        curl -o .github/workflows/$wf.yaml https://raw.githubusercontent.com/vmelamed/vm2.Templates/main/templates/AddNewPackage/content/.github/workflows/$wf.yaml
    done
-     curl -o .github/dependabot.yml https://raw.githubusercontent.com/vmelamed/vm2.Templates/main/templates/AddNewPackage/content/.github/dependabot.yml
    ```
 
 1. **Copy configuration files** from vm2.Templates `templates/AddNewPackage/content/` directory:
@@ -104,9 +102,7 @@ updates.
 ```text
 YourRepo/
 ├── .github
-│   ├── dependabot.yml
 │   └── workflows/
-│       ├── AutoMerge.yaml
 │       ├── CI.yaml
 │       ├── Prerelease.yaml
 │       ├── Release.yaml
@@ -135,9 +131,6 @@ YourRepo/
 ├── README.md
 └── MyRepo.slnx
 ```
-
-> [!Important]
-> Note that GitHub only recognizes `dependabot.yml` filename, not `dependabot.yAml`
 
 The `src/`, `tests/`, and `benchmarks/` folder conventions are mandatory — the CI scripts assume this layout (e.g.,
 `<solution>/src/<project>/<project>.csproj` or `<solution>/tests/<project.Tests>/<project.Tests>.csproj`).
