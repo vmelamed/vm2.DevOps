@@ -78,7 +78,7 @@ declare LOCAL=""
 declare REMOTE=""
 
 declare -x update_lock_files=false
-declare -xra require_update_lock_files=("Directory.Build.props" "Directory.Packages.props")
+declare -xra require_update_lock_files=("Directory.Build.props" "Directory.Packages.props" "global.json")
 
 declare -xr action_ignore="ignore"
 declare -xr action_merge_or_copy="merge or copy"
