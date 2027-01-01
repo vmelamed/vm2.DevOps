@@ -189,8 +189,8 @@ function list_required_checks()
 #-----------------------------------------------------------------------------------------------
 function initialize_gh_paths()
 {
-    [[ -n $repo ]]                                                                              || bug "$err_logic_error" "${FUNCNAME[0]}() requires the variable 'repo' to be set."
-    [[ -n $branch_protection_rs_name ]]                                                         || bug "$err_logic_error" "${FUNCNAME[0]}() requires the variable 'branch_protection_rs_name' to be set."
+    [[ -n $repo ]]                                                                              || bug "$err_logic_error"       "${FUNCNAME[0]}() requires the variable 'repo' to be set."
+    [[ -n $branch_protection_rs_name ]]                                                         || bug "$err_logic_error"       "${FUNCNAME[0]}() requires the variable 'branch_protection_rs_name' to be set."
                                                                                                 exit_if_has_bugs
 
     path_repo="repos/$repo"
@@ -235,9 +235,9 @@ function initialize_gh_paths()
 # shellcheck disable=SC2090 # Quotes/backslashes in this variable will not be respected.
 function initialize_jq_queries()
 {
-    [[ -n $branch_protection_rs_name ]]                                                         || bug "$err_logic_error" "${FUNCNAME[0]}() requires the variable 'branch_protection_rs_name' to be set."
-    (( actions_app_id > 0 ))                                                                    || bug "$err_logic_error" "${FUNCNAME[0]}() requires the variable 'actions_app_id' to be set to a valid ID."
-    (( admin_role_id > 0 ))                                                                     || bug "$err_logic_error" "${FUNCNAME[0]}() requires the variable 'admin_role_id' to be set to a valid ID."
+    [[ -n $branch_protection_rs_name ]]                                                         || bug "$err_logic_error"       "${FUNCNAME[0]}() requires the variable 'branch_protection_rs_name' to be set."
+    (( actions_app_id > 0 ))                                                                    || bug "$err_logic_error"       "${FUNCNAME[0]}() requires the variable 'actions_app_id' to be set to a valid ID."
+    (( admin_role_id > 0 ))                                                                     || bug "$err_logic_error"       "${FUNCNAME[0]}() requires the variable 'admin_role_id' to be set to a valid ID."
                                                                                                 exit_if_has_bugs
 
     jq_entries='to_entries[] | "\(.key)=\(.value)"'
@@ -340,8 +340,8 @@ function get_var()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - the name of the GitHub Actions variable whose value is to be requested" \
                                                                                                                                 "  - the variable value."
-    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the name of the GitHub Actions variable whose value is to be requested, to be non-empty (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the value of the GitHub Actions variable (provided '${2-<missing>}')."
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the name of the GitHub Actions variable whose value is to be requested, to be non-empty (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_mutable "$2"                                                             || bug "$err_invalid_nameref"   "${FUNCNAME[0]}() requires argument 2 to name a writable variable for the value of the GitHub Actions variable (provided '${2-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _name="$1"
@@ -380,8 +380,8 @@ function set_var()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - the variable name" \
                                                                                                                                 "  - the variable value"
-    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the variable name, to be non-empty (provided '${1-<missing>}')."
-    [[ -v 2 ]]                                                                                  || bug "$err_missing_argument" "${FUNCNAME[0]}() requires argument 2, the variable value, to be present (it may be empty)."
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the variable name, to be non-empty (provided '${1-<missing>}')."
+    [[ ! -v 2 || -n $2 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 2, the variable value, to be non-empty (provided '${2-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _name="$1"
@@ -390,7 +390,10 @@ function set_var()
 
     # create and/or set the secret value on GitHub
     execute_with_retry --quiet --classify gh_failure \
-        gh variable set "$_name" --body "$_value" -R "$repo"                                    ||  {
+        gh variable \
+            set "$_name" \
+            --body "$_value" \
+            -R "$repo"                                                                          ||  {
                                                                                                         _rc=$?
                                                                                                         warning "Failed to create or assign a value to the variable $_name. Run the script with '--verbose' to see more details and troubleshoot."
                                                                                                     }
@@ -409,7 +412,7 @@ function set_var()
 function delete_var()
 {
     (( $# == 1 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 1 argument (provided $#): the variable name."
-    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the variable name, to be non-empty (provided '${1-<missing>}')."
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the variable name, to be non-empty (provided '${1-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _name="$1"
@@ -451,8 +454,9 @@ function set_secret()
                                                                                                                                 "  - the secret name" \
                                                                                                                                 "  - the secret value" \
                                                                                                                                 "  - the application"
-    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the secret name, to be non-empty (provided '${1-<missing>}')."
-    [[ ! -v 3 ]] || is_in "$3" "${gh_apps_with_secrets[@]}"                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 3, the application name, to be one of: ${gh_apps_with_secrets[*]} (provided '${3-<missing>}')."
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the secret name, to be non-empty (provided '${1-<missing>}')."
+    [[ ! -v 2 || -n $2 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 2, the secret value, to be non-empty (provided '${2-<missing>}')."
+    [[ ! -v 3 ]] || is_in "$3" "${gh_apps_with_secrets[@]}"                                     || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 3, the application name, to be one of: ${gh_apps_with_secrets[*]} (provided '${3-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _name="$1"
@@ -463,19 +467,16 @@ function set_secret()
     trace "gh secret set $_name --body <secret> --app $_app --repo $repo"
 
     local -i _rc=$success
-    local -A _core_state
-
-    save_state _core_state
-    # suppress all tracing to avoid revealing the secret value
-    unset_trace_enabled
+    local __value
     is_dry_run && __value=$secret_placeholder || __value=$_value
-
 
     # create and/or set the secret value on GitHub
     execute_with_retry --quiet --classify gh_failure \
-        gh secret set "$_name" --body "$__value" --app "$_app" --repo "$repo"                   || _rc=$?
-
-    restore_state _core_state
+        gh secret \
+            set "$_name" \
+            --body "$__value" \
+            --app "$_app" \
+            --repo "$repo"                                                                      || _rc=$?
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
     ((_rc==success)) &&
@@ -503,8 +504,8 @@ function delete_secret()
     (( $# == 2 ))                                                                               || bug "$err_invalid_arguments" "${FUNCNAME[0]}() requires 2 arguments (provided $#):" \
                                                                                                                                 "  - the secret name" \
                                                                                                                                 "  - the application"
-    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 1, the secret name, to be non-empty (provided '${1-<missing>}')."
-    [[ ! -v 2 ]] || is_in "$2" "${gh_apps_with_secrets[@]}"                                     || bug "$err_argument_value" "${FUNCNAME[0]}() requires argument 2, the application name, to be one of: ${gh_apps_with_secrets[*]} (provided '${2-<missing>}')."
+    [[ ! -v 1 || -n $1 ]]                                                                       || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 1, the secret name, to be non-empty (provided '${1-<missing>}')."
+    [[ ! -v 2 ]] || is_in "$2" "${gh_apps_with_secrets[@]}"                                     || bug "$err_argument_value"    "${FUNCNAME[0]}() requires argument 2, the application name, to be one of: ${gh_apps_with_secrets[*]} (provided '${2-<missing>}')."
                                                                                                 exit_if_has_bugs
 
     local _name="$1"
@@ -560,7 +561,7 @@ function get_dependabot_security()
     # the alerts endpoint answers 204 when they are enabled, and 404 when they are not
     _query_rc=$success
     execute_with_retry --query --classify gh_failure \
-        gh api "$path_repo/vulnerability-alerts" > "$noise_sink" 2>&1                          || _query_rc=$?
+        gh api "$path_repo/vulnerability-alerts" > "$noise_sink" 2>&1                           || _query_rc=$?
     case $_query_rc in
         "$success" )        __alerts_ref=enabled ;;
         "$err_not_found" )  __alerts_ref=disabled ;;

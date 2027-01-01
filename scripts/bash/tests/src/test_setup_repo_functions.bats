@@ -22,6 +22,8 @@ load '../helpers/setup'
 declare -gx lib_dir
 declare -gx failure
 declare -gx err_argument_value
+declare -gx err_invalid_arguments
+declare -gx secret_placeholder
 declare -gx err_invalid_nameref
 declare -gx err_logic_error
 declare -gx err_missing_argument
@@ -305,10 +307,17 @@ EOF
 # =====================================================================================
 
 @test "set_var: bug-exits with the wrong argument count" {
-    # arg2 (the value) is also missing, so its own required-argument check
-    # (err_missing_argument) is the "last" bug reported, not the arity code.
     run _sr "set_var FOO"
-    assert_failure "$err_missing_argument"
+    assert_failure "$err_invalid_arguments"
+}
+
+@test "set_var: bug-exits on an empty value, instead of calling 'gh variable set' (regression: hung reading stdin)" {
+    # 'gh variable set NAME --body ""' reads the value from stdin, and 'execute --quiet' hides its prompt.
+    _install_fake_gh_logger "$BATS_TEST_TMPDIR/bin"
+    run _sr "repo='acme/myrepo'; set_var FOO ''" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_failure "$err_argument_value"
+    assert_output --partial "requires argument 2, the variable value, to be non-empty"
+    assert [ ! -e "$BATS_TEST_TMPDIR/calls.log" ]
 }
 
 @test "set_var: bug-exits on an empty variable name" {
@@ -333,9 +342,61 @@ EOF
     assert_output --partial "RC=$err_tool_error"
 }
 
+@test "set_secret: bug-exits with the wrong argument count" {
+    run _sr "set_secret NAME value"
+    assert_failure "$err_invalid_arguments"
+}
+
+@test "set_secret: bug-exits on an empty secret name" {
+    run _sr "set_secret '' value actions"
+    assert_failure "$err_argument_value"
+    assert_output --partial "requires argument 1, the secret name, to be non-empty"
+}
+
+@test "set_secret: bug-exits on an empty value, instead of calling 'gh secret set' (regression: hung reading stdin)" {
+    # like 'gh variable set', 'gh secret set NAME --body ""' reads the value from stdin
+    _install_fake_gh_logger "$BATS_TEST_TMPDIR/bin"
+    run _sr "repo='acme/myrepo'; set_secret NAME '' actions" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_failure "$err_argument_value"
+    assert_output --partial "requires argument 2, the secret value, to be non-empty"
+    assert [ ! -e "$BATS_TEST_TMPDIR/calls.log" ]
+}
+
+@test "set_secret: warns and returns err_tool_error when the gh call fails, without printing the secret" {
+    _install_fake_gh_logger "$BATS_TEST_TMPDIR/bin"
+    run _sr "repo='acme/myrepo'; FAKE_GH_EXIT=1 set_secret NUGET_API_KEY topsecret actions; echo \"RC=\$?\"" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    assert_output --partial "Failed to set secret NUGET_API_KEY for Actions"
+    assert_output --partial "RC=$err_tool_error"
+    refute_output --partial "topsecret"
+}
+
+@test "set_secret: in a dry run, shows the placeholder instead of the secret and does not call gh" {
+    _install_fake_gh_logger "$BATS_TEST_TMPDIR/bin"
+    run _sr "repo='acme/myrepo'; set_dry_run; set_secret NUGET_API_KEY topsecret actions; echo \"RC=\$?\"" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    assert_output --partial "RC=0"
+    # execute prints the dry-run command with '%q'; under the C locale of '_sr' (env -i), that escapes the non-ASCII placeholder
+    local _quoted_placeholder
+    LC_ALL=C printf -v _quoted_placeholder '%q' "$secret_placeholder"
+    assert_output --partial "dry-run$ gh secret set NUGET_API_KEY --body $_quoted_placeholder --app actions --repo acme/myrepo"
+    refute_output --partial "topsecret"
+    assert [ ! -e "$BATS_TEST_TMPDIR/calls.log" ]
+}
+
 @test "set_secret: bug-exits when the app is not a recognized value" {
     run _sr "set_secret NAME value bogus-app"
     assert_failure "$err_argument_value"
+}
+
+@test "set_secret: leaves no copy of the secret value in the caller's scope (regression: global __value)" {
+    _install_fake_gh_logger "$BATS_TEST_TMPDIR/bin"
+    run _sr "repo='acme/myrepo'
+             set_secret NUGET_API_KEY topsecret actions
+             [[ -v __value ]] && echo 'LEAKED' || echo 'NOT_LEAKED'" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    assert_output --partial "NOT_LEAKED"
+    refute_output --partial "topsecret"
 }
 
 @test "set_secret: calls 'gh secret set' with the name, value, app, and repo" {
@@ -470,6 +531,96 @@ EOF
     assert_output --partial "variable set MINVERTAGPREFIX --body v -R acme/myrepo"
 }
 
+@test "configure_variables: creates a missing NUGET_USERNAME with its default when the NuGet server is 'nuget' (regression: empty value hung)" {
+    # NUGET_USERNAME comes right after NUGET_SERVER in actions_vars_order. Reconciling NUGET_SERVER used to reset the
+    # default of NUGET_USERNAME to '', and 'gh variable set NUGET_USERNAME --body ""' then waited for stdin.
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    cat > "$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$GH_CALL_LOG"
+if [[ "$1 $2" == "api --paginate" ]]; then
+    echo '{"variables":[{"name":"NUGET_SERVER","value":"nuget"}]}' | jq -r '.variables[] | "\(.name)=\(.value)"'
+fi
+exit 0
+EOF
+    chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+    run _sr "repo='acme/myrepo'
+             path_repo='repos/acme/myrepo'
+             jq_vars='.variables[] | \"\(.name)=\(.value)\"'
+             interactive_vars=false
+             purge_vars=false
+             nuget_server=nuget
+             configure_variables actions" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    refute_output --partial "variable set NUGET_SERVER"
+    assert_output --partial "variable set NUGET_USERNAME --body valo -R acme/myrepo"
+}
+
+# Fake 'gh' for configure_variables: logs every call, and answers the variables-list call with the given
+# 'NAME=VALUE' lines (the output of the jq filter in $jq_vars).
+_install_fake_gh_vars() {
+    local _bindir="$1"; shift
+    mkdir -p "$_bindir"
+    {
+        echo '#!/usr/bin/env bash'
+        echo 'echo "$*" >> "$GH_CALL_LOG"'
+        echo 'if [[ "$1 $2" == "api --paginate" ]]; then'
+        printf "    echo '%s'\n" "$@"
+        echo 'fi'
+        echo 'exit 0'
+    } > "$_bindir/gh"
+    chmod +x "$_bindir/gh"
+}
+
+@test "configure_variables: restores NUGET_USERNAME's default when the NuGet server switches from 'github' to 'nuget'" {
+    # '$nuget_server' is 'github', so get_vars_defaults drops NUGET_USERNAME; the repository's NUGET_SERVER is 'nuget',
+    # so reconciling it must put NUGET_USERNAME back, with its table default -- not skip it, and not set it to ''.
+    _install_fake_gh_vars "$BATS_TEST_TMPDIR/bin" "NUGET_SERVER=nuget"
+    run _sr "repo='acme/myrepo'
+             path_repo='repos/acme/myrepo'
+             jq_vars='unused by the fake'
+             interactive_vars=false
+             purge_vars=false
+             nuget_server=github
+             configure_variables actions
+             declare -p nuget_server" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    assert_output --partial 'nuget_server="nuget"'
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    assert_output --partial "variable set NUGET_USERNAME --body valo -R acme/myrepo"
+}
+
+@test "configure_variables: does not purge an existing NUGET_USERNAME when the NuGet server switches from 'github' to 'nuget'" {
+    _install_fake_gh_vars "$BATS_TEST_TMPDIR/bin" "NUGET_SERVER=nuget" "NUGET_USERNAME=someone"
+    run _sr "repo='acme/myrepo'
+             path_repo='repos/acme/myrepo'
+             jq_vars='unused by the fake'
+             interactive_vars=false
+             purge_vars=true
+             nuget_server=github
+             configure_variables actions" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    refute_output --partial "variable delete NUGET_USERNAME"
+    refute_output --partial "variable set NUGET_USERNAME"
+}
+
+@test "configure_variables: purges NUGET_USERNAME when the NuGet server switches from 'nuget' to 'github'" {
+    # the other direction: GitHub Packages authenticates with the token, so NUGET_USERNAME is obsolete
+    _install_fake_gh_vars "$BATS_TEST_TMPDIR/bin" "NUGET_SERVER=github" "NUGET_USERNAME=someone"
+    run _sr "repo='acme/myrepo'
+             path_repo='repos/acme/myrepo'
+             jq_vars='unused by the fake'
+             interactive_vars=false
+             purge_vars=true
+             nuget_server=nuget
+             configure_variables actions" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    assert_output --partial "variable delete NUGET_USERNAME"
+}
+
 # =====================================================================================
 # configure_secrets() -- presence-only reconciliation, NUGET_API_KEY special case
 # =====================================================================================
@@ -531,6 +682,69 @@ EOF
     run cat "$BATS_TEST_TMPDIR/calls.log"
     refute_output --partial "secret delete"
     refute_output --partial "secret set"
+}
+
+# Fake 'gh' for the interactive configure_secrets tests: lists all the actions secrets (so each prompt defaults to the
+# placeholder), logs every call, and fails 'gh secret set' with $FAKE_SET_EXIT (default 0).
+_install_fake_gh_secrets() {
+    local _bindir="$1"
+    mkdir -p "$_bindir"
+    cat > "$_bindir/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$GH_CALL_LOG"
+if [[ "$1 $2" == "api --paginate" ]]; then
+    printf '%s\n' RELEASE_PAT REPORTGENERATOR_LICENSE CODECOV_TOKEN BENCHER_API_TOKEN BENCH_DISPATCH_PAT
+    exit 0
+fi
+[[ "$1 $2" == "secret set" ]] && exit "${FAKE_SET_EXIT:-0}"
+exit 0
+EOF
+    chmod +x "$_bindir/gh"
+}
+
+@test "configure_secrets: with --trace, never traces an entered secret, and restores tracing afterwards" {
+    _install_fake_gh_secrets "$BATS_TEST_TMPDIR/bin"
+    # a new value for the first secret (RELEASE_PAT); Enter (keep the existing value) for the other three (BENCH_DISPATCH_PAT
+    # is not a default here, so it is not prompted for: the extra line is spare)
+    run _sr "repo='acme/myrepo'
+             path_repo='repos/acme/myrepo'
+             jq_secret_names='unused by the fake'
+             interactive_secrets=true
+             purge_secrets=false
+             nuget_server=nuget
+             set_trace_enabled
+             configure_secrets actions
+             is_trace_enabled && echo 'TRACE_RESTORED' || echo 'TRACE_LOST'" \
+        "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log" \
+        < <(printf 'topsecret\n\n\n\n\n')
+    assert_success
+    assert_output --partial "TRACE_RESTORED"
+    refute_output --partial "topsecret"
+    # every secret was either set or kept: none is reported missing
+    assert_output --partial "1 secret was set to a new value."
+    assert_output --partial "3 secrets were not modified."
+    refute_output --partial "Create secret:"
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    assert_output --partial "secret set RELEASE_PAT --body topsecret --app actions --repo acme/myrepo"
+}
+
+@test "configure_secrets: restores tracing even when setting an entered secret fails" {
+    _install_fake_gh_secrets "$BATS_TEST_TMPDIR/bin"
+    run _sr "repo='acme/myrepo'
+             path_repo='repos/acme/myrepo'
+             jq_secret_names='unused by the fake'
+             interactive_secrets=true
+             purge_secrets=false
+             nuget_server=nuget
+             set_trace_enabled
+             FAKE_SET_EXIT=1 configure_secrets actions
+             is_trace_enabled && echo 'TRACE_RESTORED' || echo 'TRACE_LOST'" \
+        "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log" \
+        < <(printf 'topsecret\n\n\n\n\n')
+    assert_success
+    assert_output --partial "Failed to set secret RELEASE_PAT"
+    assert_output --partial "TRACE_RESTORED"
+    refute_output --partial "topsecret"
 }
 
 @test "configure_secrets: is a no-op when the given app has no configured secrets" {

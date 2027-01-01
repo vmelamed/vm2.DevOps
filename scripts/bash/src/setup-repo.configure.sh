@@ -16,6 +16,7 @@ declare -x err_argument_value
 declare -x err_tool_error
 declare -x err_io_failure
 declare -x err_logic_error
+declare -x err_unexpected_error
 
 # vm2 core lib constants
 declare -x question_em
@@ -41,6 +42,8 @@ declare -x default_repo_settings
 declare -x default_repo_permissions
 declare -x default_dependabot_alerts
 declare -x default_dependabot_security_updates
+
+declare -x actions_vars_defaults
 
 declare -x gh_apps_with_vars
 declare -x gh_apps_with_vars_str
@@ -354,12 +357,13 @@ function configure_variables()
         if [[ $_var == NUGET_SERVER && -n $_value ]]; then
             # for this to work the item NUGET_USERNAME in actions_vars_order MUST come after NUGET_SERVER
             nuget_server="$_value"
-            # this is one off strange move but if the NuGet server is now "github" - remove the user name, GitHub is using the token
             if [[ $nuget_server == "github" ]]; then
+                # this is one off strange move but if the NuGet server is now "github" - remove the user name, GitHub Packages is using the token
                 unset "_vars_defaults[NUGET_USERNAME]"
             else
+                # NuGet
                 _vars_defaults[NUGET_SERVER]="$_value"
-                _vars_defaults[NUGET_USERNAME]=''
+                _vars_defaults[NUGET_USERNAME]=${actions_vars_defaults[NUGET_USERNAME]} # 'valo'
             fi
         fi
     done
@@ -493,29 +497,37 @@ function configure_secrets()
         # get the value for the secret or use the placeholder if we are not entering secrets interactively
         if $interactive_secrets; then
 
+            $_exists && _default="$secret_placeholder" || _default=''
+
             # prompt the user for a (new) value of the secret
             local _prompt="        Enter value for secret $_secret"
             local _validator="${_secrets_validators[$_secret]:-true}"
+            local -A _core_state
+            local _outcome
 
-            $_exists && _default="$secret_placeholder" || _default=''
-
+            save_state _core_state
+            unset_trace_enabled # suppress all tracing to avoid revealing the secret value
             enter_value "$_prompt" _value "$_default" true "$_validator"
 
-            if [[ -n $_value && $_value != "$secret_placeholder" ]]; then
+            if [[ -z $_value ]]; then
+                _outcome='missing'
+            elif [[ $_value == "$secret_placeholder" ]]; then
+                _outcome='unchanged'
+            else
                 echo "$secret_str" # display '••••••' - UI feedback that we've got the value and it is secret
-                set_secret "$_secret" "$_value" "$_app" || continue
-                trace "Set value of secret: $_secret"
-                (( ++_set_new ))
-
-            elif [[ -n $_value && $_value == "$secret_placeholder" ]]; then
-                echo ""
-                trace "Unchanged secret: $_secret"
-                (( ++_skipped ))
-
-            elif [[ -z $_value ]]; then
-                warning "      Create secret: $_secret."
-                (( ++_need_new ))
+                set_secret "$_secret" "$_value" "$_app" && _outcome='set' || _outcome='failed'
             fi
+            _value=''
+            restore_state _core_state
+
+            case $_outcome in
+                missing )   warning "      Create secret: $_secret."; (( ++_need_new )) ;;
+                unchanged ) echo ""; trace "Unchanged secret: $_secret"; (( ++_skipped )) ;;
+                set )       trace "Set value of secret: $_secret";  (( ++_set_new )) ;;
+                failed )    ;;  # set_secret has already warned
+                * )                                                                             bug "$err_unexpected_error" "Unexpected case value." ;;
+            esac
+                                                                                                exit_if_has_bugs
         else
             # the secret exists in GH or it does not exist; but we are not in interactive mode, so either way skip it
             if $_exists; then
