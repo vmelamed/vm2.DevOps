@@ -474,6 +474,29 @@ EOF
     [[ $(wc -l < "$BATS_TEST_TMPDIR/calls.log") -eq 1 ]]
 }
 
+@test "configure_default_repo_settings: in a dry run, reads the settings and shows the PATCH without sending it" {
+    # Regression: the PATCH was redirected with '2>"$noise_sink"', which also swallowed execute's dry-run line (stderr)
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    cat > "$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$GH_CALL_LOG"
+if [[ "$*" != *"-X"* ]]; then
+    echo '{"default_branch":"main","delete_branch_on_merge":true,"allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":true,"allow_auto_merge":true,"has_issues":true,"has_wiki":false,"has_projects":false,"has_pull_requests":true,"pull_request_creation_policy":"all","visibility":"public"}' | jq -r 'to_entries[] | "\(.key)=\(.value)"'
+fi
+exit 0
+EOF
+    chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+    run _sr "repo='acme/myrepo'
+             path_repo='repos/acme/myrepo'
+             jq_entries='to_entries[] | \"\(.key)=\(.value)\"'
+             set_dry_run
+             configure_default_repo_settings" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    assert_output --partial "dry-run$ gh api -X PATCH repos/acme/myrepo -F allow_squash_merge=false"
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    assert_output "api repos/acme/myrepo -q to_entries[] | \"\(.key)=\(.value)\""      # the query ran; the PATCH did not
+}
+
 # =====================================================================================
 # configure_actions_permissions() -- full PUT, always all keys
 # =====================================================================================
@@ -499,6 +522,29 @@ EOF
     # not whatever the current value on GitHub happens to be.
     assert_output --partial "can_approve_pull_request_reviews=false"
     assert_output --partial "default_workflow_permissions=read"
+}
+
+@test "configure_actions_permissions: in a dry run, reads the permissions and shows the PUT without sending it" {
+    # Regression: the PUT was redirected with '2>"$noise_sink"', which also swallowed execute's dry-run line (stderr)
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    cat > "$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$GH_CALL_LOG"
+if [[ "$*" != *"-X"* ]]; then
+    echo '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":true}' | jq -r 'to_entries[] | "\(.key)=\(.value)"'
+fi
+exit 0
+EOF
+    chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+    run _sr "path_permissions='repos/acme/myrepo/actions/permissions/workflow'
+             jq_entries='to_entries[] | \"\(.key)=\(.value)\"'
+             set_dry_run
+             configure_actions_permissions" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    assert_output --partial "dry-run$ gh api -X PUT repos/acme/myrepo/actions/permissions/workflow"
+    assert_output --partial "can_approve_pull_request_reviews=false"
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    refute_output --partial "-X PUT"                                                    # the query ran; the PUT did not
 }
 
 # =====================================================================================
