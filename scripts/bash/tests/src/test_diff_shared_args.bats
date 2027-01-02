@@ -47,6 +47,7 @@ _ds() {
         source '$_src_dir/diff-shared.summary.sh'
         source '$_src_dir/diff-shared.args.sh'
         source '$_src_dir/diff-shared.usage.sh'
+        verify_gh() { echo VERIFY_GH; }    # never the real one: it runs 'gh auth status'
         $1
     "
 }
@@ -129,23 +130,33 @@ _make_vm2_repos() {
     assert_output --partial 'target_repos=()'
 }
 
-@test "parse_arguments: --in-place, -ip, --files-only, --create-pr, and -pr set the corresponding variables, off by default" {
-    run _ds "declare -p in_place files_only create_pr
-             parse_arguments --in-place --files-only --create-pr
-             declare -p in_place files_only create_pr"
+@test "parse_arguments: --in-place, -ip, and --files-only set the corresponding variables, off by default" {
+    run _ds "declare -p in_place files_only
+             parse_arguments --in-place --files-only
+             declare -p in_place files_only"
     assert_success
     local _name
-    for _name in in_place files_only create_pr; do
+    for _name in in_place files_only; do
         assert_output --partial "$_name=\"false\""
         assert_output --partial "$_name=\"true\""
     done
-    run _ds "parse_arguments -ip -pr
-             declare -p in_place files_only create_pr selectors_actions"
+    run _ds "parse_arguments -ip
+             declare -p in_place files_only selectors_actions"
     assert_success
     assert_output --partial 'in_place="true"'
     assert_output --partial 'files_only="false"'
-    assert_output --partial 'create_pr="true"'
     assert_output --partial 'selectors_actions=()'
+}
+
+@test "parse_arguments: create_pr is on by default, and --no-pr and -npr turn it off" {
+    local _case
+    for _case in ":true" "--no-pr:false" "-npr:false"; do
+        run _ds "parse_arguments ${_case%:*}
+                 declare -p create_pr target_repos"
+        assert_success
+        assert_output --partial "create_pr=\"${_case#*:}\""
+        assert_output --partial 'target_repos=()'
+    done
 }
 
 @test "parse_arguments: matches the script's own option names case-insensitively" {
@@ -372,6 +383,23 @@ _make_vm2_repos() {
     assert_output --partial "declare -rx current_branch="
 }
 
+@test "resolve_arguments: requires 'gh', except with --no-pr, --diff, and --files-only, which open no pull requests" {
+    _make_vm2_repos
+    local _case
+    for _case in ":yes" "--in-place:yes" "--no-pr:no" "--diff:no" "--files-only:no" "--no-pr --diff:no" "--no-pr --files-only:no"; do
+        run _ds "parse_arguments --vm2-repos '$_vm2' --summary-file '$_tmp/sum.md' vm2.Target ${_case%:*}
+                 resolve_arguments
+                 has_errors && echo HAS_ERRORS || echo NO_ERRORS"
+        assert_success
+        assert_output --partial "NO_ERRORS"
+        if [[ ${_case#*:} == yes ]]; then
+            assert_output --partial "VERIFY_GH"
+        else
+            refute_output --partial "VERIFY_GH"
+        fi
+    done
+}
+
 # =====================================================================================
 # get_arguments(): the pipeline end to end
 # =====================================================================================
@@ -451,13 +479,9 @@ _make_vm2_repos() {
     assert_output --partial '[b.txt]="ask to copy shared"'
 }
 
-@test "get_arguments: rejects the switches that contradict each other" {
+@test "get_arguments: rejects --files-only with --in-place: they contradict each other" {
     _make_vm2_repos
-    local _switches
-    for _switches in "--files-only --in-place" "--create-pr --diff" "--create-pr --files-only"; do
-        run _ds "verify_gh() { return 0; }
-                 get_arguments --vm2-repos '$_vm2' vm2.Target $_switches"
-        assert_failure "$err_invalid_arguments"
-        assert_output --partial "cannot be used"
-    done
+    run _ds "get_arguments --vm2-repos '$_vm2' vm2.Target --files-only --in-place"
+    assert_failure "$err_invalid_arguments"
+    assert_output --partial "cannot be used"
 }

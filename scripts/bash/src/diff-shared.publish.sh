@@ -38,7 +38,7 @@ declare -x sync_branch
 sync_branch="diff-shared/$(date +%Y-%m-%d-%H-%M-%S)"
 readonly sync_branch
 
-declare -xr sync_title="chore: sync the shared files with $vm2_sot_repo_name"
+declare -xr sync_title="ci: sync the shared files with $vm2_sot_repo_name"
 
 # What may be done in a target repository:
 declare -x mode_publish      # edit the files on top of 'origin/main', commit them to a new branch, and push it
@@ -212,8 +212,9 @@ function return_to_branch()
 }
 
 #-----------------------------------------------------------------------------------------------
-# @description Commits all changes in a repository to the new branch '$sync_branch', pushes it, and with '--create-pr' opens a
-#   pull request. The repository stays on the new branch, so that the changes can be reviewed.
+# @description Commits all changes in a repository to the new branch '$sync_branch', pushes it,
+#   and opens a pull request, unless '--no-pr' is specified. The repository stays on the new
+#   branch, so that the changes can be reviewed.
 #
 # Notes:
 #   - 'git switch --create' takes the uncommitted changes along, so 'main' remains as it was.

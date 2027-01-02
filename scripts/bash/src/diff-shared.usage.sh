@@ -33,9 +33,9 @@ The root directories of all vm2 repositories are expected under the same parent 
 variable \$VM2_REPOS or the --vm2-repos option.
 
 Every target repository must be clean. The script switches it to an up-to-date 'main', and if any file changes, commits the
-changes to a new branch 'diff-shared/<yyyy-mm-dd-hh-mm-ss>', pushes it, and leaves the repository there for a review. If nothing
-changes, the repository returns to the branch it was on. The repositories that cannot be handled this way (e.g. because of
-uncommitted changes) are listed before anything is changed, and are skipped.
+changes to a new branch 'diff-shared/<yyyy-mm-dd-hh-mm-ss>', pushes it, opens a pull request, and leaves the repository there
+for a review. If nothing changes, the repository returns to the branch it was on. The repositories that cannot be handled this
+way (e.g. because of uncommitted changes) are listed before anything is changed, and are skipped.
 
 Arguments:
   <repo-directory>              The target repository for the operation. Can be:
@@ -80,7 +80,9 @@ Switches:
                                 USE WITH CAUTION! Something may break (vm2.DevOps) or invalid text may get copied to the target.
   -ip, --in-place               In the repositories that are not on 'main', edit the files in the current branch and commit
                                 nothing, even if there are uncommitted changes. The repositories on 'main' are handled as usual.
-  -pr, --create-pr              Open a pull request for every pushed branch. No review is requested.
+  -npr, --no-pr                 Push the branches, but do not open pull requests. By default, the script opens a pull request for
+                                every pushed branch, without requesting a review. That requires an authenticated 'gh'; with
+                                --no-pr, --diff, or --files-only, 'gh' is not needed.
   --files-only                  Only copy or merge the files, in the current branch of every repository: no Git operations, and
                                 the lock files are not regenerated. Intended for scripts that do the rest themselves, e.g.
                                 update-packages.sh.
@@ -99,9 +101,10 @@ Examples:
   diff-shared.sh vm2.Ulid       The script will try to resolve the target repo from the vm2 parent, e.g. \$VM2_REPOS/vm2.Ulid
   diff-shared.sh vm2.Ulid vm2.SemVer
                                 The script will process both targets one after the other
-  diff-shared.sh --all-repos    The script will process all known vm2 target repositories one after the other
-  diff-shared.sh --all-repos --create-pr
-                                The same, and the script will open a pull request in every repository that changes
+  diff-shared.sh --all-repos    The script will process all known vm2 target repositories one after the other, and open a pull
+                                request in every repository that changes
+  diff-shared.sh --all-repos --no-pr
+                                The same, but the script will only push the branches, without opening pull requests
   diff-shared.sh --file Directory.Build.props
                                 The script will only process the file Directory.Build.props, the action is determined by the
                                 configuration
