@@ -40,7 +40,7 @@ declare -x sot=$default_sot             # at the moment we support only one sour
 declare -x sot_path=''                  # SoT is validated and resolved to sot_path
 declare -x in_place=false               # if true, the repositories that are not on main are edited where they are, instead of being switched to main
 declare -x files_only=false             # if true, only the files are copied or merged: no Git operations, and the lock files are not regenerated
-declare -x create_pr=false              # if true, open a pull request for every pushed branch
+declare -x create_pr=true               # if true, open a pull request for every pushed branch
 declare -xa arguments=(                 # array of all arguments for logging and debugging purposes
     vm2_repos
     selectors_actions
@@ -123,8 +123,8 @@ function parse_arguments()
                 in_place=true
                 ;;
 
-            --create-pr|-pr )
-                create_pr=true
+            --no-pr|-npr )
+                create_pr=false
                 ;;
 
             # -s|--source-of-truth )
@@ -173,8 +173,8 @@ function resolve_arguments()
 
     # contradicting switches
     ! $files_only || ! $in_place                                                                || error "$err_invalid_arguments" "The switches '--files-only' and '--in-place' cannot be used together."
-    ! $create_pr || { ! $files_only && ! $diff_only; }                                          || error "$err_invalid_arguments" "The switch '--create-pr' cannot be used with '--files-only' or '--diff': they do not create branches."
-    ! $create_pr || verify_gh                                                                   || true     # already reported
+    { $files_only || $diff_only; } && create_pr=false
+    ! $create_pr || verify_gh                                                                   || true     # already reported by 'verify_gh()'
 
     # resolve and validate vm2_repos. We cannot continue without it.
     resolve_vm2_repos vm2_repos "$vm2_branch" "$sot_branch"                                     || usage $? "Could not resolve the path of the vm2 repositories directory from the specified value of '$vm2_repos'."

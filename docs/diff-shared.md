@@ -318,7 +318,7 @@ The shared files are never changed directly on `main`. In every target repositor
 1. if something has changed:
    - creates the branch `diff-shared/<date>-<time>`, the same name in every repository of the run
    - commits the changes there, and pushes the branch
-   - with `--create-pr` opens a pull request. No review is requested: the changes have been reviewed in the SoT
+   - opens a pull request, unless `--no-pr` is specified. No review is requested: the changes have been reviewed in the SoT
    - **stays on the new branch**, so that you can build, test, and review the changes
 1. if nothing has changed, switches back to the branch that the repository was on
 
@@ -425,7 +425,8 @@ The script accepts one or more target repository paths as positional arguments:
   even if there are uncommitted changes. The repositories on `main` are handled as usual. See
   [Branches, Commits, and Pull Requests](#branches-commits-and-pull-requests).
 
-- `--create-pr` (`-pr`) — open a pull request for every pushed branch. Requires `gh`.
+- `--no-pr` (`-npr`) — push the branches, but do not open pull requests. By default, the script opens a pull request for every
+  pushed branch. That requires an authenticated `gh`; with `--no-pr`, `--diff`, or `--files-only`, `gh` is not needed.
 
 - `--files-only` — only copy or merge the files, in the current branch of every repository and in whatever state it is: no Git
   operations, and the lock files are not regenerated. By default, when the script changes `Directory.Build.props` or

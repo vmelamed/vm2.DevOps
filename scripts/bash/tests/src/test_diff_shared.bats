@@ -5,8 +5,8 @@
 # End-to-end tests for scripts/bash/src/diff-shared.sh: the repository and file loops, the error counts in the summary, and
 # the exit code. The functions it calls have their own tests (test_diff_shared_{args,configuration,functions}.bats).
 #
-# Each test runs the real script on a hermetic, local-only $VM2_REPOS under $BATS_TEST_TMPDIR, with 'curl' and 'dotnet'
-# stubs first on the PATH: no network, no real SDK, and never the real ~/repos/vm2.
+# Each test runs the real script on a hermetic, local-only $VM2_REPOS under $BATS_TEST_TMPDIR, with 'curl', 'dotnet',
+# and 'gh' stubs first on the PATH: no network, no real SDK, and never the real ~/repos/vm2.
 
 bats_require_minimum_version 1.5.0
 
@@ -55,6 +55,7 @@ STUB
 
     cp "$_src_dir"/diff-shared.{config,custom}.schema.json "$_content/"
     _versions "$_content" 10.0.404
+    _fake_gh        # by default the script opens a pull request: never with the real 'gh'
 }
 
 # Writes the files that hold the .NET versions of a repository.
@@ -451,7 +452,7 @@ STUB
     assert_equal "$(git -C "$_vm2/vm2.A" rev-parse 'HEAD~1')" "$_main"
     assert_equal "$(git -C "$_vm2/vm2.A" rev-parse HEAD)" "$(git -C "$_tmp/origins/vm2.A.git" rev-parse "$_pushed")"
     assert_equal "$(git -C "$_vm2/vm2.A" status --porcelain)" ""
-    assert_equal "$(git -C "$_vm2/vm2.A" log -1 --format=%s)" "chore: sync the shared files with vm2.Templates"
+    assert_equal "$(git -C "$_vm2/vm2.A" log -1 --format=%s)" "ci: sync the shared files with vm2.Templates"
     run git -C "$_vm2/vm2.A" show --name-only --format= HEAD
     assert_output "a.txt
 new.txt"
@@ -617,7 +618,7 @@ src/App/packages.lock.json"
     assert_failure 1
     assert_output --partial "Failed to push"
     _assert_count "Failed Repos" 1
-    assert_equal "$(git -C "$_vm2/vm2.A" log -1 --format=%s)" "chore: sync the shared files with vm2.Templates"
+    assert_equal "$(git -C "$_vm2/vm2.A" log -1 --format=%s)" "ci: sync the shared files with vm2.Templates"
 }
 
 @test "diff-shared: two targets in the same repository make one branch and one commit" {
@@ -685,11 +686,10 @@ src/App/packages.lock.json"
 }
 
 @test "diff-shared: --dry-run prints every Git command, changes nothing, and says which branch it compares" {
-    _fake_gh
     _config a.txt:copy
     _target vm2.A 10.0.404 a.txt
     git -C "$_vm2/vm2.A" switch --quiet --create feature
-    _run --quiet --dry-run --create-pr vm2.A
+    _run --quiet --dry-run vm2.A
     assert_success
     assert_output --partial "this dry run compares the files there"
     assert_output --partial "switch main"
@@ -706,36 +706,47 @@ src/App/packages.lock.json"
     assert_failure
 }
 
-@test "diff-shared: --create-pr opens a pull request without a review, and reports its URL" {
-    _fake_gh
+@test "diff-shared: opens a pull request by default, without a review, and reports its URL" {
     _config a.txt:copy
     _target vm2.A 10.0.404 a.txt
-    _run --quiet --create-pr vm2.A
+    _run --quiet vm2.A
     assert_success
     run grep "vm2.A | publish | pushed to 'diff-shared/.*', pull request: https://github.com/o/r/pull/1 |" "$_summary"
     assert_success
     run cat "$_tmp/gh.log"
-    assert_line --partial "pr create --head $(_pushed_branch vm2.A) --title chore: sync the shared files with vm2.Templates"
+    assert_line --partial "pr create --head $(_pushed_branch vm2.A) --title ci: sync the shared files with vm2.Templates"
     assert_line '- `a.txt`'
     refute_output --partial "reviewer"
 }
 
-@test "diff-shared: without --create-pr there is no pull request, and 'gh' is not needed" {
+@test "diff-shared: --no-pr pushes the branch without a pull request, and 'gh' is not needed" {
     _config a.txt:copy
     _target vm2.A 10.0.404 a.txt
     printf '#!/bin/bash\necho called >> "%s"\nexit 1\n' "$_tmp/gh.log" > "$_tmp/bin/gh"
     chmod +x "$_tmp/bin/gh"
-    _run --quiet vm2.A
+    _run --quiet --no-pr vm2.A
     assert_success
+    [[ -n $(_pushed_branch vm2.A) ]]
     [[ ! -e $_tmp/gh.log ]]
 }
 
+@test "diff-shared: without a working 'gh', a run that would open pull requests stops before it changes anything" {
+    _config a.txt:copy
+    _target vm2.A 10.0.404 a.txt
+    printf '#!/bin/bash\nexit 1\n' > "$_tmp/bin/gh"
+    _run --quiet vm2.A
+    assert_failure
+    assert_output --partial "Failed to get the version of 'gh'"
+    assert_equal "$(_branch vm2.A)" "main"
+    assert_equal "$(cat "$_vm2/vm2.A/a.txt")" "target a.txt"
+    _assert_not_pushed vm2.A
+}
+
 @test "diff-shared: a failed pull request is a warning: the branch is already pushed" {
-    _fake_gh
     touch "$_tmp/fail-pr"
     _config a.txt:copy
     _target vm2.A 10.0.404 a.txt
-    _run --quiet --create-pr vm2.A
+    _run --quiet vm2.A
     assert_success
     assert_output --partial "no permission"
     assert_output --partial "opening a pull request failed"
