@@ -85,6 +85,20 @@ declare -gx err_invalid_nameref
     assert_output "default-val"
 }
 
+@test "enter_value: quiet mode stores the default in the output variable" {
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1; set_quiet; declare v=''; enter_value 'Name' v 'default-val' > /dev/null; echo \"[\$v]\""
+    assert_success
+    assert_output "[default-val]"
+}
+
+@test "enter_value: quiet mode replaces a value left in the output variable by an earlier call" {
+    # callers reuse one variable across a loop of prompts (e.g. configure_variables' _new_value): a value left over from
+    # the previous prompt must not become the answer to this one
+    run bash -c "source '$lib_dir/core.sh' --no-trap > /dev/null 2>&1; set_quiet; declare v='stale'; enter_value 'Name' v 'default-val' > /dev/null; echo \"[\$v]\""
+    assert_success
+    assert_output "[default-val]"
+}
+
 @test "enter_value: reads input from stdin and stores it via the nameref" {
     # `<<<` (herestring), not a pipe: enter_value writes into $v via a nameref, and the right
     # side of a pipe runs in a subshell -- that write would be lost (see the file-level warning

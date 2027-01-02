@@ -470,6 +470,10 @@ function set_secret()
     local __value
     is_dry_run && __value=$secret_placeholder || __value=$_value
 
+    local -A _core_state=()
+    save_state _core_state
+    unset_trace_enabled
+
     # create and/or set the secret value on GitHub
     execute_with_retry --quiet --classify gh_failure \
         gh secret \
@@ -477,6 +481,8 @@ function set_secret()
             --body "$__value" \
             --app "$_app" \
             --repo "$repo"                                                                      || _rc=$?
+
+    restore_state _core_state
 
     # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
     ((_rc==success)) &&

@@ -95,8 +95,9 @@ function confirm()
 # @description Displays a prompt and asks the user to enter a value.
 #
 # Notes:
-#   - If the environment variable 'quiet' is true, skips prompting and immediately outputs the
-#     default value (or an empty string if no default was provided).
+#   - If the environment variable 'quiet' is true, skips prompting: stores the default value (or
+#     an empty string if no default was provided) in the variable $2, replacing any value it
+#     had, and outputs it to stdout.
 #   - If $3 (is_secret) is true, the default value is masked in the prompt as '••••••', and
 #     the terminal echo of the user's input is suppressed. The actual input (or default) is
 #     still written to stdout. After reading the input, a newline is NOT printed to the
@@ -105,8 +106,8 @@ function confirm()
 # @arg $1 string `_prompt` The text of the prompt. Appended with ' [<default>]: ' if $2 is
 #   non-empty, otherwise just ': '.
 # @arg $2 nameref `__input` the name of a variable to store the entered value.
-# @arg $3 string `_default` the default value output to stdout if the user presses [Enter]
-#   without typing anything (optional if last, default: '').
+# @arg $3 string `_default` the default value output to stdout and assigned to $2 if the user
+#   presses [Enter] without typing anything (optional if last, default: '').
 # @arg $4 bool `_is_secret` suppresses echoing the input to the terminal. Use for passwords,
 #   keys, etc. (optional if last, default: `false`).
 # @arg $5 string `_validate_fn` name of a validation function, called with both the default
@@ -136,18 +137,20 @@ function enter_value()
     [[ ! -v 4 ]] || is_boolean "$4"                                                             || bug "$err_argument_type" "${FUNCNAME[0]}() requires optional argument 4, the secret-input flag, to be 'true' or 'false' (provided '${4-<missing>}')."
     [[ ! -v 5 ]] || is_function "$5" || [[ $5 == true ]]                                        || bug "$err_invalid_nameref" "${FUNCNAME[0]}() requires optional argument 5 to name a function that validates the value, or to be 'true' (provided '${5-<missing>}')."
 
-    local _default=${3:-}
-    local _validate_fn=${5:-true}
-
-    [[ -z $_default || $_default == "$secret_placeholder" ]] ||
-    $_validate_fn "$_default"                                                                   || bug "$err_argument_value" "The default value '$_default' does not pass the validation function '$_validate_fn'."
-                                                                                                exit_if_has_bugs
-
-    ! is_quiet || { echo "$_default"; return "$success"; }
-
     local _prompt=$1
     local -n __input="$2"
+    local _default=${3:-}
     local _is_secret=${4:-false}
+    local _validate_fn=${5:-true}
+
+    [[ -z $_default || $_default == "$secret_placeholder" ]] || $_validate_fn "$_default"       || bug "$err_argument_value" "The default value '$_default' does not pass the validation function '$_validate_fn'."
+                                                                                                exit_if_has_bugs
+
+    ! is_quiet || {
+        __input=$_default
+        echo "$_default";
+        return "$success";
+    }
 
     if [[ -n $_default ]]; then
         $_is_secret && _prompt="$_prompt [$secret_str]: " || _prompt="$_prompt [$_default]: "
