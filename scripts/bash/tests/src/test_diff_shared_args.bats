@@ -360,9 +360,11 @@ _make_vm2_repos() {
              resolve_arguments
              [[ -f \$summary_file ]] && echo \"CREATED \$summary_file\" || echo MISSING"
     assert_success
-    assert_output --regexp 'CREATED /tmp/diff-shared-log-[0-9]{8}-[0-9]{6}-[^ ]+\.md'
+    # one line only: the stubbed verify_gh prints its own line first
+    assert_line --regexp '^CREATED /tmp/diff-shared-log-[0-9]{8}-[0-9]{6}-[^ ]+\.md$'
 
-    local _file="${output#CREATED }"
+    local _file
+    _file=$(sed -n 's/^CREATED //p' <<< "$output")
     assert [ ! -e "$_file" ]
 }
 
