@@ -89,7 +89,7 @@ function configure_default_repo_settings()
 
     local _result
     _result=$(execute_with_retry --query --classify gh_failure \
-                  gh api "$path_repo" -q "$jq_entries" 2>"$noise_sink")                         ||  {
+                  gh api "$path_repo" -q "$jq_entries" 2> "$noise_sink")                        ||  {
                                                                                                         with_error _rc "$err_tool_error" "Retrieving the current repo settings failed."
                                                                                                         return "$_rc"
                                                                                                     }
@@ -119,9 +119,10 @@ function configure_default_repo_settings()
     done
 
     if [[ ${#_rs[@]} -gt 0 ]]; then
+        # No '2>"$noise_sink"' on this call: it would also swallow the dry-run line ('--quiet' hides the noise)
         # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
         execute_with_retry --quiet --classify gh_failure \
-            gh api -X PATCH "$path_repo" "${_rs[@]}" 2>"$noise_sink" &&
+            gh api -X PATCH "$path_repo" "${_rs[@]}" &&
             info "...repository settings configured." ||                                        warning "Failed to configure the repository settings." "Run the script with '--verbose' for the details."
     else
         info "...repository settings configured."
@@ -177,9 +178,10 @@ function configure_actions_permissions()
     done
 
     if [[ ${#_rs[@]} -gt 0 ]]; then
+        # No '2>"$noise_sink"' on this call: it would also swallow the dry-run line ('--quiet' hides the noise)
         # shellcheck disable=SC2015 # Note that A && B || C is not if-then-else. C may run when A is true.
         execute_with_retry --quiet --classify gh_failure \
-            gh api -X PUT "$path_permissions" -H "Accept: application/vnd.github+json" "${_rs[@]}" 2>"$noise_sink" &&
+            gh api -X PUT "$path_permissions" -H "Accept: application/vnd.github+json" "${_rs[@]}" &&
             info "...actions workflow permissions configured."                                  || warning "Failed to configure the Actions workflow permissions." \
                                                                                                            "Run the script with '--verbose' for the details."
     else
