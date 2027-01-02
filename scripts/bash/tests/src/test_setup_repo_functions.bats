@@ -621,6 +621,28 @@ _install_fake_gh_vars() {
     assert_output --partial "variable delete NUGET_USERNAME"
 }
 
+@test "configure_variables: with --quiet --interactive-vars, keeps the existing values and creates the missing ones with their defaults" {
+    # quiet mode answers every prompt with its default: the current value of an existing variable, the table default of
+    # a missing one. Regression (Copilot): enter_value used to leave the output variable unassigned in quiet mode, so
+    # set_var got an empty value; and a value left over from the previous prompt must not carry over to the next one.
+    _install_fake_gh_vars "$BATS_TEST_TMPDIR/bin" "MINVERTAGPREFIX=ver" "NUGET_SERVER=nuget"
+    run _sr "repo='acme/myrepo'
+             path_repo='repos/acme/myrepo'
+             jq_vars='unused by the fake'
+             interactive_vars=true
+             purge_vars=false
+             nuget_server=nuget
+             set_quiet
+             configure_variables actions" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    refute_output --partial "variable set MINVERTAGPREFIX"
+    refute_output --partial "variable set NUGET_SERVER"
+    assert_output --partial "variable set MINVERDEFAULTPRERELEASEIDENTIFIERS --body preview.0 -R acme/myrepo"
+    assert_output --partial "variable set NUGET_USERNAME --body valo -R acme/myrepo"
+    assert_output --partial "variable set VERBOSE --body false -R acme/myrepo"
+}
+
 # =====================================================================================
 # configure_secrets() -- presence-only reconciliation, NUGET_API_KEY special case
 # =====================================================================================
@@ -745,6 +767,38 @@ EOF
     assert_output --partial "Failed to set secret RELEASE_PAT"
     assert_output --partial "TRACE_RESTORED"
     refute_output --partial "topsecret"
+}
+
+@test "configure_secrets: with --quiet --interactive-secrets, keeps the existing secrets and reports only the missing ones" {
+    # quiet mode answers every prompt with its default: the placeholder for an existing secret, '' for a missing one.
+    # Regression: enter_value used to leave the output variable unassigned in quiet mode, so every secret, existing or
+    # not, was reported as "Create secret".
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    cat > "$BATS_TEST_TMPDIR/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >> "$GH_CALL_LOG"
+if [[ "$1 $2" == "api --paginate" ]]; then
+    printf '%s\n' RELEASE_PAT CODECOV_TOKEN BENCHER_API_TOKEN     # REPORTGENERATOR_LICENSE is missing
+fi
+exit 0
+EOF
+    chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+    run _sr "repo='acme/myrepo'
+             path_repo='repos/acme/myrepo'
+             jq_secret_names='unused by the fake'
+             interactive_secrets=true
+             purge_secrets=false
+             nuget_server=nuget
+             set_quiet
+             configure_secrets actions" "$BATS_TEST_TMPDIR/bin:/usr/local/bin:/usr/bin:/bin" "$BATS_TEST_TMPDIR/calls.log"
+    assert_success
+    assert_output --partial "3 secrets were not modified."
+    assert_output --partial "Create secret: REPORTGENERATOR_LICENSE."
+    refute_output --partial "Create secret: RELEASE_PAT"
+    refute_output --partial "Create secret: CODECOV_TOKEN"
+    refute_output --partial "Create secret: BENCHER_API_TOKEN"
+    run cat "$BATS_TEST_TMPDIR/calls.log"
+    refute_output --partial "secret set"
 }
 
 @test "configure_secrets: is a no-op when the given app has no configured secrets" {

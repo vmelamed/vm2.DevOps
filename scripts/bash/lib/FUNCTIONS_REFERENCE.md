@@ -864,7 +864,8 @@ Asks the user a yes/no question, defaulting (and skipping the prompt) in quiet m
 
 ### enter_value()
 
-Prompts the user to enter a value, with support for a default, secret masking, and a validation function.
+Prompts the user to enter a value, with support for a default, secret masking, and a validation function; in quiet mode,
+stores the default without prompting.
 
 ### choose()
 
